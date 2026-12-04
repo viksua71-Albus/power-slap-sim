@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es-ES">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="description" content="Simulador deportivo (ficticio) de Power Slap con análisis médico aproximado de cada cachetada.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>Power Slap Sim · Simulador y parte médico</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span></div></div>
+    <nav class="tabs" id="tabs-top" aria-label="Secciones">
+      <button class="tab active" data-view="setup">1 · Competidores</button>
+      <button class="tab" data-view="fight">2 · Combate</button>
+      <button class="tab" data-view="summary">3 · Resumen médico</button>
+    </nav>
+    <button id="btn-install" class="btn small ghost hidden" type="button">⬇ Instalar</button>
+  </header>
+
+  <main>
+    <!-- ============ 1. CONFIGURACIÓN ============ -->
+    <section id="view-setup" class="view active">
+      <div class="notice">
+        <b>Simulación deportiva ficticia.</b> Los combatientes de ejemplo son inventados. Los cálculos médicos son
+        aproximados y <u>no sustituyen el consejo de un profesional sanitario</u>.
+      </div>
+
+      <div class="fighters" id="fighters"></div>
+
+      <div class="panel" id="compare-panel">
+        <h2>Comparativa física (cachetada «media» sin azar)</h2>
+        <div id="compare"></div>
+      </div>
+
+      <div class="panel options">
+        <h2>Opciones del combate</h2>
+        <div class="opt-grid">
+          <label class="field"><span>Formato</span>
+            <select id="opt-rounds">
+              <option value="3">Combate normal · 3 rondas</option>
+              <option value="5">Combate por el título · 5 rondas</option>
+            </select>
+          </label>
+          <label class="field"><span>Semilla (opcional, para repetir un combate)</span>
+            <input id="opt-seed" type="text" inputmode="numeric" placeholder="vacío = aleatoria" autocomplete="off">
+          </label>
+        </div>
+        <button id="btn-start" class="btn primary big" type="button">🥊 ¡Empezar combate!</button>
+      </div>
+
+      <details class="panel how">
+        <summary>¿Cómo funciona el modelo?</summary>
+        <div class="how-body">
+          <p><b>Formato:</b> sorteo con moneda; quien lo gana golpea primero. Cada ronda ambos reciben una cachetada
+            (alternando golpeador). El receptor debe quedarse de pie con las manos a la espalda. Se puede ganar por
+            <b>KO</b>, <b>TKO</b> (parada médica o no recuperarse en 30 s) o <b>descalificación</b> (3 faltas o golpe ilegal que provoque KO).
+            Si no, 3 jueces puntúan cada ronda (10-9, 10-8…).</p>
+          <p><b>Fuerza:</b> la velocidad de la mano sale de brazo, fuerza de mano, masa magra, experiencia y edad; la masa efectiva
+            del golpe, de la masa magra. El choque con la cabeza se resuelve por impulso (masa reducida) y un tiempo de contacto
+            que aumenta con la grasa de la mejilla.</p>
+          <p><b>Absorción:</b> la rigidez del cuello (sección del cuello según perímetro y grasa), el peso, la mandíbula/resistencia, la
+            edad y el daño acumulado cambian la aceleración lineal y angular de la cabeza y el umbral de conmoción.
+            No hay bonificaciones por sexo: las diferencias salen solo de los datos introducidos.</p>
+          <p class="muted">Todo es una aproximación de entretenimiento. No es consejo médico ni predice lesiones reales.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- ============ 2. COMBATE ============ -->
+    <section id="view-fight" class="view">
+      <div class="fight-layout">
+        <div class="fight-left">
+          <div class="scorebar" id="scorebar"></div>
+          <div class="huds" id="huds"></div>
+          <div class="stage-wrap" id="stage-wrap">
+            <svg id="stage" viewBox="100 0 400 300" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Escenario del combate"></svg>
+            <div class="pops" id="pops"></div>
+            <div class="banner hidden" id="banner"></div>
+          </div>
+          <div class="narr" id="narr" aria-live="polite">Pulsa «Siguiente cachetada» o «Auto» para empezar.</div>
+          <div class="controls">
+            <button id="btn-next" class="btn primary" type="button">⏭ Siguiente cachetada</button>
+            <button id="btn-auto" class="btn" type="button">▶ Auto</button>
+            <button id="btn-skip" class="btn ghost" type="button">⏩ Ir al final</button>
+            <label class="speed">Velocidad <input id="speed" type="range" min="0.5" max="4" step="0.5" value="1"><output id="speed-out">1×</output></label>
+          </div>
+          <div class="controls">
+            <button id="btn-summary" class="btn accent hidden" type="button">🩺 Ver resumen médico</button>
+            <button id="btn-rematch" class="btn ghost hidden" type="button">🔁 Revancha (nueva semilla)</button>
+            <button id="btn-new" class="btn ghost" type="button">✏️ Cambiar competidores</button>
+          </div>
+        </div>
+        <div class="fight-right">
+          <div class="panel report" id="report"><h2>🩺 Informe médico</h2><p class="muted">Tras cada cachetada aparecerá aquí el parte médico del receptor.</p></div>
+          <div class="panel logp"><h2>📋 Registro del combate</h2><ol class="log" id="log"></ol></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 3. RESUMEN ============ -->
+    <section id="view-summary" class="view">
+      <div id="summary"><div class="panel"><p class="muted">El resumen médico aparecerá cuando termine el combate.</p></div></div>
+    </section>
+
+    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim</footer>
+  </main>
+
+  <nav class="bottomnav" id="tabs-bottom" aria-label="Secciones">
+    <button class="tab active" data-view="setup"><span>👥</span>Competidores</button>
+    <button class="tab" data-view="fight"><span>🥊</span>Combate</button>
+    <button class="tab" data-view="summary"><span>🩺</span>Resumen</button>
+  </nav>
+
+  <script src="sim.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
