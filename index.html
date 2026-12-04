@@ -4,21 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d12">
-  <meta name="description" content="Simulador deportivo (ficticio) de Power Slap con análisis médico aproximado de cada cachetada.">
+  <meta name="description" content="Simulador deportivo (ficticio) de Power Slap con análisis médico aproximado de cada cachetada, modo carrera y torneos.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <title>Power Slap Sim · Simulador y parte médico</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span></div></div>
+    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span> <span class="ver">v2</span></div></div>
     <nav class="tabs" id="tabs-top" aria-label="Secciones">
-      <button class="tab active" data-view="setup">1 · Competidores</button>
-      <button class="tab" data-view="fight">2 · Combate</button>
-      <button class="tab" data-view="summary">3 · Resumen médico</button>
+      <button class="tab active" data-view="setup">Competidores</button>
+      <button class="tab" data-view="fight">Combate</button>
+      <button class="tab" data-view="summary">Resumen médico</button>
+      <button class="tab" data-view="career">Carrera</button>
+      <button class="tab" data-view="tourney">Torneo</button>
     </nav>
+    <button id="btn-sound" class="btn small ghost" type="button" aria-pressed="true" title="Sonido y vibración">🔊</button>
     <button id="btn-install" class="btn small ghost hidden" type="button">⬇ Instalar</button>
   </header>
 
@@ -29,14 +32,11 @@
         <b>Simulación deportiva ficticia.</b> Los combatientes de ejemplo son inventados. Los cálculos médicos son
         aproximados y <u>no sustituyen el consejo de un profesional sanitario</u>.
       </div>
-
       <div class="fighters" id="fighters"></div>
-
       <div class="panel" id="compare-panel">
         <h2>Comparativa física (cachetada «media» sin azar)</h2>
         <div id="compare"></div>
       </div>
-
       <div class="panel options">
         <h2>Opciones del combate</h2>
         <div class="opt-grid">
@@ -50,22 +50,21 @@
             <input id="opt-seed" type="text" inputmode="numeric" placeholder="vacío = aleatoria" autocomplete="off">
           </label>
         </div>
+        <div class="errmsg hidden" id="start-msg" role="alert"></div>
         <button id="btn-start" class="btn primary big" type="button">🥊 ¡Empezar combate!</button>
       </div>
-
       <details class="panel how">
         <summary>¿Cómo funciona el modelo?</summary>
         <div class="how-body">
-          <p><b>Formato:</b> sorteo con moneda; quien lo gana golpea primero. Cada ronda ambos reciben una cachetada
-            (alternando golpeador). El receptor debe quedarse de pie con las manos a la espalda. Se puede ganar por
-            <b>KO</b>, <b>TKO</b> (parada médica o no recuperarse en 30 s) o <b>descalificación</b> (3 faltas o golpe ilegal que provoque KO).
-            Si no, 3 jueces puntúan cada ronda (10-9, 10-8…).</p>
-          <p><b>Fuerza:</b> la velocidad de la mano sale de brazo, fuerza de mano, masa magra, experiencia y edad; la masa efectiva
-            del golpe, de la masa magra. El choque con la cabeza se resuelve por impulso (masa reducida) y un tiempo de contacto
-            que aumenta con la grasa de la mejilla.</p>
-          <p><b>Absorción:</b> la rigidez del cuello (sección del cuello según perímetro y grasa), el peso, la mandíbula/resistencia, la
-            edad y el daño acumulado cambian la aceleración lineal y angular de la cabeza y el umbral de conmoción.
-            No hay bonificaciones por sexo: las diferencias salen solo de los datos introducidos.</p>
+          <p><b>Formato y tiempos:</b> sorteo con moneda; quien lo gana golpea primero. Cada ronda ambos reciben una cachetada.
+            El golpeador dispone de hasta <b>30 s</b> para prepararse (puede medir la distancia tocando la mejilla) y el receptor,
+            con las manos a la espalda, tiene <b>30 s</b> para recuperarse. A velocidad 1× todo transcurre en <b>tiempo real</b>.
+            Si el receptor queda tocado, el médico de ring le evalúa (ojos, equilibrio y preguntas) y puede parar el combate.</p>
+          <p><b>Resultados:</b> KO, TKO (parada médica o no recuperarse en 30 s), descalificación (3 faltas o KO con golpe ilegal)
+            o decisión de 3 jueces (10-9, 10-8…). Faltas: «clubbing», paso ilegal y «flinching» (−1 punto).</p>
+          <p><b>Física:</b> la velocidad de la mano sale de brazo, fuerza de mano, masa magra, experiencia y edad; el choque con la cabeza
+            se resuelve por impulso. La rigidez del cuello, el peso, la mandíbula, la edad y el daño acumulado cambian la aceleración de la
+            cabeza y el umbral de conmoción. No hay bonificaciones por sexo: las diferencias salen solo de los datos.</p>
           <p class="muted">Todo es una aproximación de entretenimiento. No es consejo médico ni predice lesiones reales.</p>
         </div>
       </details>
@@ -79,18 +78,30 @@
           <div class="huds" id="huds"></div>
           <div class="stage-wrap" id="stage-wrap">
             <svg id="stage" viewBox="100 0 400 300" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Escenario del combate"></svg>
+            <div class="timer hidden" id="timer"><div class="t-lbl" id="t-lbl"></div><div class="t-num" id="t-num">0:30</div><div class="t-bar"><i id="t-bar"></i></div></div>
+            <div class="replay-lbl hidden" id="replay-lbl">🎬 REPETICIÓN · CÁMARA LENTA</div>
             <div class="pops" id="pops"></div>
             <div class="banner hidden" id="banner"></div>
           </div>
-          <div class="narr" id="narr" aria-live="polite">Pulsa «Siguiente cachetada» o «Auto» para empezar.</div>
+          <div class="narr" id="narr" aria-live="polite">Pulsa «Reproducir» (tiempo real) o «Siguiente cachetada».</div>
+          <div class="doc hidden" id="doc" aria-live="polite"></div>
           <div class="controls">
-            <button id="btn-next" class="btn primary" type="button">⏭ Siguiente cachetada</button>
-            <button id="btn-auto" class="btn" type="button">▶ Auto</button>
+            <button id="btn-auto" class="btn primary" type="button">▶ Reproducir</button>
+            <button id="btn-next" class="btn" type="button">⏭ Siguiente cachetada</button>
             <button id="btn-skip" class="btn ghost" type="button">⏩ Ir al final</button>
-            <label class="speed">Velocidad <input id="speed" type="range" min="0.5" max="4" step="0.5" value="1"><output id="speed-out">1×</output></label>
+          </div>
+          <div class="controls">
+            <div class="seg" id="speed-seg" role="group" aria-label="Velocidad">
+              <span class="seg-lbl">Velocidad</span>
+              <button type="button" data-speed="1" class="on">1× real</button>
+              <button type="button" data-speed="2">2×</button>
+              <button type="button" data-speed="4">4×</button>
+            </div>
           </div>
           <div class="controls">
             <button id="btn-summary" class="btn accent hidden" type="button">🩺 Ver resumen médico</button>
+            <button id="btn-replay" class="btn hidden" type="button">🎬 Repetición a cámara lenta</button>
+            <button id="btn-tback" class="btn accent hidden" type="button">🏆 Volver al torneo</button>
             <button id="btn-rematch" class="btn ghost hidden" type="button">🔁 Revancha (nueva semilla)</button>
             <button id="btn-new" class="btn ghost" type="button">✏️ Cambiar competidores</button>
           </div>
@@ -107,16 +118,27 @@
       <div id="summary"><div class="panel"><p class="muted">El resumen médico aparecerá cuando termine el combate.</p></div></div>
     </section>
 
-    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim</footer>
+    <!-- ============ 4. CARRERA ============ -->
+    <section id="view-career" class="view"><div id="career"></div></section>
+
+    <!-- ============ 5. TORNEO ============ -->
+    <section id="view-tourney" class="view"><div id="tourney"></div></section>
+
+    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim v2</footer>
   </main>
 
   <nav class="bottomnav" id="tabs-bottom" aria-label="Secciones">
-    <button class="tab active" data-view="setup"><span>👥</span>Competidores</button>
+    <button class="tab active" data-view="setup"><span>👥</span>Luchadores</button>
     <button class="tab" data-view="fight"><span>🥊</span>Combate</button>
     <button class="tab" data-view="summary"><span>🩺</span>Resumen</button>
+    <button class="tab" data-view="career"><span>📁</span>Carrera</button>
+    <button class="tab" data-view="tourney"><span>🏆</span>Torneo</button>
   </nav>
 
-  <script src="sim.js"></script>
-  <script src="app.js"></script>
+  <script src="sim.js?v=2"></script>
+  <script src="faces.js?v=2"></script>
+  <script src="audio.js?v=2"></script>
+  <script src="career.js?v=2"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

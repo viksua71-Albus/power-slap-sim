@@ -1,18 +1,20 @@
-/* Power Slap Sim — interfaz (todo en español de España). Simulación ficticia; no es consejo médico. */
+/* Power Slap Sim v2 — interfaz (español de España). Simulación ficticia; no es consejo médico. */
 (function () {
   'use strict';
-  const SIM = window.PSim;
+  const SIM = window.PSim, FACES = window.PFaces, AUD = window.PAudio, CAR = window.PCareer;
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const fmt = SIM.fmt;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const ao = (f) => (f.sex === 'F' ? 'a' : 'o');
+  const g = (id) => document.getElementById(id);
 
   /* ---------- Datos: campos y ejemplos ---------- */
   const FIELDS = [
     { k: 'name', label: 'Nombre', type: 'text', wide: true },
     { k: 'sex', label: 'Sexo', type: 'select', opts: [['M', 'Masculino'], ['F', 'Femenino']] },
+    { k: 'skin', label: 'Tono de piel', type: 'select', opts: FACES.SKINS.map((s, i) => [i, s[0]]) },
     { k: 'age', label: 'Edad (años)', type: 'number', step: 1 },
     { k: 'height', label: 'Altura (cm)', type: 'number', step: 1 },
     { k: 'weight', label: 'Peso (kg)', type: 'number', step: 0.5 },
@@ -26,14 +28,16 @@
     { k: 'chin', label: 'Mandíbula / resistencia al golpe', type: 'range', min: 1, max: 10, wide: true, text: (v) => v + ' / 10' }
   ];
   const PRESETS = [
-    { id: 'bruno', name: 'Bruno «El Muro» Valdés', sex: 'M', age: 31, height: 190, weight: 128, bodyFat: 24, neck: 47, reach: 82, handLen: 21, hand: 9, exp: 5, chin: 8, dom: 'D' },
-    { id: 'tiago', name: 'Tiago «Trueno» Ferraz', sex: 'M', age: 27, height: 182, weight: 98, bodyFat: 14, neck: 42, reach: 78, handLen: 20, hand: 8, exp: 4, chin: 7, dom: 'D' },
-    { id: 'dani', name: 'Dani «Flash» Ortuño', sex: 'M', age: 23, height: 175, weight: 75, bodyFat: 11, neck: 37, reach: 73, handLen: 19, hand: 6, exp: 2, chin: 5, dom: 'I' },
-    { id: 'olek', name: 'Olek «Titán» Marchenko', sex: 'M', age: 38, height: 205, weight: 148, bodyFat: 27, neck: 50, reach: 88, handLen: 22.5, hand: 8, exp: 4, chin: 9, dom: 'D' },
-    { id: 'lucia', name: 'Lucía «Tormenta» Marín', sex: 'F', age: 29, height: 172, weight: 68, bodyFat: 20, neck: 33, reach: 70, handLen: 18, hand: 7, exp: 4, chin: 7, dom: 'D' },
-    { id: 'valeria', name: 'Valeria «Roca» Cortés', sex: 'F', age: 33, height: 178, weight: 84, bodyFat: 22, neck: 36, reach: 74, handLen: 19, hand: 8, exp: 4, chin: 8, dom: 'D' },
-    { id: 'irene', name: 'Irene «Rayo» Solano', sex: 'F', age: 24, height: 165, weight: 58, bodyFat: 18, neck: 31, reach: 67, handLen: 17, hand: 5, exp: 2, chin: 5, dom: 'I' },
-    { id: 'marga', name: 'Marga «La Veterana» Ibarra', sex: 'F', age: 44, height: 168, weight: 72, bodyFat: 25, neck: 34, reach: 69, handLen: 17.5, hand: 6, exp: 5, chin: 7, dom: 'D' }
+    { id: 'bruno', name: 'Bruno «El Muro» Valdés', sex: 'M', skin: 2, age: 31, height: 190, weight: 128, bodyFat: 24, neck: 47, reach: 82, handLen: 21, hand: 9, exp: 5, chin: 8, dom: 'D' },
+    { id: 'tiago', name: 'Tiago «Trueno» Ferraz', sex: 'M', skin: 3, age: 27, height: 182, weight: 98, bodyFat: 14, neck: 42, reach: 78, handLen: 20, hand: 8, exp: 4, chin: 7, dom: 'D' },
+    { id: 'dani', name: 'Dani «Flash» Ortuño', sex: 'M', skin: 1, age: 23, height: 175, weight: 75, bodyFat: 11, neck: 37, reach: 73, handLen: 19, hand: 6, exp: 2, chin: 5, dom: 'I' },
+    { id: 'olek', name: 'Olek «Titán» Marchenko', sex: 'M', skin: 0, age: 38, height: 205, weight: 148, bodyFat: 27, neck: 50, reach: 88, handLen: 22.5, hand: 8, exp: 4, chin: 9, dom: 'D' },
+    { id: 'kwame', name: 'Kwame «Pantera» Mensah', sex: 'M', skin: 5, age: 29, height: 186, weight: 105, bodyFat: 15, neck: 44, reach: 81, handLen: 21, hand: 8, exp: 4, chin: 8, dom: 'D' },
+    { id: 'lucia', name: 'Lucía «Tormenta» Marín', sex: 'F', skin: 1, age: 29, height: 172, weight: 68, bodyFat: 20, neck: 33, reach: 70, handLen: 18, hand: 7, exp: 4, chin: 7, dom: 'D' },
+    { id: 'valeria', name: 'Valeria «Roca» Cortés', sex: 'F', skin: 3, age: 33, height: 178, weight: 84, bodyFat: 22, neck: 36, reach: 74, handLen: 19, hand: 8, exp: 4, chin: 8, dom: 'D' },
+    { id: 'irene', name: 'Irene «Rayo» Solano', sex: 'F', skin: 0, age: 24, height: 165, weight: 58, bodyFat: 18, neck: 31, reach: 67, handLen: 17, hand: 5, exp: 2, chin: 5, dom: 'I' },
+    { id: 'marga', name: 'Marga «La Veterana» Ibarra', sex: 'F', skin: 2, age: 44, height: 168, weight: 72, bodyFat: 25, neck: 34, reach: 69, handLen: 17.5, hand: 6, exp: 5, chin: 7, dom: 'D' },
+    { id: 'amara', name: 'Amara «Leona» Diallo', sex: 'F', skin: 4, age: 27, height: 176, weight: 79, bodyFat: 19, neck: 35, reach: 73, handLen: 18.5, hand: 7, exp: 3, chin: 7, dom: 'D' }
   ];
   const NAMES = {
     M: ['Marco', 'Hugo', 'Iván', 'Nikolai', 'Tomás', 'Rafa', 'Dylan', 'Óscar', 'Gonzalo', 'Mateo'],
@@ -41,19 +45,18 @@
   };
   const NICKS = ['El Muro', 'Trueno', 'Látigo', 'Titán', 'Rayo', 'Cobra', 'Halcón', 'Martillo', 'Tormenta', 'Diamante'];
   const SURN = ['Reyes', 'Navarro', 'Castell', 'Lombardi', 'Vidal', 'Ferrer', 'Quintana', 'Moreno', 'Duarte', 'Salvatierra'];
-
   const norm = (o) => SIM.normalize(o);
-  function randomFighter() {
+  function randomFighter(forceSex) {
     const R = Math.random, N = () => { let u = 0; while (!u) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R()); };
-    const sex = R() < 0.5 ? 'M' : 'F';
+    const sex = forceSex || (R() < 0.5 ? 'M' : 'F');
     const height = clamp(Math.round((sex === 'M' ? 178 : 166) + 7 * N()), 150, 205);
     const bmi = clamp((sex === 'M' ? 25.5 : 23.5) + 2.8 * N(), 19, 36);
     const weight = Math.round(bmi * Math.pow(height / 100, 2) * 2) / 2;
     const bodyFat = clamp(Math.round(((sex === 'M' ? 17 : 24) + 5.5 * N()) * 2) / 2, 7, 42);
-    const neck = Math.round((sex === 'M' ? 22 + 0.18 * weight : 21.5 + 0.15 * weight + 1.2 * N()) * 2 + (sex === 'M' ? 2.6 * N() : 0)) / 2;
+    const neck = Math.round((sex === 'M' ? 22 + 0.18 * weight + 1.3 * N() : 21.5 + 0.15 * weight + 1.2 * N()) * 2) / 2;
     return norm({
       name: `${NAMES[sex][Math.floor(R() * 10)]} «${NICKS[Math.floor(R() * 10)]}» ${SURN[Math.floor(R() * 10)]}`,
-      sex, age: clamp(Math.round(28 + 6 * N()), 18, 52), height, weight, bodyFat, neck,
+      sex, skin: Math.floor(R() * 6), age: clamp(Math.round(28 + 6 * N()), 18, 52), height, weight, bodyFat, neck,
       reach: Math.round((0.42 * height + 2 * N()) * 2) / 2, handLen: Math.round((height * (sex === 'M' ? 0.108 : 0.103) + 0.5 * N()) * 2) / 2,
       hand: clamp(Math.round(5.5 + 2 * N()), 1, 10), exp: clamp(Math.round(3 + 1.2 * N()), 1, 5),
       chin: clamp(Math.round(5.5 + 2 * N()), 1, 10), dom: R() < 0.12 ? 'I' : 'D'
@@ -61,23 +64,40 @@
   }
 
   /* ---------- Estado ---------- */
-  const KEY = 'psim.fighters.v1';
-  let fighters = [norm(PRESETS[1]), norm(PRESETS[4])];
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.length === 2) fighters = [norm(s[0]), norm(s[1])]; } catch (e) { /* ignorar */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(fighters)); } catch (e) { /* ignorar */ } };
+  const KEY = 'psim.fighters.v2';
+  let fighters = [norm(PRESETS[1]), norm(PRESETS[5])];
+  let links = [null, null]; // id de carrera vinculado a cada esquina
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('psim.fighters.v1') || 'null');
+    if (s && s.f && s.f.length === 2) { fighters = s.f.map(norm); links = (s.l || [null, null]).map((id) => (id && CAR.get(id) ? id : null)); }
+    else if (Array.isArray(s) && s.length === 2) fighters = s.map(norm);
+  } catch (e) { /* ignorar */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ f: fighters, l: links })); } catch (e) { /* ignorar */ } };
 
-  let sim = null, idx = 0, busy = false, autoOn = false, skipping = false, speed = 1, finished = false, runId = 0;
-  const reports = []; // por cachetada
+  let sim = null, idx = 0, busy = false, autoOn = false, paused = false, skipping = false, speed = 1, finished = false, runId = 0;
+  let fightCtx = { mode: 'single' }, usedSkip = false;
+  const timings = []; // para pruebas: medición del tiempo real
 
   /* ---------- Navegación ---------- */
   function show(view) {
     $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
     $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === view));
+    if (view === 'career') renderCareer();
+    if (view === 'tourney') renderTourney();
     window.scrollTo({ top: 0 });
   }
   $$('.tab').forEach((t) => t.addEventListener('click', () => show(t.dataset.view)));
 
+  /* ---------- Sonido ---------- */
+  function syncSound() { const b = $('#btn-sound'); b.textContent = AUD.on ? '🔊' : '🔇'; b.setAttribute('aria-pressed', AUD.on); b.title = AUD.on ? 'Sonido y vibración: activados' : 'Sonido y vibración: desactivados'; }
+  $('#btn-sound').addEventListener('click', () => { AUD.set(!AUD.on); syncSound(); if (AUD.on) AUD.beep(880, 0.08); });
+  syncSound();
+
   /* ---------- Formularios ---------- */
+  function careerOptions() {
+    const list = CAR.list();
+    return list.length ? `<optgroup label="Mis luchadores (carrera)">${list.map((c) => `<option value="c:${c.id}">${esc(c.data.name)} (${c.w}-${c.l}-${c.d})${CAR.suspendedDays(c) ? ' ⛔' : ''}</option>`).join('')}</optgroup>` : '';
+  }
   function renderForms() {
     const host = $('#fighters'); host.innerHTML = '';
     fighters.forEach((f, i) => {
@@ -85,9 +105,10 @@
       card.className = 'fcard ' + (i ? 'b' : 'a');
       card.innerHTML = `<h2>${i ? '🔵 Esquina azul' : '🔴 Esquina roja'}</h2>
         <div class="ftools">
-          <select data-act="preset" aria-label="Ejemplo ficticio"><option value="">Ejemplo ficticio…</option>${PRESETS.map((p) => `<option value="${p.id}">${esc(p.name)} (${p.sex === 'F' ? 'F' : 'M'}, ${p.weight} kg)</option>`).join('')}</select>
+          <select data-act="preset" aria-label="Cargar luchador"><option value="">Cargar luchador…</option>${careerOptions()}<optgroup label="Ejemplos ficticios">${PRESETS.map((p) => `<option value="${p.id}">${esc(p.name)} (${p.sex}, ${p.weight} kg)</option>`).join('')}</optgroup></select>
           <button class="btn small" type="button" data-act="random">🎲 Aleatorio</button>
-        </div><div class="fgrid"></div>`;
+          <button class="btn small" type="button" data-act="save">💾 Guardar en carrera</button>
+        </div><div class="link-slot"></div><div class="fgrid"></div>`;
       const grid = $('.fgrid', card);
       FIELDS.forEach((fd) => {
         const id = `f${i}-${fd.k}`;
@@ -105,13 +126,26 @@
       fillForm(i);
       card.addEventListener('input', (e) => onField(i, e, false));
       card.addEventListener('change', (e) => onField(i, e, true));
-      $('[data-act=random]', card).addEventListener('click', () => { fighters[i] = randomFighter(); fillForm(i); changed(); });
+      $('[data-act=random]', card).addEventListener('click', () => { fighters[i] = randomFighter(); links[i] = null; fillForm(i); changed(); });
+      $('[data-act=save]', card).addEventListener('click', (e) => {
+        const c = CAR.upsert(fighters[i], links[i]); links[i] = c.id; save(); renderForms(); renderCompare();
+        flashMsg(`«${fighters[i].name}» guardad${ao(fighters[i])} en el modo carrera.`, false);
+      });
       $('[data-act=preset]', card).addEventListener('change', (e) => {
-        const p = PRESETS.find((x) => x.id === e.target.value);
-        if (p) { fighters[i] = norm(p); fillForm(i); changed(); }
-        e.target.value = '';
+        const v = e.target.value;
+        if (v.startsWith('c:')) { const c = CAR.get(v.slice(2)); if (c) { fighters[i] = norm(c.data); links[i] = c.id; } }
+        else { const p = PRESETS.find((x) => x.id === v); if (p) { fighters[i] = norm(p); links[i] = null; } }
+        e.target.value = ''; fillForm(i); changed();
       });
     });
+  }
+  function linkBadge(i) {
+    const slot = $$('.fcard')[i] && $('.link-slot', $$('.fcard')[i]); if (!slot) return;
+    const c = links[i] && CAR.get(links[i]);
+    if (!c) { slot.innerHTML = ''; return; }
+    const sd = CAR.suspendedDays(c);
+    slot.innerHTML = `<div class="link-badge">📁 <b>Carrera</b> · ${c.w}-${c.l}-${c.d} (${c.koW} KO) · daño residual ${fmt(c.damage)} % · riesgo cerebral ${fmt(CAR.brainRisk(c))} % ·
+      ${sd ? `<span class="sus">⛔ Suspendid${ao(c.data)} ${sd} días</span>` : '<span class="ok">✅ Apt' + ao(c.data) + '</span>'}</div>`;
   }
   function fillForm(i) {
     const f = fighters[i];
@@ -120,23 +154,29 @@
       el.value = f[fd.k];
       if (fd.type === 'range') $(`#f${i}-${fd.k}-o`).textContent = fd.text(f[fd.k]);
     });
+    linkBadge(i);
   }
   function onField(i, e, commit) {
     const k = e.target.dataset && e.target.dataset.k; if (!k) return;
     const fd = FIELDS.find((x) => x.k === k);
     const raw = Object.assign({}, fighters[i]);
-    raw[k] = fd.type === 'text' || fd.type === 'select' && (k === 'sex' || k === 'dom') ? e.target.value : e.target.value === '' ? NaN : parseFloat(e.target.value);
+    raw[k] = fd.type === 'text' || (fd.type === 'select' && (k === 'sex' || k === 'dom')) ? e.target.value : e.target.value === '' ? NaN : parseFloat(e.target.value);
     if (fd.type === 'range') $(`#f${i}-${k}-o`).textContent = fd.text(raw[k]);
     if (commit || fd.type !== 'number') {
       fighters[i] = norm(raw);
       if (commit && fd.type === 'number') e.target.value = fighters[i][k];
       if (commit && k === 'name') e.target.value = fighters[i].name;
     } else {
-      const n = norm(raw); fighters[i] = Object.assign({}, fighters[i], { [k]: n[k] }); // vista previa en vivo sin tocar el campo
+      const n = norm(raw); fighters[i] = Object.assign({}, fighters[i], { [k]: n[k] });
     }
     changed();
   }
   function changed() { save(); renderCompare(); }
+  function flashMsg(t, err) {
+    const m = $('#start-msg'); m.textContent = t; m.classList.remove('hidden');
+    m.style.background = err ? '' : '#123a22'; m.style.borderColor = err ? '' : '#2e7d4f'; m.style.color = err ? '' : '#9dffc4';
+    clearTimeout(flashMsg.t); flashMsg.t = setTimeout(() => m.classList.add('hidden'), 6000);
+  }
 
   /* ---------- Comparativa ---------- */
   function renderCompare() {
@@ -159,22 +199,19 @@
   }
 
   /* ---------- Escenario SVG ---------- */
-  const SVGNS = 'http://www.w3.org/2000/svg';
   const XS = [225, 375], GY = 270, VB = { x: 100, w: 400, h: 300 };
-  const COL = [{ trunk: '#d11a2a', glove: '#ff5a5a' }, { trunk: '#2a6fe0', glove: '#6aa6ff' }];
-  const SKIN = ['#e8b48a', '#c98f66', '#f1c9a5', '#a8704a', '#d9a077'];
+  const COL = [{ trunk: '#d11a2a' }, { trunk: '#2a6fe0' }];
   function fighterSVG(f, i) {
     const h = f.height, sy = 0.82 * h, hipY = -0.5 * h, neckY = -(h - 28);
     const bmi = f.weight / Math.pow(h / 100, 2), ww = clamp(1 + (bmi - 23) * 0.03, 0.85, 1.35);
-    const tw = 34 * ww, skin = SKIN[(f.name.length + f.age) % SKIN.length], hair = ['#2b1d14', '#5a3a22', '#d8b25a', '#1a1a1a'][(f.name.length * 3 + f.height) % 4];
-    const female = f.sex === 'F';
-    const tr = COL[i].trunk;
+    const tw = 34 * ww, skin = FACES.SKINS[f.skin][1], hair = ['#2b1d14', '#5a3a22', '#c99a4b', '#1a1a1a'][(f.name.length * 3 + f.height) % 4];
+    const female = f.sex === 'F', tr = COL[i].trunk, lw = 12 * Math.min(ww, 1.15);
     return `<g class="fgt" id="fg${i}" transform="translate(${XS[i]} ${GY}) scale(${i ? -1 : 1} 1)">
       <ellipse cx="0" cy="2" rx="${tw * 0.9}" ry="5" fill="#000" opacity=".35"/>
       <g class="body" id="body${i}">
-        <line x1="-6" y1="${hipY}" x2="-9" y2="-6" stroke="${skin}" stroke-width="${12 * Math.min(ww, 1.15)}" stroke-linecap="round"/>
-        <line x1="6" y1="${hipY}" x2="11" y2="-6" stroke="${skin}" stroke-width="${12 * Math.min(ww, 1.15)}" stroke-linecap="round"/>
-        <rect x="-14" y="-8" width="${30}" height="8" rx="4" fill="#111"/>
+        <line x1="-6" y1="${hipY}" x2="-9" y2="-6" stroke="${skin}" stroke-width="${lw}" stroke-linecap="round"/>
+        <line x1="6" y1="${hipY}" x2="11" y2="-6" stroke="${skin}" stroke-width="${lw}" stroke-linecap="round"/>
+        <rect x="-15" y="-8" width="32" height="8" rx="4" fill="#111"/>
         <rect x="${-tw / 2}" y="${-sy - 4}" width="${tw}" height="${sy + hipY + 6}" rx="${tw * 0.35}" fill="${skin}"/>
         <rect x="${-tw / 2 - 1}" y="${hipY - 2}" width="${tw + 2}" height="30" rx="8" fill="${tr}"/>
         <rect x="${-tw / 2 - 1}" y="${hipY + 6}" width="${tw + 2}" height="4" fill="#fff" opacity=".85"/>
@@ -183,7 +220,7 @@
           <ellipse cx="${f.reach + 5}" cy="0" rx="${f.handLen * 0.42}" ry="${f.handLen * 0.27}" fill="${skin}" stroke="#00000033"/>
         </g></g>
         <rect x="-4" y="${neckY - 2}" width="9" height="${-neckY - sy + 2}" fill="${skin}"/>
-        <g class="headg" id="head${i}" transform-origin="0 0" style="transform-origin:0px ${neckY}px" >
+        <g class="headg" id="head${i}" style="transform-origin:0px ${neckY}px">
           <g transform="translate(0 ${neckY})">
             ${female ? `<path d="M-9 -26 C-30 -22 -26 6 -16 10 C-14 -2 -12 -12 -9 -20Z" fill="${hair}"/>` : ''}
             <circle cx="0" cy="-15" r="13" fill="${skin}"/>
@@ -193,7 +230,7 @@
             <circle cx="6.5" cy="-11" r="6" fill="#6b2a7a" opacity="0" id="bruise${i}"/>
             <g id="eyes${i}"><circle cx="6" cy="-18" r="1.8" fill="#111"/></g>
             <g id="eyesx${i}" class="hide" stroke="#111" stroke-width="1.6"><path d="M3.5 -20.5l5 5M8.5 -20.5l-5 5"/></g>
-            <path d="M5 -7 q4 3 8 0" stroke="#7a2a2a" stroke-width="1.6" fill="none" stroke-linecap="round" id="mouth${i}"/>
+            <path d="M5 -7 q4 3 8 0" stroke="#7a2a2a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
             <path d="M9 -6 q1 5 0 7" stroke="#c1121f" stroke-width="2" fill="none" stroke-linecap="round" class="hide" id="blood${i}"/>
             <g id="dizzy${i}" class="hide"><g class="dizzy"><text x="-14" y="-38" font-size="11" fill="#ffd166">✦</text><text x="4" y="-40" font-size="9" fill="#fff">✦</text><text x="-4" y="-33" font-size="8" fill="#ffd166">✦</text></g></g>
           </g>
@@ -213,26 +250,64 @@
       ${fighterSVG(fa, 0)}${fighterSVG(fb, 1)}
       <g id="flash" class="flash"><polygon points="0,-22 6,-8 22,-10 10,0 20,12 4,8 0,22 -5,8 -22,12 -10,0 -20,-10 -5,-8" fill="#fff6b0" stroke="#ff9a1f" stroke-width="2"/></g>
       <g id="coin" class="hide"><circle cx="300" cy="120" r="16" fill="#ffd166" stroke="#b8860b" stroke-width="3"/><text id="coin-t" x="300" y="126" text-anchor="middle" font-size="16" font-weight="900" fill="#7a5a00">C</text></g>`;
-    $('#banner').classList.add('hidden');
-    $('#pops').innerHTML = '';
+    $('#banner').classList.add('hidden'); $('#pops').innerHTML = ''; hideTimer(); hideDoc();
   }
-  const g = (id) => document.getElementById(id);
   function resetFighterVisual(i, keepDown) {
-    const body = g('body' + i), arm = g('arm' + i), head = g('head' + i);
-    arm.classList.remove('wind', 'swing'); arm.style.transform = '';
+    const body = g('body' + i), arm = g('arm' + i), head = g('head' + i); if (!body) return;
+    arm.classList.remove('wind', 'swing', 'measure'); arm.style.transform = '';
     head.classList.add('back'); head.style.transform = '';
     g('fg' + i).classList.remove('stagger'); g('dizzy' + i).classList.add('hide');
     if (!keepDown) { body.style.transition = ''; body.style.transform = ''; g('eyes' + i).classList.remove('hide'); g('eyesx' + i).classList.add('hide'); }
   }
-  function wait(ms) { return new Promise((r) => { if (skipping || ms <= 0) return r(); const id = runId; setTimeout(() => r(), ms / speed); }); }
+  function slapGeo(si, ri) {
+    const S = sim.fighters[si], R = sim.fighters[ri];
+    const dirR = ri ? -1 : 1;
+    const faceX = XS[ri] + dirR * 11, shoulderY = -0.82 * S.height, headC = -(R.height - 13) + 5;
+    const ds = Math.abs(faceX - XS[si]), dy = headC - shoulderY;
+    const lunge = clamp(ds - Math.sqrt(Math.max(S.reach * S.reach - dy * dy, 1)), -25, 90);
+    return { lunge, ang: Math.atan2(dy, Math.max(ds - lunge, 1)) * 180 / Math.PI, hx: XS[ri] + dirR * 12, hy: GY + headC };
+  }
+
+  /* ---------- Reloj en tiempo real ---------- */
+  // Espera «sec» segundos de juego. A 1× es tiempo real; respeta pausa, velocidad y «Ir al final».
+  function gameWait(sec, onTick) {
+    return new Promise((res) => {
+      if (skipping || sec <= 0) { if (onTick) onTick(Math.max(sec, 0)); return res(); }
+      let el = 0, last = performance.now(); const my = runId;
+      const tick = () => {
+        if (my !== runId) return res();
+        if (skipping) { if (onTick) onTick(sec); return res(); }
+        const now = performance.now(); if (!paused) el += (now - last) / 1000 * speed; last = now;
+        if (el >= sec) { if (onTick) onTick(sec); return res(); }
+        if (onTick) onTick(el);
+        setTimeout(tick, 50);
+      };
+      tick();
+    });
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const mmss = (s) => { s = Math.max(0, Math.ceil(s - 1e-6)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function showTimer(kind, label) { const t = $('#timer'); t.className = 'timer ' + kind; $('#t-lbl').textContent = label; setTimer(30); }
+  function setTimer(rem) { $('#t-num').textContent = mmss(rem); $('#t-bar').style.width = clamp(rem / 30 * 100, 0, 100) + '%'; $('#timer').classList.toggle('warn', rem <= 5 && !$('#timer').classList.contains('done') && $('#timer').classList.contains('rec')); }
+  function doneTimer(txt) { const t = $('#timer'); t.classList.add('done'); t.classList.remove('warn'); $('#t-num').textContent = txt; }
+  function hideTimer() { $('#timer').className = 'timer hidden'; }
+  function showDoc(R) { const d = $('#doc'); d.classList.remove('hidden'); d.innerHTML = `<div class="doc-h">🩺 Médico de ring · evaluando a ${esc(R.name)}</div><ul id="doc-ul"><li class="pend">⏳ Seguimiento ocular…</li><li class="pend">⏳ Equilibrio…</li><li class="pend">⏳ Preguntas de orientación…</li></ul><div id="doc-v"></div>`;
+    if (!skipping && window.innerWidth < 1100) { const rc = d.getBoundingClientRect(); if (rc.bottom > window.innerHeight - 70) window.scrollBy({ top: Math.min(rc.bottom - window.innerHeight + 140, rc.top - 60), behavior: 'smooth' }); } }
+  function docItem(k, it) { const li = $$('#doc-ul li')[k]; if (li) { li.className = it.ok ? 'ok' : 'bad'; li.innerHTML = `<b>${it.ok ? '✓' : '✗'} ${it.label}:</b> ${esc(it.txt)}`; } }
+  function docVerdict(check) {
+    const v = $('#doc-v'); if (!v) return;
+    v.className = 'verdict ' + (check.stop ? 'stop' : 'go');
+    v.innerHTML = (check.extra ? `<div style="font-weight:600;margin-bottom:4px">${esc(check.extra)}</div>` : '') + (check.stop ? `⛔ El médico detiene el combate (${check.fails}/3 pruebas fallidas)` : `✅ Puede continuar (${3 - check.fails}/3 pruebas superadas)`);
+  }
+  function hideDoc() { $('#doc').classList.add('hidden'); $('#doc').innerHTML = ''; }
 
   /* ---------- HUD y marcador ---------- */
   function renderHuds() {
     $('#huds').innerHTML = sim.fighters.map((f, i) => `<div class="hud ${i ? 'b' : 'a'}" id="hud${i}">
-      <div class="nm">${esc(f.name)}</div><div class="sub">${f.sex === 'F' ? 'F' : 'M'} · ${f.age} años · ${fmt(f.height)} cm · ${fmt(f.weight, f.weight % 1 ? 1 : 0)} kg</div>
+      <div class="nm">${esc(f.name)}</div><div class="sub">${f.sex} · ${f.age} años · ${fmt(f.height)} cm · ${fmt(f.weight, f.weight % 1 ? 1 : 0)} kg</div>
       <div class="blabel"><span>Vitalidad</span><b id="vit${i}">100 %</b></div><div class="bar"><i id="vitb${i}" style="background:#2ecc71"></i></div>
       <div class="blabel"><span>Riesgo de conmoción acumulado</span><b id="bur${i}">0 %</b></div><div class="bar"><i id="burb${i}" style="width:0;background:#f1c40f"></i></div>
-      <div class="blabel"><span id="inf${i}">Golpes recibidos: 0</span><span id="fo${i}"></span></div></div>`).join('');
+      <div class="blabel"><span id="inf${i}">Golpes recibidos: 0</span><span>${sim.init && sim.init[i] && sim.init[i].damage ? 'daño previo ' + fmt(sim.init[i].damage) + ' %' : ''}</span></div></div>`).join('');
   }
   const colFor = (p) => (p < 20 ? '#2ecc71' : p < 45 ? '#f1c40f' : p < 70 ? '#ff8a1f' : '#ff3b4a');
   function updateHud(state, received) {
@@ -249,7 +324,8 @@
   function renderScorebar(extra) {
     const tot = [0, 0]; roundsDone.forEach((r) => r.cards.forEach((c) => { tot[0] += c[0]; tot[1] += c[1]; }));
     const rc = roundsDone.map((r) => `<span class="chip">R${r.round}: ${r.cards.map((c) => c.join('-')).join(' · ')}</span>`).join('');
-    $('#scorebar').innerHTML = `<div><b>${extra || 'Sorteo'}</b> <span class="muted">· ${sim.rounds === 5 ? 'Título (5 rondas)' : '3 rondas'} · semilla ${sim.seed}</span></div>
+    const ctxl = fightCtx.mode === 'tourney' ? ` · 🏆 ${esc(fightCtx.label)}` : '';
+    $('#scorebar').innerHTML = `<div><b>${extra || 'Sorteo'}</b> <span class="muted">· ${sim.rounds === 5 ? 'Título (5 rondas)' : '3 rondas'} · semilla ${esc(sim.seed)}${ctxl}</span></div>
       <div class="cards">${rc || '<span class="muted">Tarjetas de jueces tras cada ronda</span>'}${roundsDone.length ? `<span class="chip"><b>Total ${tot[0]}-${tot[1]}</b> (suma 3 jueces)</span>` : ''}</div>`;
   }
   function narr(t) { $('#narr').innerHTML = t; }
@@ -275,11 +351,11 @@
   function showReport(ev) {
     const r = ev.report, S = sim.fighters[ev.striker], R = sim.fighters[ev.receiver], s = r.symptoms;
     const sym = (on, txt, mid) => `<span class="sym ${on ? 'on' : ''} ${on && mid ? 'mid' : ''}">${on ? '⚠ ' : '✓ '}${txt}</span>`;
-    const riskPos = clamp(r.concRisk, 0, 100);
+    const ck = ev.check;
     $('#report').innerHTML = `<h2>🩺 Informe médico <span>· cachetada ${ev.n}/${ev.totalSlaps}</span></h2>
-      <div class="rhead"><div class="t">Receptor: ${esc(R.name)}</div><div class="s">Golpeó ${esc(S.name)} · ronda ${ev.round} · ${ev.loc} (${ev.side})</div></div>
+      <div class="rhead"><div class="t">Receptor: ${esc(R.name)}</div><div class="s">Golpeó ${esc(S.name)} · ronda ${ev.round} · ${ev.loc} (${ev.side}) · preparación ${ev.setup} s</div></div>
       <div class="sec" style="margin-top:4px"><div class="blabel"><span>Riesgo de conmoción</span><b class="lv${lvl(r.concRisk, [20, 45, 70])}">${fmt(r.concRisk)} %</b></div>
-        <div class="gauge"><i style="left:calc(${riskPos}% - 2px)"></i></div></div>
+        <div class="gauge"><i style="left:calc(${clamp(r.concRisk, 0, 100)}% - 2px)"></i></div></div>
       <div class="mets">
         <div class="met"><b>${fmt(r.force)} N</b><small>Fuerza de impacto (pico)</small></div>
         <div class="met"><b>${fmt(r.aLin, 1)} g</b><small>Aceleración lineal de la cabeza</small></div>
@@ -290,9 +366,10 @@
       </div>
       <div class="sec"><h3>Síntomas neurológicos</h3><div class="chips">
         ${sym(s.disorient, 'Desorientación', true)}${sym(s.balance, 'Pérdida de equilibrio', true)}${sym(s.fencing, 'Respuesta de esgrima')}${sym(s.loc, 'Pérdida de conciencia')}</div></div>
+      ${ck ? `<div class="sec"><h3>Evaluación del médico de ring</h3><div class="kv">${ck.items.map((it) => `<div>${it.label}</div><div class="lv${it.ok ? 0 : 3}">${it.ok ? 'Superada' : 'Fallida'}</div>`).join('')}<div>Decisión</div><div class="lv${ck.stop ? 3 : 0}">${ck.stop ? 'Detiene el combate' : 'Puede continuar'}</div></div></div>` : ''}
       <div class="sec"><h3>Tejidos blandos y oído</h3><div class="kv">
-        <div>Hematoma</div><div class="lv${r.bruise}">${r.bruiseTxt}</div>
-        <div>Inflamación</div><div class="lv${r.swell}">${r.swellTxt}</div>
+        <div>Hematoma (${ev.side})</div><div class="lv${r.bruise}">${r.bruiseTxt}</div>
+        <div>Inflamación (${ev.side})</div><div class="lv${r.swell}">${r.swellTxt}</div>
         <div>Laceración labio/mejilla</div><div class="lv${r.lac}">${r.lacTxt}</div>
         <div>Oído · riesgo de perforación</div><div class="lv${r.eardrum ? 3 : 0}">${fmt(r.earRisk, 1)} % ${r.eardrum ? '· ⚠ sospecha de perforación timpánica' : '· sin lesión'}</div>
         <div>Zumbido (acúfenos)</div><div class="lv${r.tinnitus ? 1 : 0}">${r.tinnitus ? 'Transitorio' : 'No'}</div></div></div>
@@ -305,43 +382,59 @@
       <div class="sec"><h3>Daño acumulado y recuperación</h3>
         <div class="blabel"><span>Daño de este golpe: +${fmt(r.dmgInc, 1)}</span><b>${fmt(r.dmg)} / 100</b></div>
         <div class="mini"><i style="width:${clamp(r.dmg, 0, 100)}%;background:${colFor(r.dmg)}"></i></div>
-        <div class="kv"><div>Recuperación en el ring</div><div class="lv${r.ringRec > 30 ? 3 : r.ringRec > 15 ? 2 : r.ringRec > 6 ? 1 : 0}">${s.loc ? 'No se recupera (inconsciente)' : '≈ ' + r.ringRec + ' s'}</div>
+        <div class="kv"><div>Recuperación en el ring</div><div class="lv${r.ringRec > 30 ? 3 : r.ringRec > 15 ? 2 : r.ringRec > 6 ? 1 : 0}">${s.loc ? 'No se recupera (inconsciente)' : r.ringRec > 30 ? 'No se recupera en 30 s' : '≈ ' + r.ringRec + ' s de los 30 s'}</div>
         <div>Resolución clínica estimada</div><div>${timeTxt(r.clinDays)}</div></div></div>
       ${ev.outcome.kind !== 'continue' ? `<div class="sec"><h3>Desenlace</h3><p style="margin:6px 0 0"><b>${esc(ev.outcome.text)}</b></p></div>` : ''}
       <p class="tiny">Estimación aproximada de una simulación. No es consejo médico.</p>`;
   }
 
-  /* ---------- Reproducción del combate ---------- */
-  function startFight() {
+  /* ---------- Inicio de combate ---------- */
+  function beginFight(opt) {
     runId++;
-    const rounds = parseInt($('#opt-rounds').value, 10) === 5 ? 5 : 3;
-    const seedV = $('#opt-seed').value.trim();
-    sim = SIM.simulateFight(fighters[0], fighters[1], { rounds, seed: seedV === '' ? undefined : (isNaN(+seedV) ? seedV : +seedV) });
-    reports.length = 0; roundsDone.length = 0;
-    idx = 0; busy = false; autoOn = false; skipping = false; finished = false;
+    sim = SIM.simulateFight(opt.a, opt.b, { rounds: opt.rounds, seed: opt.seed, init: opt.init, mustWin: opt.mustWin });
+    sim.init = opt.init || [];
+    sim.applied = false;
+    fightCtx = opt.ctx || { mode: 'single' };
+    roundsDone.length = 0; received[0] = received[1] = 0;
+    idx = 0; busy = false; autoOn = false; paused = false; skipping = false; finished = false; usedSkip = false;
     $('#log').innerHTML = ''; $('#report').innerHTML = '<h2>🩺 Informe médico</h2><p class="muted">Tras cada cachetada aparecerá aquí el parte médico del receptor.</p>';
     $('#summary').innerHTML = '<div class="panel"><p class="muted">El resumen médico aparecerá cuando termine el combate.</p></div>';
-    buildStage(); renderHuds(); updateHud({ dmg: [0, 0], burden: [0, 0] }, [0, 0]); renderScorebar('Sorteo');
-    narr('Pulsa «Siguiente cachetada» o «Auto» para empezar.');
-    $('#btn-summary').classList.add('hidden'); $('#btn-rematch').classList.add('hidden');
-    $('#btn-auto').textContent = '▶ Auto'; setButtons();
-    show('fight');
+    buildStage(); renderHuds(); updateHud(sim.events[0].state, [0, 0]); renderScorebar('Sorteo');
+    narr('Pulsa «Reproducir» (tiempo real) o «Siguiente cachetada».');
+    ['#btn-summary', '#btn-rematch', '#btn-replay', '#btn-tback'].forEach((b) => $(b).classList.add('hidden'));
+    $('#btn-rematch').classList.toggle('hidden', true);
+    setButtons(); show('fight');
+  }
+  function startSingle() {
+    AUD.unlock();
+    for (let i = 0; i < 2; i++) {
+      const c = links[i] && CAR.get(links[i]);
+      if (c && CAR.suspendedDays(c) > 0) { flashMsg(`⛔ ${c.data.name} está suspendid${ao(c.data)} por el médico ${CAR.suspendedDays(c)} días más (hasta el día ${c.suspendedUntil}). Descansa en «Carrera» o elige otro luchador.`, true); return; }
+    }
+    if (links[0] && links[0] === links[1]) { flashMsg('⛔ No puedes enfrentar a un luchador de carrera contra sí mismo.', true); return; }
+    links.forEach((id, i) => { if (id) CAR.upsert(fighters[i], id); });
+    const rounds = parseInt($('#opt-rounds').value, 10) === 5 ? 5 : 3;
+    const seedV = $('#opt-seed').value.trim();
+    beginFight({ a: fighters[0], b: fighters[1], rounds, seed: seedV === '' ? undefined : (isNaN(+seedV) ? seedV : +seedV),
+      init: links.map((id) => { const c = id && CAR.get(id); return c ? { damage: c.damage } : null; }),
+      ctx: { mode: 'single', links: links.slice() } });
   }
   function setButtons() {
     $('#btn-next').disabled = busy || finished || autoOn;
     $('#btn-skip').disabled = finished;
     $('#btn-auto').disabled = finished;
-    $('#btn-auto').textContent = autoOn && !skipping ? '⏸ Pausa' : '▶ Auto';
+    $('#btn-auto').textContent = autoOn && !paused && !skipping ? '⏸ Pausa' : autoOn && paused ? '▶ Continuar' : '▶ Reproducir';
   }
+
+  /* ---------- Reproducción ---------- */
   const received = [0, 0];
   async function playEvent(ev) {
     if (ev.type === 'toss') {
-      received[0] = received[1] = 0;
       narr(`🪙 ${esc(ev.text)}`);
       const c = g('coin'); c.classList.remove('hide'); g('coin-t').textContent = ev.heads ? 'C' : '✕';
       c.firstElementChild.style.transformOrigin = '300px 120px';
-      if (!skipping) { c.classList.remove('coin'); void c.getBoundingClientRect(); c.classList.add('coin'); }
-      await wait(1100); c.classList.add('hide');
+      if (!skipping) { c.classList.remove('coin'); void c.getBoundingClientRect(); c.classList.add('coin'); AUD.bell(); }
+      await gameWait(2); c.classList.add('hide');
       addLog(`🪙 ${esc(ev.text)}`, 'sys');
       renderScorebar('Ronda 1');
     } else if (ev.type === 'slap') {
@@ -349,86 +442,107 @@
     } else if (ev.type === 'round') {
       roundsDone.push(ev); renderScorebar(`Fin de la ronda ${ev.round}`);
       addLog(`📝 ${esc(ev.text)}`, 'sys');
-      narr(`📝 ${esc(ev.text)}`);
-      await wait(900);
+      narr(`📝 Los jueces entregan las tarjetas. ${esc(ev.text)}`);
+      hideTimer(); hideDoc();
+      await gameWait(4);
     } else if (ev.type === 'end') {
-      finished = true;
-      const r = ev.result, w = r.winner;
-      updateHud(ev.state);
-      const title = w === -1 || w == null ? 'Empate' : `Gana ${esc(sim.fighters[w].name)}`;
-      $('#banner').innerHTML = `<div>${title}<br><span class="meth" style="font-size:1.1rem;color:var(--accent)">${esc(r.method)}</span><small>${esc(r.text)}</small></div>`;
-      $('#banner').classList.remove('hidden');
-      addLog(`🏆 ${esc(r.text)}`, 'end');
-      narr(`🏆 ${esc(r.text)}`);
-      renderSummary(ev);
-      $('#btn-summary').classList.remove('hidden'); $('#btn-rematch').classList.remove('hidden');
-      renderScorebar('Combate terminado');
+      await endFight(ev);
     }
   }
   async function playSlap(ev) {
     const si = ev.striker, ri = ev.receiver, S = sim.fighters[si], R = sim.fighters[ri], r = ev.report;
-    [0, 1].forEach((i) => { resetFighterVisual(i, false); });
+    [0, 1].forEach((i) => resetFighterVisual(i, false));
+    hideDoc();
     g('hud' + si).classList.add('active'); g('hud' + ri).classList.remove('active');
     renderScorebar(`Ronda ${ev.round}/${sim.rounds} · cachetada ${ev.n}/${ev.totalSlaps}`);
-    narr(`<b>${esc(R.name)}</b> se coloca con las manos a la espalda. <b>${esc(S.name)}</b> mide la distancia…`);
-    await wait(700);
-    const arm = g('arm' + si); arm.classList.add('wind'); narr(`<b>${esc(S.name)}</b> arma el brazo: ${ev.windTxt}.`);
-    await wait(900);
-    // geometría del golpe
-    const dirS = si ? -1 : 1, dirR = ri ? -1 : 1;
-    const faceX = XS[ri] + dirR * 11, shoulderX = XS[si], shoulderY = -0.82 * S.height;
-    const headC = -(R.height - 13) + 5;
-    const ds = Math.abs(faceX - shoulderX), dy = headC - shoulderY;
-    let lunge = ds - Math.sqrt(Math.max(S.reach * S.reach - dy * dy, 1)); lunge = clamp(lunge, -25, 90);
-    const ang = Math.atan2(dy, Math.max(ds - lunge, 1)) * 180 / Math.PI;
-    // faltas antes del golpe
-    for (const f of ev.fouls) { narr(`🚩 ${esc(f.text)}`); addLog(`🚩 ${esc(f.text)}`, 'foul'); await wait(800); }
-    // golpe
-    arm.classList.add('swing'); arm.style.transform = `rotate(${ang}deg)`;
-    g('body' + si).style.transform = `translateX(${lunge}px)`;
-    await wait(150);
-    // impacto
-    const hx = XS[ri] + dirR * 12, hy = GY + headC;
-    const fl = g('flash'); fl.setAttribute('transform', `translate(${hx} ${hy}) scale(${clamp(0.6 + r.force / 6000, 0.7, 1.6)})`);
-    fl.classList.remove('on'); void fl.getBoundingClientRect(); fl.classList.add('on');
-    const amp = clamp(r.alpha / 130, 8, 42);
-    const head = g('head' + ri); head.classList.remove('back'); head.style.transform = `rotate(${-amp}deg)`;
-    g('body' + ri).style.transform = `translateX(${-clamp(r.force / 700, 2, 10)}px)`;
-    pop(hx, hy - 30, `${fmt(r.force)} N`, colFor(r.concRisk));
-    pop(hx, hy - 8, `${fmt(r.aLin)} g`, '#fff');
-    if (r.lac) g('blood' + ri).classList.remove('hide');
+    const geo = slapGeo(si, ri), arm = g('arm' + si), sbody = g('body' + si);
+    narr(`<b>${esc(R.name)}</b> se coloca con las manos a la espalda. <b>${esc(S.name)}</b> dispone de 30 s para golpear.`);
+    // 1) Preparación del golpeador (tiempo real, máx. 30 s)
+    showTimer('prep', `⏱ Preparación · ${S.name}`);
+    let measured = false, back = false, wound = false;
+    const t0 = performance.now();
+    await gameWait(ev.setup, (t) => {
+      setTimer(30 - t);
+      if (!measured && t >= ev.setup * 0.3) { measured = true; arm.classList.add('measure'); arm.style.transform = `rotate(${geo.ang}deg)`; sbody.style.transform = `translateX(${geo.lunge * 0.9}px)`; narr(`<b>${esc(S.name)}</b> mide la distancia apoyando la mano en la mejilla de ${esc(R.name)}…`); }
+      if (measured && !back && t >= ev.setup * 0.3 + 1.6) { back = true; arm.style.transform = ''; sbody.style.transform = ''; arm.classList.remove('measure'); }
+      if (!wound && t >= ev.setup - 1.6) { wound = true; arm.classList.remove('measure'); arm.style.transform = ''; arm.classList.add('wind'); narr(`<b>${esc(S.name)}</b> arma el brazo: ${ev.windTxt}.`); }
+    });
+    timings.push({ phase: 'prep', game: ev.setup, wall: (performance.now() - t0) / 1000, speed, skip: skipping });
+    doneTimer(`Golpea a los ${ev.setup} s`);
+    for (const f of ev.fouls) { narr(`🚩 ${esc(f.text)}`); addLog(`🚩 ${esc(f.text)}`, 'foul'); await gameWait(0.8); }
+    // 2) Golpe
+    arm.classList.remove('measure'); arm.classList.add('swing'); arm.style.transform = `rotate(${geo.ang}deg)`;
+    sbody.style.transform = `translateX(${geo.lunge}px)`;
+    await gameWait(0.15);
+    impactFx(ev, geo);
     updateHud(ev.state, (received[ri]++, received.slice()));
     showReport(ev);
-    reports.push(ev);
     const c = ev.fouls.some((f) => f.kind === 'clubbing') ? ' 🚩' : '';
-    addLog(`<b>R${ev.round} · #${ev.n}</b> ${esc(ev.text)}${c}<small>${esc(ev.headline)} · daño +${fmt(r.dmgInc, 1)}${r.lac ? ' · laceración' : ''}${r.eardrum ? ' · tímpano' : ''}${r.fracture ? ' · posible fractura' : ''}</small>`, 'slap ' + (si ? 'b' : 'a'), ev);
+    addLog(`<b>R${ev.round} · #${ev.n}</b> ${esc(ev.text)}${c}<small>${esc(ev.headline)} · preparación ${ev.setup} s · daño +${fmt(r.dmgInc, 1)}${r.lac ? ' · laceración' : ''}${r.eardrum ? ' · tímpano' : ''}${r.fracture ? ' · posible fractura' : ''}${ev.recov && ev.recov.readyAt != null ? ' · recuperación ' + ev.recov.readyAt + ' s' : ''}</small>`, 'slap ' + (si ? 'b' : 'a'), ev);
     narr(`💥 ${esc(ev.text)}<br><span class="muted">${esc(ev.headline)}</span>`);
-    await wait(650);
-    // reacción
-    const s = r.symptoms, rb = g('body' + ri);
+    await gameWait(0.7);
+    const s = r.symptoms, rb = g('body' + ri), head = g('head' + ri);
     head.classList.add('back'); head.style.transform = '';
-    arm.classList.remove('swing', 'wind'); arm.style.transform = ''; g('body' + si).style.transform = '';
+    arm.classList.remove('swing', 'wind'); arm.style.transform = ''; sbody.style.transform = '';
     rb.style.transform = '';
+    // 3) Recuperación del receptor (tiempo real, ventana de 30 s)
     if (s.loc) {
+      hideTimer();
       g('eyes' + ri).classList.add('hide'); g('eyesx' + ri).classList.remove('hide');
       rb.style.transition = 'transform .8s cubic-bezier(.5,0,.9,.6)'; rb.style.transform = 'translateX(-28px) rotate(-86deg)';
-      await wait(900);
-    } else if (s.balance || s.disorient) {
+      AUD.vibrate([200, 100, 300]);
+      narr(`💤 ${esc(R.name)} cae inconsciente. El árbitro detiene el combate y entran los servicios médicos.`);
+      await gameWait(4);
+    } else {
+      const rc = ev.recov;
+      showTimer('rec', `⏱ Recuperación · ${R.name}`);
       if (s.balance) g('fg' + ri).classList.add('stagger');
-      g('dizzy' + ri).classList.remove('hide');
-      narr(`${esc(R.name)} ${s.balance ? 'se tambalea' : 'queda aturdid' + ao(R)}… el árbitro lo vigila (≈ ${r.ringRec} s).`);
-      await wait(Math.min(r.ringRec, 30) * 120);
+      if (s.balance || s.disorient) { g('dizzy' + ri).classList.remove('hide'); narr(`${esc(R.name)} ${s.balance ? 'se tambalea' : 'queda aturdid' + ao(R)} y tiene 30 s para volver a su posición…`); }
+      else narr(`${esc(R.name)} vuelve a su posición.`);
+      if (ev.check) showDoc(R);
+      let ready = false, shown = 0, verdict = false, lastBeep = -1;
+      const t1 = performance.now();
+      await gameWait(rc.end, (t) => {
+        if (!ready) setTimer(30 - t);
+        if (!ready && rc.readyAt != null && t >= rc.readyAt) {
+          ready = true; g('fg' + ri).classList.remove('stagger'); g('dizzy' + ri).classList.add('hide');
+          doneTimer(`✅ Recuperad${ao(R)} en ${rc.readyAt} s`);
+          if (!ev.check) narr(`✅ ${esc(R.name)} se recupera en ${rc.readyAt} s y vuelve a poner las manos a la espalda.`);
+        }
+        if (ev.check) {
+          while (shown < 3 && t >= ev.check.dur * 0.3 * (shown + 1)) { docItem(shown, ev.check.items[shown]); shown++; }
+          if (!verdict && t >= ev.check.dur) { verdict = true; docVerdict(ev.check); }
+        }
+        const rem = 30 - t;
+        if (!ready && !skipping && rem <= 5 && Math.ceil(rem) !== lastBeep) { lastBeep = Math.ceil(rem); AUD.beep(rem <= 1 ? 1400 : 1000, 0.07, 0.1); }
+      });
+      timings.push({ phase: 'rec', game: rc.end, wall: (performance.now() - t1) / 1000, speed, skip: skipping });
+      if (rc.result === 'tko') { setTimer(0); doneTimer('⛔ ¡TIEMPO!'); }
+      if (rc.result === 'doc') doneTimer('⛔ Parada médica');
     }
     if (ev.outcome.kind !== 'continue') {
       narr(`🛑 ${esc(ev.outcome.text)}`); addLog(`🛑 ${esc(ev.outcome.text)}`, 'sys');
       if (!s.loc) resetFighterVisual(ri, false);
-      await wait(900);
+      await gameWait(2);
     } else {
       resetFighterVisual(ri, false); resetFighterVisual(si, false);
-      if (s.balance || s.disorient) narr(`✅ ${esc(R.name)} se recupera y vuelve a su posición.`);
-      await wait(500);
+      await gameWait(1);
     }
     g('hud' + si).classList.remove('active');
+  }
+  function impactFx(ev, geo, slow) {
+    const ri = ev.receiver, r = ev.report;
+    const fl = g('flash'); fl.setAttribute('transform', `translate(${geo.hx} ${geo.hy}) scale(${clamp(0.6 + r.force / 6000, 0.7, 1.6)})`);
+    fl.classList.remove('on'); void fl.getBoundingClientRect(); fl.classList.add('on');
+    const head = g('head' + ri); head.classList.remove('back'); head.style.transform = `rotate(${-clamp(r.alpha / 130, 8, 42)}deg)`;
+    g('body' + ri).style.transform = `translateX(${-clamp(r.force / 700, 2, 10)}px)`;
+    pop(geo.hx, geo.hy - 30, `${fmt(r.force)} N`, colFor(r.concRisk));
+    pop(geo.hx, geo.hy - 8, `${fmt(r.aLin)} g`, '#fff');
+    if (r.lac) g('blood' + ri).classList.remove('hide');
+    if (!skipping || slow) {
+      AUD.slap(r.force);
+      if (r.force > 3500 || r.concRisk > 35) AUD.vibrate(Math.round(clamp(r.force / 30, 60, 300)));
+    }
   }
 
   async function stepOnce() {
@@ -446,42 +560,111 @@
     while (my === runId && autoOn && !finished) {
       await stepOnce();
       if (my !== runId) return;
-      await wait(500);
     }
-    if (my === runId) { skipping = false; autoOn = false; setButtons(); }
+    if (my === runId) { skipping = false; autoOn = false; paused = false; setButtons(); }
   }
-  $('#btn-start').addEventListener('click', startFight);
-  $('#btn-next').addEventListener('click', stepOnce);
+  $('#btn-start').addEventListener('click', startSingle);
+  $('#btn-next').addEventListener('click', () => { AUD.unlock(); stepOnce(); });
   $('#btn-auto').addEventListener('click', () => {
-    if (finished) return;
-    autoOn = !autoOn; setButtons();
-    if (autoOn && !busy) autoLoop();
-    else if (autoOn) { (async () => { const my = runId; while (busy && my === runId) await new Promise((r) => setTimeout(r, 50)); if (autoOn && my === runId) autoLoop(); })(); }
+    if (finished) return; AUD.unlock();
+    if (autoOn) { paused = !paused; setButtons(); return; }
+    autoOn = true; paused = false; setButtons();
+    if (!busy) autoLoop();
+    else { (async () => { const my = runId; while (busy && my === runId) await sleep(50); if (autoOn && my === runId) autoLoop(); })(); }
   });
   $('#btn-skip').addEventListener('click', () => {
     if (finished) return;
-    skipping = true; autoOn = true; setButtons();
+    skipping = true; usedSkip = true; paused = false; autoOn = true; setButtons();
     if (!busy) autoLoop();
   });
-  $('#speed').addEventListener('input', (e) => { speed = parseFloat(e.target.value); $('#speed-out').textContent = speed + '×'; });
-  $('#btn-new').addEventListener('click', () => { runId++; busy = false; autoOn = false; skipping = false; show('setup'); });
+  $$('#speed-seg button').forEach((b) => b.addEventListener('click', () => {
+    speed = parseFloat(b.dataset.speed); $$('#speed-seg button').forEach((x) => x.classList.toggle('on', x === b));
+  }));
+  $('#btn-new').addEventListener('click', () => { runId++; busy = false; autoOn = false; skipping = false; paused = false; show(fightCtx.mode === 'tourney' ? 'tourney' : 'setup'); });
   $('#btn-summary').addEventListener('click', () => show('summary'));
-  $('#btn-rematch').addEventListener('click', () => { $('#opt-seed').value = ''; startFight(); });
-  $('#speed-out').textContent = '1×';
+  $('#btn-rematch').addEventListener('click', () => { $('#opt-seed').value = ''; startSingle(); });
+  $('#btn-replay').addEventListener('click', () => replayHardest());
+  $('#btn-tback').addEventListener('click', () => show('tourney'));
 
-  /* ---------- Resumen final ---------- */
+  /* ---------- Fin del combate ---------- */
+  async function endFight(ev) {
+    finished = true; hideTimer(); hideDoc();
+    const r = ev.result, w = r.winner;
+    updateHud(ev.state);
+    const title = w === -1 || w == null ? 'Empate' : `Gana ${esc(sim.fighters[w].name)}`;
+    $('#banner').innerHTML = `<div>${title}<br><span style="font-size:1.1rem;color:var(--accent)">${esc(r.method)}</span><small>${esc(r.text)}</small></div>`;
+    $('#banner').classList.remove('hidden');
+    addLog(`🏆 ${esc(r.text)}`, 'end'); narr(`🏆 ${esc(r.text)}`);
+    if (!skipping) AUD.bell();
+    if (!sim.applied) { sim.applied = true; applyResults(ev); }
+    renderSummary(ev);
+    $('#btn-summary').classList.remove('hidden'); $('#btn-replay').classList.remove('hidden');
+    if (fightCtx.mode === 'tourney') $('#btn-tback').classList.remove('hidden'); else $('#btn-rematch').classList.remove('hidden');
+    renderScorebar('Combate terminado');
+    if (!usedSkip) { const my = runId; setTimeout(() => { if (my === runId) replayHardest(); }, 2500); }
+  }
+  function applyResults(ev) {
+    const r = ev.result;
+    if (fightCtx.mode === 'single') {
+      (fightCtx.links || []).forEach((id, i) => { if (id) CAR.applyFight(id, ev.summary[i], r, i, sim.fighters[1 - i].name, 'Combate'); });
+    } else if (fightCtx.mode === 'tourney') {
+      tourneyResult(ev);
+    }
+  }
+
+  /* ---------- Repetición a cámara lenta ---------- */
+  let replaying = false;
+  async function replayHardest() {
+    if (!sim || !finished || replaying) return;
+    const slaps = sim.events.filter((e) => e.type === 'slap'); if (!slaps.length) return;
+    const ev = slaps.reduce((a, b) => (b.report.force > a.report.force ? b : a));
+    replaying = true; const my = runId;
+    const sr = $('#stage-wrap').getBoundingClientRect(); if (sr.top < 50 || sr.bottom > window.innerHeight) $('#stage-wrap').scrollIntoView({ block: 'center' });
+    const st = $('#stage'), si = ev.striker, ri = ev.receiver;
+    $('#banner').classList.add('hidden'); $('#replay-lbl').classList.remove('hidden');
+    [0, 1].forEach((i) => resetFighterVisual(i, false));
+    const k = 8; st.style.setProperty('--slow', 1);
+    const geo = slapGeo(si, ri), arm = g('arm' + si);
+    narr(`🎬 Repetición: la cachetada más fuerte del combate — ${esc(sim.fighters[si].name)}, ${fmt(ev.report.force)} N (ronda ${ev.round}).`);
+    await sleep(400); if (my !== runId) return done();
+    arm.classList.add('wind'); await sleep(900); if (my !== runId) return done();
+    st.style.setProperty('--slow', k);
+    arm.classList.add('swing'); arm.style.transform = `rotate(${geo.ang}deg)`; g('body' + si).style.transform = `translateX(${geo.lunge}px)`;
+    await sleep(130 * k); if (my !== runId) return done();
+    impactFx(ev, geo, true);
+    await sleep(1600); if (my !== runId) return done();
+    st.style.setProperty('--slow', 1);
+    [0, 1].forEach((i) => resetFighterVisual(i, false));
+    const last = sim.events.filter((e) => e.type === 'slap').pop();
+    if (last.report.symptoms.loc) { const rb = g('body' + last.receiver); g('eyes' + last.receiver).classList.add('hide'); g('eyesx' + last.receiver).classList.remove('hide'); rb.style.transform = 'translateX(-28px) rotate(-86deg)'; }
+    return done();
+    function done() { replaying = false; st.style.setProperty('--slow', 1); $('#replay-lbl').classList.add('hidden'); if (my === runId && finished) $('#banner').classList.remove('hidden'); }
+  }
+
+  /* ---------- Resumen final con caras ---------- */
+  let shareBlob = null;
+  function facesHTML(s, i) {
+    const f = sim.fighters[i];
+    return `<div class="faces">
+      <div class="face">${FACES.faceSVG(s.face.before, { id: 'b' + i, alt: 'Cara de ' + f.name + ' antes del combate' })}<div class="cap">Antes</div><div class="desc">${esc(FACES.faceDesc(s.face.before))}</div></div>
+      <div class="face">${FACES.faceSVG(s.face.after, { id: 'a' + i, alt: 'Cara de ' + f.name + ' después del combate' })}<div class="cap">Después</div><div class="desc">${esc(FACES.faceDesc(s.face.after))}</div></div></div>`;
+  }
   function renderSummary(endEv) {
     const r = endEv.result, w = r.winner;
-    const cardsRows = r.cardsAll && roundsDone.length ? '' : '';
-    const cardTab = roundsDone.length ? `<div class="panel"><h2>Tarjetas de los jueces</h2><table class="cardtab"><tr><th>Ronda</th>${[1, 2, 3].map((j) => `<th>Juez ${j}</th>`).join('')}</tr>
-      ${roundsDone.map((rd) => `<tr><td>${rd.round}</td>${rd.cards.map((c) => `<td>${c[0]}-${c[1]}</td>`).join('')}</tr>`).join('')}
+    const rds = sim.events.filter((e) => e.type === 'round');
+    const cardTab = rds.length ? `<div class="panel"><h2>Tarjetas de los jueces</h2><table class="cardtab"><tr><th>Ronda</th>${[1, 2, 3].map((j) => `<th>Juez ${j}</th>`).join('')}</tr>
+      ${rds.map((rd) => `<tr><td>${rd.round}</td>${rd.cards.map((c) => `<td>${c[0]}-${c[1]}</td>`).join('')}</tr>`).join('')}
       <tr><th>Total</th>${r.cardsAll.map((c) => `<th>${c[0]}-${c[1]}</th>`).join('')}</tr></table>
       <p class="muted" style="margin:8px 0 0;font-size:.8rem">${esc(sim.fighters[0].name)} – ${esc(sim.fighters[1].name)}</p></div>` : '';
     const card = (s, i) => {
       const f = sim.fighters[i], I = s.inj;
       const lvlc = s.suspensionLevel === 'Muy alta' ? 3 : s.suspensionLevel === 'Alta' ? 2 : s.suspensionLevel === 'Media' ? 1 : 0;
+      const cid = fightCtx.links ? fightCtx.links[i] : fightCtx.careerIds ? fightCtx.careerIds[i] : null;
+      const c = cid && CAR.get(cid);
       return `<div class="sumcard ${i ? 'b' : 'a'}"><h2>${i ? '🔵' : '🔴'} ${esc(f.name)}${w === i ? ' 🏆' : ''}</h2>
+        ${facesHTML(s, i)}
         <div class="susp"><div class="big">${s.suspensionDays}</div><div><b>días de suspensión médica recomendada</b><div class="lvl">Carga lesional: <span class="lv${lvlc}">${s.suspensionLevel}</span></div></div></div>
+        ${c ? `<div class="link-badge">📁 Carrera actualizada: ${c.w}-${c.l}-${c.d} · suspendid${ao(c.data)} hasta el día ${c.suspendedUntil} · riesgo cerebral a largo plazo ${fmt(CAR.brainRisk(c))} %</div>` : ''}
         <div class="blabel"><span>Daño acumulado</span><b>${fmt(s.damage)} / 100</b></div><div class="mini"><i style="width:${s.damage}%;background:${colFor(s.damage)}"></i></div>
         <div class="blabel" style="margin-top:6px"><span>Riesgo de conmoción acumulado</span><b>${fmt(s.burden)} %</b></div><div class="mini"><i style="width:${s.burden}%;background:${colFor(s.burden)}"></i></div>
         <div class="sec"><h3>Golpes</h3><div class="kv">
@@ -502,19 +685,212 @@
         ${s.notes.length ? `<ul class="notes">${s.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p class="muted" style="font-size:.85rem">Sin hallazgos que requieran seguimiento específico; revisión médica de rutina antes de volver a competir.</p>'}
       </div>`;
     };
-    $('#summary').innerHTML = `<div class="panel sum-head"><div class="muted">Resultado final</div><h1>${w === -1 || w == null ? 'Empate' : '🏆 ' + esc(sim.fighters[w].name)}</h1>
+    $('#summary').innerHTML = `<div class="panel sum-head"><div class="muted">Resultado final${fightCtx.mode === 'tourney' ? ' · ' + esc(fightCtx.label) : ''}</div><h1>${w === -1 || w == null ? 'Empate' : '🏆 ' + esc(sim.fighters[w].name)}</h1>
       <span class="meth">${esc(r.method)}</span><p style="margin:10px 0 0">${esc(r.text)}</p>
-      <div class="controls" style="justify-content:center;margin-top:12px"><button class="btn primary" id="s-new" type="button">✏️ Nuevo combate</button><button class="btn" id="s-copy" type="button">📋 Copiar informe</button><button class="btn ghost" id="s-fight" type="button">↩ Volver al combate</button></div></div>
+      <div class="controls" style="justify-content:center;margin-top:12px">
+        <button class="btn primary" id="s-share" type="button">📤 Compartir como imagen</button>
+        <button class="btn" id="s-replay" type="button">🎬 Repetición</button>
+        <button class="btn" id="s-copy" type="button">📋 Copiar texto</button>
+        <button class="btn ghost" id="s-new" type="button">${fightCtx.mode === 'tourney' ? '🏆 Volver al torneo' : '✏️ Nuevo combate'}</button></div></div>
       ${cardTab}<div class="sum-grid">${endEv.summary.map(card).join('')}</div>
-      <div class="disclaimer"><b>Aviso importante:</b> esto es una simulación deportiva ficticia con un modelo aproximado. Las cifras, riesgos y días de suspensión
+      <div class="disclaimer"><b>Aviso importante:</b> esto es una simulación deportiva ficticia con un modelo aproximado. Las cifras, riesgos, caras dibujadas y días de suspensión
       son estimaciones orientativas, <b>no son consejo médico</b> ni sustituyen la valoración de un profesional sanitario. Una persona real con síntomas tras un golpe en la cabeza debe ser atendida por un médico.</div>`;
-    $('#s-new').addEventListener('click', () => show('setup'));
-    $('#s-fight').addEventListener('click', () => show('fight'));
+    $('#s-new').addEventListener('click', () => show(fightCtx.mode === 'tourney' ? 'tourney' : 'setup'));
+    $('#s-replay').addEventListener('click', () => { show('fight'); replayHardest(); });
     $('#s-copy').addEventListener('click', () => {
-      const t = [`POWER SLAP SIM — ${r.text}`, ...endEv.summary.map((s) => `\n${s.name}: suspensión recomendada ${s.suspensionDays} días (${s.suspensionLevel}); daño ${fmt(s.damage)}/100; conmoción acumulada ${fmt(s.burden)} %; ${s.lac}; ${s.tmj}; ${s.cerv}.`),
+      const t = [`POWER SLAP SIM — ${r.text}`, ...endEv.summary.map((s) => `\n${s.name}: suspensión recomendada ${s.suspensionDays} días (${s.suspensionLevel}); daño ${fmt(s.damage)}/100; conmoción acumulada ${fmt(s.burden)} %; cara: ${FACES.faceDesc(s.face.after)}.`),
         '\nSimulación ficticia aproximada. No es consejo médico.'].join('\n');
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { $('#s-copy').textContent = '✓ Copiado'; }, () => { $('#s-copy').textContent = 'No se pudo copiar'; });
     });
+    shareBlob = null;
+    buildShareImage(endEv).then((b) => { shareBlob = b; }).catch((e) => console.warn('imagen', e));
+    $('#s-share').addEventListener('click', () => shareResult(endEv));
+  }
+
+  /* ---------- Compartir como imagen ---------- */
+  function svgImg(svg) {
+    return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+  }
+  function wrap(ctx, text, x, y, maxW, lh, maxLines) {
+    const words = String(text).split(' '); let line = '', yy = y, n = 0;
+    for (const w of words) {
+      const t = line ? line + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && line) { if (maxLines && n === maxLines - 1) { line += '…'; break; } ctx.fillText(line, x, yy); line = w; yy += lh; n++; } else line = t;
+    }
+    if (line) ctx.fillText(line, x, yy); return yy + lh;
+  }
+  async function buildShareImage(endEv) {
+    const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d'), r = endEv.result, w = r.winner;
+    const grd = c.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#1b2438'); grd.addColorStop(1, '#0b0d12'); c.fillStyle = grd; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#ff3b4a'; c.fillRect(0, 0, W, 10);
+    c.textAlign = 'center'; c.fillStyle = '#ffb020'; c.font = '900 40px system-ui, sans-serif'; c.fillText('✋ POWER SLAP SIM', W / 2, 80);
+    c.fillStyle = '#8d98ad'; c.font = '600 28px system-ui, sans-serif'; c.fillText(fightCtx.mode === 'tourney' ? fightCtx.label : 'Resultado del combate', W / 2, 124);
+    c.fillStyle = '#ffffff'; c.font = '900 58px system-ui, sans-serif';
+    c.fillText(w === -1 || w == null ? 'EMPATE' : '🏆 ' + sim.fighters[w].name.toUpperCase(), W / 2, 205, W - 80);
+    c.fillStyle = '#ffb020'; c.font = '800 40px system-ui, sans-serif'; c.fillText(r.method, W / 2, 262);
+    c.fillStyle = '#cfd6e6'; c.font = '500 28px system-ui, sans-serif'; let y = wrap(c, r.text, W / 2, 312, W - 140, 36);
+    if (r.cardsAll && sim.events.some((e) => e.type === 'round')) { c.fillStyle = '#8d98ad'; c.font = '600 26px system-ui, sans-serif'; c.fillText('Tarjetas: ' + r.cardsAll.map((x) => x.join('-')).join(' · '), W / 2, y + 4); y += 40; }
+    const imgs = await Promise.all(endEv.summary.map((s, i) => svgImg(FACES.faceSVG(s.face.after, { id: 'sh' + i, size: 420, bg: '#151a24' }))));
+    const fy = Math.max(y + 16, 400);
+    endEv.summary.forEach((s, i) => {
+      const x = i ? W / 2 + 25 : 60, cw = W / 2 - 85;
+      c.fillStyle = '#151a24'; c.strokeStyle = i ? '#3a8dff' : '#ff3b4a'; c.lineWidth = 6;
+      c.beginPath(); if (c.roundRect) c.roundRect(x, fy, cw, 790, 24); else c.rect(x, fy, cw, 790); c.fill(); c.stroke();
+      c.drawImage(imgs[i], x + (cw - 380) / 2, fy + 24, 380, 456);
+      c.fillStyle = '#fff'; c.font = '800 30px system-ui, sans-serif'; c.fillText((w === i ? '🏆 ' : '') + s.name, x + cw / 2, fy + 520, cw - 30);
+      c.fillStyle = '#ffb020'; c.font = '900 46px system-ui, sans-serif'; c.fillText(s.suspensionDays + ' días', x + cw / 2, fy + 580);
+      c.fillStyle = '#8d98ad'; c.font = '500 22px system-ui, sans-serif'; c.fillText('suspensión médica recomendada', x + cw / 2, fy + 612);
+      c.fillStyle = '#cfd6e6'; c.font = '500 21px system-ui, sans-serif'; wrap(c, FACES.faceDesc(s.face.after), x + cw / 2, fy + 650, cw - 40, 26, 5);
+    });
+    c.fillStyle = '#ffd9a0'; c.font = '500 22px system-ui, sans-serif';
+    c.fillText('Simulación ficticia aproximada · no es consejo médico', W / 2, H - 62);
+    c.fillStyle = '#8d98ad'; c.fillText('viksua71-albus.github.io/power-slap-sim', W / 2, H - 30);
+    return new Promise((res) => cv.toBlob((b) => res(b), 'image/png'));
+  }
+  async function shareResult(endEv) {
+    const btn = $('#s-share');
+    if (!shareBlob) { btn.textContent = '⏳ Generando…'; shareBlob = await buildShareImage(endEv); }
+    const file = new File([shareBlob], 'power-slap-resultado.png', { type: 'image/png' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Power Slap Sim', text: endEv.result.text });
+        btn.textContent = '✓ Compartido'; return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') { btn.textContent = '📤 Compartir como imagen'; return; } }
+    const url = URL.createObjectURL(shareBlob), a = document.createElement('a');
+    a.href = url; a.download = 'power-slap-resultado.png'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    btn.textContent = '⬇ Imagen descargada';
+  }
+
+  /* ---------- Modo carrera ---------- */
+  let delArm = null;
+  function riskLevel(p) { return p < 15 ? ['Bajo', 0] : p < 35 ? ['Moderado', 1] : p < 60 ? ['Alto', 2] : ['Muy alto', 3]; }
+  function renderCareer() {
+    const list = CAR.list();
+    const cards = list.map((c) => {
+      const sd = CAR.suspendedDays(c), br = CAR.brainRisk(c), [rl, rlv] = riskLevel(br);
+      return `<div class="ccard ${sd ? 'is-susp' : ''}" data-id="${c.id}">
+        <h3>${esc(c.data.name)}</h3><div class="muted" style="font-size:.8rem">${c.data.sex === 'F' ? 'Femenino' : 'Masculino'} · ${c.data.age} años · ${fmt(c.data.weight)} kg · ${SIM.EXP_LABELS[c.data.exp]}</div>
+        <div class="rec">${c.w}-${c.l}-${c.d} <span class="muted" style="font-size:.8rem;font-weight:600">(V-D-E) · ${c.koW} KO/TKO a favor · ${c.koL} en contra</span></div>
+        <div class="st ${sd ? 'lv3' : 'lv0'}">${sd ? `⛔ Suspendid${ao(c.data)}: ${sd} días (hasta el día ${c.suspendedUntil})` : `✅ Apt${ao(c.data)} para combatir`}</div>
+        <div class="blabel" style="margin-top:8px"><span>Daño residual (se cura con descanso)</span><b>${fmt(c.damage)} %</b></div><div class="mini"><i style="width:${clamp(c.damage, 0, 100)}%;background:${colFor(c.damage)}"></i></div>
+        <div class="blabel" style="margin-top:6px"><span>Riesgo de lesión cerebral a largo plazo</span><b class="lv${rlv}">${fmt(br)} % · ${rl}</b></div><div class="mini"><i style="width:${br}%;background:${colFor(br)}"></i></div>
+        <div class="muted" style="font-size:.75rem;margin-top:4px">${c.conc} episodios de conmoción · ${c.locs} pérdidas de conciencia · ${c.fightsN} combates</div>
+        <div class="acts">
+          <button class="btn small" data-a="red" type="button" ${sd ? 'disabled title="Suspendido"' : ''}>🔴 A esquina roja</button>
+          <button class="btn small" data-a="blue" type="button" ${sd ? 'disabled title="Suspendido"' : ''}>🔵 A esquina azul</button>
+          <button class="btn small ghost" data-a="del" type="button">${delArm === c.id ? '⚠ Confirmar borrado' : '🗑 Eliminar'}</button></div>
+        <details><summary>Historial médico (${c.history.length})</summary>${c.history.length ? `<ul class="hist">${c.history.map((h) => `<li><b>Día ${h.day}</b> · ${esc(h.res)} vs ${esc(h.opp)} (${esc(h.method)})${h.ctx ? ' · ' + esc(h.ctx) : ''}<br><span class="muted">Daño ${h.dmg} % · suspensión ${h.susp} días${h.inj.length ? ' · ' + esc(h.inj.join(', ')) : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Sin combates todavía.</p>'}</details>
+      </div>`;
+    }).join('');
+    $('#career').innerHTML = `<div class="panel car-head"><div><div class="muted">Calendario de carrera</div><div class="day">📅 Día ${CAR.day}</div></div>
+        <div class="controls" style="margin:0"><button class="btn" id="rest7" type="button">😴 Descansar 7 días</button><button class="btn" id="rest30" type="button">🏖 Descansar 30 días</button></div></div>
+      <div class="panel"><p class="muted" style="margin:0">Guarda luchadores con «💾 Guardar en carrera» en la pestaña Competidores. El daño residual pasa de un combate a otro y se cura descansando;
+        una parte crónica depende de las conmociones y KO sufridos. Un luchador suspendido por el médico no puede ser programado hasta cumplir la suspensión.</p></div>
+      ${list.length ? `<div class="car-grid">${cards}</div>` : '<div class="panel empty">Todavía no hay luchadores guardados.<br><br><button class="btn primary" id="car-seed" type="button">➕ Guardar los dos luchadores actuales</button></div>'}`;
+    $('#rest7').addEventListener('click', () => { CAR.rest(7); renderCareer(); renderForms(); });
+    $('#rest30').addEventListener('click', () => { CAR.rest(30); renderCareer(); renderForms(); });
+    const seed = $('#car-seed'); if (seed) seed.addEventListener('click', () => { links = fighters.map((f, i) => CAR.upsert(f, links[i]).id); save(); renderCareer(); renderForms(); });
+    $$('#career .ccard').forEach((el) => {
+      const id = el.dataset.id;
+      el.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
+        const a = b.dataset.a, c = CAR.get(id); if (!c) return;
+        if (a === 'del') { if (delArm === id) { CAR.remove(id); links = links.map((l) => (l === id ? null : l)); save(); delArm = null; } else delArm = id; renderCareer(); renderForms(); return; }
+        const i = a === 'red' ? 0 : 1; fighters[i] = norm(c.data); links[i] = id; save(); renderForms(); renderCompare(); show('setup');
+      }));
+    });
+  }
+
+  /* ---------- Modo torneo ---------- */
+  const TKEY = 'psim.tourney.v1';
+  let T = null;
+  try { T = JSON.parse(localStorage.getItem(TKEY) || 'null'); } catch (e) { T = null; }
+  const saveT = () => { try { localStorage.setItem(TKEY, JSON.stringify(T)); } catch (e) { /* ignorar */ } };
+  let tSel = new Set(), tSize = 4, tExtra = [], tAbort = false;
+  function candidates() {
+    const out = CAR.list().map((c) => ({ key: 'c:' + c.id, name: c.data.name, data: norm(c.data), careerId: c.id, susp: CAR.suspendedDays(c), sub: `Carrera ${c.w}-${c.l}-${c.d} · daño ${fmt(c.damage)} %` }));
+    const have = new Set(out.map((c) => c.name));
+    PRESETS.filter((p) => !have.has(p.name)).forEach((p) => out.push({ key: 'p:' + p.id, name: p.name, data: norm(p), careerId: null, susp: 0, sub: `Ejemplo ficticio · ${p.sex} · ${p.weight} kg` }));
+    tExtra.forEach((x) => out.push(x));
+    return out;
+  }
+  const roundName = (n, r) => { const left = n - r; return left === 1 ? 'Final' : left === 2 ? 'Semifinales' : left === 3 ? 'Cuartos de final' : 'Ronda ' + (r + 1); };
+  function renderTourney() {
+    const host = $('#tourney');
+    if (!T) {
+      const cs = candidates();
+      host.innerHTML = `<div class="panel"><h2>🏆 Nuevo torneo</h2>
+        <p class="muted" style="margin-top:0">Elige ${tSize} luchadores (de tu carrera o ejemplos ficticios). Los combates se disputan uno a uno con la misma reproducción en tiempo real; el daño se arrastra durante el torneo. La final es a 5 rondas.</p>
+        <div class="opt-grid"><label class="field"><span>Tamaño del cuadro</span><select id="t-size"><option value="4" ${tSize === 4 ? 'selected' : ''}>4 luchadores</option><option value="8" ${tSize === 8 ? 'selected' : ''}>8 luchadores</option></select></label>
+        <div class="field"><span>Seleccionados</span><div style="min-height:44px;display:flex;align-items:center;font-size:1.2rem;font-weight:800" id="t-count">${tSel.size} / ${tSize}</div></div></div>
+        <div class="cand">${cs.map((c) => `<label class="${c.susp ? 'dis' : ''}"><input type="checkbox" value="${esc(c.key)}" ${tSel.has(c.key) ? 'checked' : ''} ${c.susp ? 'disabled' : ''}><span><b>${esc(c.name)}</b><small>${esc(c.sub)}${c.susp ? ' · ⛔ suspendido ' + c.susp + ' días' : ''}</small></span></label>`).join('')}</div>
+        <div class="controls"><button class="btn" id="t-fill" type="button">🎲 Completar al azar</button><button class="btn primary" id="t-create" type="button" ${tSel.size === tSize ? '' : 'disabled'}>🏁 Crear torneo</button></div></div>`;
+      $('#t-size').addEventListener('change', (e) => { tSize = +e.target.value; while (tSel.size > tSize) tSel.delete([...tSel].pop()); renderTourney(); });
+      $$('#tourney .cand input').forEach((inp) => inp.addEventListener('change', () => {
+        if (inp.checked) { if (tSel.size >= tSize) { inp.checked = false; return; } tSel.add(inp.value); } else tSel.delete(inp.value);
+        $('#t-count').textContent = `${tSel.size} / ${tSize}`; $('#t-create').disabled = tSel.size !== tSize;
+      }));
+      $('#t-fill').addEventListener('click', () => {
+        const pool = candidates().filter((c) => !c.susp && !tSel.has(c.key)).sort(() => Math.random() - 0.5);
+        while (tSel.size < tSize && pool.length) tSel.add(pool.pop().key);
+        while (tSel.size < tSize) { const f = randomFighter(); const key = 'r:' + Math.random().toString(36).slice(2, 8); tExtra.push({ key, name: f.name, data: f, careerId: null, susp: 0, sub: 'Aleatorio' }); tSel.add(key); }
+        renderTourney();
+      });
+      $('#t-create').addEventListener('click', createTourney);
+      return;
+    }
+    const nR = T.rounds.length;
+    const next = nextMatch();
+    const ent = (k) => (k == null ? null : T.entrants[k]);
+    host.innerHTML = `${T.champion != null ? `<div class="champ">🏆 Campeón${T.entrants[T.champion].data.sex === 'F' ? 'a' : ''} del torneo: ${esc(T.entrants[T.champion].name)}</div>` : ''}
+      <div class="panel"><div class="car-head"><h2 style="margin:0">🏆 Torneo de ${T.size} luchadores</h2>
+        <div class="controls" style="margin:0">${next ? `<button class="btn primary" id="t-play" type="button">▶ Jugar ${esc(roundName(nR, next.r).toLowerCase())}: ${esc(ent(next.m.a).name)} vs ${esc(ent(next.m.b).name)}</button>` : ''}
+        <button class="btn ghost" id="t-abort" type="button">${tAbort ? '⚠ Confirmar: abandonar' : (T.champion != null ? '🆕 Nuevo torneo' : '✖ Abandonar torneo')}</button></div></div>
+        <div class="bracket" style="margin-top:12px">${T.rounds.map((rd, r) => `<div class="bcol"><h3>${roundName(nR, r)}</h3><div class="ms">${rd.map((m) => {
+          const isNext = next && next.m === m;
+          const row = (k) => { const e = ent(k); if (!e) return `<div class="p"><span class="muted">Por decidir</span></div>`; const st = m.winner == null ? '' : m.winner === k ? 'w' : 'l'; return `<div class="p ${st}"><span>${esc(e.name)}</span><span class="dm">${fmt(e.carry.damage || 0)} %</span></div>`; };
+          return `<div class="match ${isNext ? 'next' : ''}">${row(m.a)}${row(m.b)}${m.method ? `<div class="mm">${esc(m.method)}</div>` : ''}</div>`;
+        }).join('')}</div></div>`).join('')}</div>
+        <p class="muted" style="font-size:.78rem;margin:8px 0 0">El % junto a cada nombre es el daño acumulado que arrastra en el torneo.</p></div>`;
+    const play = $('#t-play'); if (play) play.addEventListener('click', playTourneyMatch);
+    $('#t-abort').addEventListener('click', () => { if (T.champion != null || tAbort) { T = null; tAbort = false; tSel.clear(); saveT(); } else tAbort = true; renderTourney(); });
+  }
+  function createTourney() {
+    const cs = candidates(), picked = [...tSel].map((k) => cs.find((c) => c.key === k)).filter(Boolean);
+    if (picked.length !== tSize) return;
+    for (let i = picked.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [picked[i], picked[j]] = [picked[j], picked[i]]; }
+    const entrants = picked.map((p) => ({ name: p.name, data: p.data, careerId: p.careerId, carry: { damage: p.careerId && CAR.get(p.careerId) ? CAR.get(p.careerId).damage : 0 } }));
+    const rounds = []; let n = tSize / 2;
+    rounds.push(Array.from({ length: n }, (_, i) => ({ a: 2 * i, b: 2 * i + 1, winner: null, method: null })));
+    while (n > 1) { n /= 2; rounds.push(Array.from({ length: n }, () => ({ a: null, b: null, winner: null, method: null }))); }
+    T = { size: tSize, entrants, rounds, champion: null }; tAbort = false; saveT(); renderTourney();
+  }
+  function nextMatch() {
+    if (!T) return null;
+    for (let r = 0; r < T.rounds.length; r++) for (let m = 0; m < T.rounds[r].length; m++) { const x = T.rounds[r][m]; if (x.winner == null && x.a != null && x.b != null) return { r, mi: m, m: x }; }
+    return null;
+  }
+  function playTourneyMatch() {
+    const nm = nextMatch(); if (!nm) return; AUD.unlock();
+    const A = T.entrants[nm.m.a], B = T.entrants[nm.m.b];
+    const final = nm.r === T.rounds.length - 1;
+    beginFight({ a: A.data, b: B.data, rounds: final ? 5 : 3, init: [A.carry, B.carry], mustWin: true,
+      ctx: { mode: 'tourney', r: nm.r, mi: nm.mi, label: `Torneo · ${roundName(T.rounds.length, nm.r)}`, careerIds: [A.careerId, B.careerId] } });
+  }
+  function tourneyResult(ev) {
+    if (!T) return;
+    const m = T.rounds[fightCtx.r] && T.rounds[fightCtx.r][fightCtx.mi]; if (!m || m.winner != null) return;
+    const ids = [m.a, m.b], wIdx = ev.result.winner === 1 ? 1 : 0;
+    m.winner = ids[wIdx]; m.method = ev.result.method;
+    ids.forEach((k, i) => {
+      T.entrants[k].carry = ev.summary[i].carry;
+      const cid = T.entrants[k].careerId; if (cid) CAR.applyFight(cid, ev.summary[i], ev.result, i, T.entrants[ids[1 - i]].name, fightCtx.label);
+    });
+    if (fightCtx.r + 1 < T.rounds.length) { const nx = T.rounds[fightCtx.r + 1][Math.floor(fightCtx.mi / 2)]; if (fightCtx.mi % 2 === 0) nx.a = m.winner; else nx.b = m.winner; }
+    else T.champion = m.winner;
+    saveT();
   }
 
   /* ---------- Instalación PWA y service worker ---------- */
@@ -527,5 +903,5 @@
 
   /* ---------- Inicio ---------- */
   renderForms(); renderCompare();
-  window.__psim = { startFight, stepOnce, get sim() { return sim; } }; // utilidad para pruebas
+  window.__psim = { get sim() { return sim; }, timings, get finished() { return finished; }, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
 })();

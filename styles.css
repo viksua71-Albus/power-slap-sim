@@ -171,9 +171,9 @@ svg .hide{display:none}
 .sumcard{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:var(--r);padding:14px}
 .sumcard.a{--c:var(--red)}.sumcard.b{--c:var(--blue)}
 .sumcard h2{color:var(--c)}
-.susp{display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0}
-.susp .big{font-size:2.2rem;font-weight:900;line-height:1;color:var(--accent)}
-.susp .lvl{font-size:.8rem;color:var(--muted)}
+.sumcard .susp{display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0}
+.sumcard .susp .big{font-size:2.2rem;font-weight:900;line-height:1;color:var(--accent)}
+.sumcard .susp .lvl{font-size:.8rem;color:var(--muted)}
 .notes{margin:8px 0 0;padding-left:18px;font-size:.86rem;color:#cdd5e5}
 .disclaimer{background:#2a1d10;border:1px solid #5b3d12;color:#ffd9a0;border-radius:var(--r);padding:12px 14px;margin-top:14px;font-size:.88rem}
 table.cardtab{width:100%;border-collapse:collapse;font-size:.88rem}
@@ -208,3 +208,100 @@ table.cardtab th{color:var(--muted);font-weight:600}
   .cmp-row{grid-template-columns:1fr 92px 1fr}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* ======================= v2 ======================= */
+.ver{font-size:.65rem;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:1px 5px;color:var(--muted);vertical-align:middle}
+#btn-sound{margin-left:auto}
+.tabs + #btn-sound{margin-left:8px}
+@media (max-width:899px){#btn-sound{margin-left:auto}}
+.errmsg{background:#3a1114;border:1px solid #a3202c;color:#ffb3b9;border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:600}
+.link-badge{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.8rem;background:var(--bg2);border:1px dashed var(--line);border-radius:10px;padding:6px 10px;margin-bottom:10px}
+.link-badge .sus{color:#ffb3b9;font-weight:700}
+.link-badge .ok{color:var(--ok);font-weight:700}
+
+/* temporizador en tiempo real */
+.timer{position:absolute;top:8px;left:50%;transform:translateX(-50%);min-width:190px;text-align:center;background:rgba(10,13,20,.85);
+  border:1px solid var(--line);border-radius:12px;padding:6px 12px;box-shadow:0 6px 20px -8px #000}
+.t-lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+.t-num{font-size:1.9rem;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1}
+.t-bar{height:6px;background:var(--bg2);border-radius:4px;overflow:hidden;margin-top:3px}
+.t-bar i{display:block;height:100%;width:100%;background:var(--accent);transition:width .1s linear}
+.timer.prep .t-num{color:#9cc3ff}.timer.prep .t-bar i{background:var(--blue)}
+.timer.rec .t-num{color:#ffd166}
+.timer.warn .t-num{color:var(--bad);animation:blink .5s steps(2) infinite}
+.timer.done .t-num{color:var(--ok);font-size:1.15rem;padding:6px 0}
+@keyframes blink{50%{opacity:.45}}
+.replay-lbl{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:#ff3b4a;color:#fff;font-weight:900;letter-spacing:.08em;
+  padding:6px 14px;border-radius:999px;font-size:.85rem;white-space:nowrap;animation:blink 1s steps(2) infinite}
+
+/* médico de ring */
+.doc{background:#0f2420;border:1px solid #1f5a4c;border-radius:var(--r);padding:10px 14px;margin-bottom:10px;animation:fadein .3s}
+.doc-h{font-weight:800;color:#7ef0c8;margin-bottom:6px}
+.doc ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.doc li{font-size:.88rem;padding:6px 8px;border-radius:8px;background:#0b1b18;border:1px solid #1a3d35}
+.doc li.pend{color:var(--muted)}
+.doc li.ok b{color:var(--ok)}.doc li.bad b{color:var(--bad)}
+.doc .verdict{margin-top:8px;font-weight:900;padding:8px;border-radius:8px;text-align:center}
+.doc .verdict.go{background:#123a22;color:#7dffb0}.doc .verdict.stop{background:#3a1114;color:#ffb3b9}
+
+/* velocidad segmentada */
+.seg{display:flex;align-items:center;gap:0;flex:1 1 100%;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg-lbl{font-size:.8rem;color:var(--muted);padding:0 10px}
+.seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:700;cursor:pointer}
+.seg button.on{background:var(--panel2);color:var(--txt);box-shadow:inset 0 0 0 1px var(--accent)}
+
+/* cámara lenta: todas las transiciones escalan con --slow */
+#stage{--slow:1}
+.fgt .body{transition:transform calc(.16s * var(--slow)) ease-out}
+.fgt .arm{transition:transform calc(.5s * var(--slow)) ease-in-out}
+.fgt .arm.measure{transition:transform 1.1s ease-in-out}
+.fgt .arm.swing{transition:transform calc(.13s * var(--slow)) cubic-bezier(.3,0,.9,.6)}
+.fgt .headg{transition:transform calc(.12s * var(--slow)) ease-out}
+.fgt .headg.back{transition:transform calc(.5s * var(--slow)) ease-out}
+.flash.on{animation:flash calc(.45s * var(--slow)) ease-out}
+
+/* caras */
+.faces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.face{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+.face svg{width:100%;height:auto;display:block;border-radius:8px}
+.face .cap{font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;margin:6px 0 2px}
+.face .desc{font-size:.75rem;color:var(--muted)}
+
+/* carrera */
+.car-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.car-head .day{font-size:1.4rem;font-weight:900}
+.car-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.ccard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;border-left:4px solid var(--ok)}
+.ccard.is-susp{border-left-color:var(--bad)}
+.ccard h3{margin:0 0 2px;font-size:1rem}
+.ccard .rec{font-size:1.25rem;font-weight:900;margin:4px 0}
+.ccard .st{font-size:.85rem;font-weight:700}
+.ccard .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ccard details{margin-top:8px;font-size:.84rem}
+.ccard details summary{cursor:pointer;color:var(--muted)}
+.hist{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.hist li{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.empty{color:var(--muted);text-align:center;padding:20px}
+
+/* torneo */
+.cand{display:grid;grid-template-columns:1fr;gap:6px;max-height:420px;overflow:auto;margin:10px 0}
+.cand label{display:flex;gap:10px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;min-height:44px}
+.cand label.dis{opacity:.5;cursor:not-allowed}
+.cand input{width:20px;height:20px;accent-color:var(--accent)}
+.cand small{color:var(--muted);display:block}
+.bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,1fr);gap:14px;overflow-x:auto;padding-bottom:6px}
+.bcol h3{font-size:.78rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);text-align:center}
+.bcol .ms{display:flex;flex-direction:column;justify-content:space-around;gap:12px;height:calc(100% - 28px)}
+.match{background:var(--bg2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.match.next{box-shadow:0 0 0 2px var(--accent)}
+.match .p{display:flex;justify-content:space-between;gap:6px;padding:7px 9px;font-size:.84rem;border-bottom:1px solid var(--line)}
+.match .p:last-of-type{border-bottom:0}
+.match .p.w{font-weight:800;color:#fff;background:#1d2a1f}
+.match .p.l{color:var(--muted);text-decoration:line-through}
+.match .p .dm{font-size:.72rem;color:var(--muted);text-decoration:none}
+.match .mm{font-size:.7rem;color:var(--accent);padding:3px 9px;background:#151a24}
+.champ{text-align:center;font-size:1.4rem;font-weight:900;padding:14px;background:linear-gradient(135deg,#3a2a08,#1a1405);border:1px solid #8a6d12;border-radius:var(--r);margin-bottom:14px}
+
+@media (min-width:700px){ .car-grid{grid-template-columns:1fr 1fr} .cand{grid-template-columns:1fr 1fr} }
+@media (min-width:1100px){ .car-grid{grid-template-columns:1fr 1fr 1fr} }
+@media (max-width:420px){ .timer{min-width:150px;padding:4px 8px}.t-num{font-size:1.5rem} .bottomnav .tab{font-size:.64rem} }
