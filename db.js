@@ -57,5 +57,18 @@
     (list || []).forEach((f) => s.put(f)); return done(tx);
   }
 
-  root.PDB = { open, getAll, getMeta, setMeta, saveCareer, loadCareer, addFight, clearFights, putFights, isAvailable: () => available, NAME };
+  // Borra todos los almacenes (perfiles, ajustes, historial) y deja marcada la migración v2 como hecha,
+  // para que los datos antiguos de localStorage no vuelvan a aparecer tras «Borrar todo».
+  function wipeAll() {
+    chain = chain.then(async () => {
+      const db = await open();
+      const tx = db.transaction(['profiles', 'meta', 'fights'], 'readwrite');
+      ['profiles', 'meta', 'fights'].forEach((st) => tx.objectStore(st).clear());
+      tx.objectStore('meta').put({ key: 'migratedV2', value: true });
+      tx.objectStore('meta').put({ key: 'wipedAt', value: Date.now() });
+      return done(tx);
+    });
+    return chain;
+  }
+  root.PDB = { wipeAll, open, getAll, getMeta, setMeta, saveCareer, loadCareer, addFight, clearFights, putFights, isAvailable: () => available, NAME };
 })(typeof self !== 'undefined' ? self : this);

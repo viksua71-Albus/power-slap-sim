@@ -323,3 +323,22 @@ table.cardtab th{color:var(--muted);font-weight:600}
 .btn{white-space:nowrap}
 #library .car-head .controls .btn, #career .car-head .controls .btn{flex:0 1 auto}
 @media (max-width:560px){#library .car-head .controls, #career .car-head .controls{width:100%} #library .car-head .controls .btn, #career .car-head .controls .btn{flex:1 1 0}}
+
+/* ======================= v3.1: reiniciar ======================= */
+.btn-reset{white-space:nowrap}
+#btn-sound{margin-left:0}
+.btn.danger{background:#b3121f;border-color:#e0343f;color:#fff;font-weight:800}
+.btn.danger:hover{background:#d3162a}
+dialog.dlg{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--txt);padding:20px;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 40px);overflow:auto;box-shadow:0 20px 60px #000a}
+dialog.dlg::backdrop{background:rgba(0,0,0,.65)}
+dialog.dlg h2{margin:0 0 10px}
+.dlg-opt{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:var(--bg2)}
+.dlg-opt .btn{width:100%}
+.dlg-opt p{margin:8px 0 0;font-size:.86rem}
+.dlg-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:flex-end}
+.dlg-actions .btn{flex:1 1 150px}
+.dlg-note{margin-top:8px;font-size:.85rem;color:#9dffc4}
+@media (max-width:420px){.btn-reset{padding:6px 10px;font-size:.82rem}}
+.topbar .brand{min-width:0}
+@media (max-width:560px){.topbar{gap:8px;padding-left:10px;padding-right:10px}.topbar .btn.small{padding:6px 9px;font-size:.82rem}}
+@media (max-width:380px){.topbar .brand-sub{display:none}.topbar .ver{display:none}}

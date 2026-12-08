@@ -44,3 +44,7 @@ Archivos nuevos: `faces.js`, `audio.js`, `career.js`, `tests/headless-v2.py`.
 - Torneo: solo perfiles guardados; si faltan, mensaje que indica cuántos crear.
 
 Archivos nuevos: `db.js`, `tests/headless-v3.py`.
+
+## Novedades v3.1
+
+- Botón «↺ Reiniciar» en la barra superior con diálogo: «Reiniciar combate» (detiene combate, cuentas atrás, sonido y repetición; vacía las esquinas; conserva perfiles), «Borrar todo» (ofrece exportar copia JSON y pide confirmación; borra IndexedDB y localStorage sin que la migración v2 recupere datos) y «Cancelar».

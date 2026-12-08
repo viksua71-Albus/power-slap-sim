@@ -9,11 +9,11 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <title>Power Slap Sim · Simulador y parte médico</title>
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=3.1">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span> <span class="ver">v3</span></div></div>
+    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span> <span class="ver">v3.1</span></div></div>
     <nav class="tabs" id="tabs-top" aria-label="Secciones">
       <button class="tab active" data-view="setup">Competidores</button>
       <button class="tab" data-view="fight">Combate</button>
@@ -21,6 +21,7 @@
       <button class="tab" data-view="career">Carrera</button>
       <button class="tab" data-view="tourney">Torneo</button>
     </nav>
+    <button id="btn-reset" class="btn small ghost btn-reset" type="button" title="Reiniciar el simulador" aria-haspopup="dialog">↺ Reiniciar</button>
     <button id="btn-sound" class="btn small ghost" type="button" aria-pressed="true" title="Sonido y vibración">🔊</button>
     <button id="btn-install" class="btn small ghost hidden" type="button">⬇ Instalar</button>
   </header>
@@ -125,7 +126,7 @@
     <!-- ============ 5. TORNEO ============ -->
     <section id="view-tourney" class="view"><div id="tourney"></div></section>
 
-    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim v3</footer>
+    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim v3.1</footer>
   </main>
 
   <nav class="bottomnav" id="tabs-bottom" aria-label="Secciones">
@@ -137,11 +138,13 @@
   </nav>
 
   <input type="file" id="import-file" accept="application/json,.json" class="hidden" aria-hidden="true" tabindex="-1">
-  <script src="sim.js?v=3"></script>
-  <script src="db.js?v=3"></script>
-  <script src="faces.js?v=3"></script>
-  <script src="audio.js?v=3"></script>
-  <script src="career.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <dialog id="reset-dlg" class="dlg" aria-labelledby="reset-title"></dialog>
+
+  <script src="sim.js?v=3.1"></script>
+  <script src="db.js?v=3.1"></script>
+  <script src="faces.js?v=3.1"></script>
+  <script src="audio.js?v=3.1"></script>
+  <script src="career.js?v=3.1"></script>
+  <script src="app.js?v=3.1"></script>
 </body>
 </html>

@@ -494,27 +494,29 @@
   /* ---------- Reproducción ---------- */
   const received = [0, 0];
   async function playEvent(ev) {
+    const run = runId; // si se pulsa «Reiniciar», este valor cambia y la reproducción se abandona
     if (ev.type === 'toss') {
       narr(`🪙 ${esc(ev.text)}`);
       const c = g('coin'); c.classList.remove('hide'); g('coin-t').textContent = ev.heads ? 'C' : '✕';
       c.firstElementChild.style.transformOrigin = '300px 120px';
       if (!skipping) { c.classList.remove('coin'); void c.getBoundingClientRect(); c.classList.add('coin'); AUD.bell(); }
-      await gameWait(2); c.classList.add('hide');
+      await gameWait(2); if (run !== runId) return; c.classList.add('hide');
       addLog(`🪙 ${esc(ev.text)}`, 'sys');
       renderScorebar('Ronda 1');
     } else if (ev.type === 'slap') {
-      await playSlap(ev);
+      await playSlap(ev); if (run !== runId) return;
     } else if (ev.type === 'round') {
       roundsDone.push(ev); renderScorebar(`Fin de la ronda ${ev.round}`);
       addLog(`📝 ${esc(ev.text)}`, 'sys');
       narr(`📝 Los jueces entregan las tarjetas. ${esc(ev.text)}`);
       hideTimer(); hideDoc();
-      await gameWait(4);
+      await gameWait(4); if (run !== runId) return;
     } else if (ev.type === 'end') {
-      await endFight(ev);
+      await endFight(ev); if (run !== runId) return;
     }
   }
   async function playSlap(ev) {
+    const run = runId; // si se pulsa «Reiniciar», este valor cambia y la reproducción se abandona
     const si = ev.striker, ri = ev.receiver, S = sim.fighters[si], R = sim.fighters[ri], r = ev.report;
     [0, 1].forEach((i) => resetFighterVisual(i, false));
     hideDoc();
@@ -532,20 +534,21 @@
       if (measured && !back && t >= ev.setup * 0.3 + 1.6) { back = true; arm.style.transform = ''; sbody.style.transform = ''; arm.classList.remove('measure'); }
       if (!wound && t >= ev.setup - 1.6) { wound = true; arm.classList.remove('measure'); arm.style.transform = ''; arm.classList.add('wind'); narr(`<b>${esc(S.name)}</b> arma el brazo: ${ev.windTxt}.`); }
     });
+    if (run !== runId) return;
     timings.push({ phase: 'prep', game: ev.setup, wall: (performance.now() - t0) / 1000, speed, skip: skipping });
     doneTimer(`Golpea a los ${ev.setup} s`);
-    for (const f of ev.fouls) { narr(`🚩 ${esc(f.text)}`); addLog(`🚩 ${esc(f.text)}`, 'foul'); await gameWait(0.8); }
+    for (const f of ev.fouls) { narr(`🚩 ${esc(f.text)}`); addLog(`🚩 ${esc(f.text)}`, 'foul'); await gameWait(0.8); if (run !== runId) return; }
     // 2) Golpe
     arm.classList.remove('measure'); arm.classList.add('swing'); arm.style.transform = `rotate(${geo.ang}deg)`;
     sbody.style.transform = `translateX(${geo.lunge}px)`;
-    await gameWait(0.15);
+    await gameWait(0.15); if (run !== runId) return;
     impactFx(ev, geo);
     updateHud(ev.state, (received[ri]++, received.slice()));
     showReport(ev);
     const c = ev.fouls.some((f) => f.kind === 'clubbing') ? ' 🚩' : '';
     addLog(`<b>R${ev.round} · #${ev.n}</b> ${esc(ev.text)}${c}<small>${esc(ev.headline)} · preparación ${ev.setup} s · daño +${fmt(r.dmgInc, 1)}${r.lac ? ' · laceración' : ''}${r.eardrum ? ' · tímpano' : ''}${r.fracture ? ' · posible fractura' : ''}${ev.recov && ev.recov.readyAt != null ? ' · recuperación ' + ev.recov.readyAt + ' s' : ''}</small>`, 'slap ' + (si ? 'b' : 'a'), ev);
     narr(`💥 ${esc(ev.text)}<br><span class="muted">${esc(ev.headline)}</span>`);
-    await gameWait(0.7);
+    await gameWait(0.7); if (run !== runId) return;
     const s = r.symptoms, rb = g('body' + ri), head = g('head' + ri);
     head.classList.add('back'); head.style.transform = '';
     arm.classList.remove('swing', 'wind'); arm.style.transform = ''; sbody.style.transform = '';
@@ -557,7 +560,7 @@
       rb.style.transition = 'transform .8s cubic-bezier(.5,0,.9,.6)'; rb.style.transform = 'translateX(-28px) rotate(-86deg)';
       AUD.vibrate([200, 100, 300]);
       narr(`💤 ${esc(R.name)} cae inconsciente. El árbitro detiene el combate y entran los servicios médicos.`);
-      await gameWait(4);
+      await gameWait(4); if (run !== runId) return;
     } else {
       const rc = ev.recov;
       showTimer('rec', `⏱ Recuperación · ${R.name}`);
@@ -581,6 +584,7 @@
         const rem = 30 - t;
         if (!ready && !skipping && rem <= 5 && Math.ceil(rem) !== lastBeep) { lastBeep = Math.ceil(rem); AUD.beep(rem <= 1 ? 1400 : 1000, 0.07, 0.1); }
       });
+      if (run !== runId) return;
       timings.push({ phase: 'rec', game: rc.end, wall: (performance.now() - t1) / 1000, speed, skip: skipping });
       if (rc.result === 'tko') { setTimer(0); doneTimer('⛔ ¡TIEMPO!'); }
       if (rc.result === 'doc') doneTimer('⛔ Parada médica');
@@ -588,10 +592,10 @@
     if (ev.outcome.kind !== 'continue') {
       narr(`🛑 ${esc(ev.outcome.text)}`); addLog(`🛑 ${esc(ev.outcome.text)}`, 'sys');
       if (!s.loc) resetFighterVisual(ri, false);
-      await gameWait(2);
+      await gameWait(2); if (run !== runId) return;
     } else {
       resetFighterVisual(ri, false); resetFighterVisual(si, false);
-      await gameWait(1);
+      await gameWait(1); if (run !== runId) return;
     }
     g('hud' + si).classList.remove('active');
   }
@@ -631,14 +635,14 @@
   $('#btn-start').addEventListener('click', startSingle);
   $('#btn-next').addEventListener('click', () => { AUD.unlock(); stepOnce(); });
   $('#btn-auto').addEventListener('click', () => {
-    if (finished) return; AUD.unlock();
+    if (finished || !sim) return; AUD.unlock();
     if (autoOn) { paused = !paused; setButtons(); return; }
     autoOn = true; paused = false; setButtons();
     if (!busy) autoLoop();
     else { (async () => { const my = runId; while (busy && my === runId) await sleep(50); if (autoOn && my === runId) autoLoop(); })(); }
   });
   $('#btn-skip').addEventListener('click', () => {
-    if (finished) return;
+    if (finished || !sim) return;
     skipping = true; usedSkip = true; paused = false; autoOn = true; setButtons();
     if (!busy) autoLoop();
   });
@@ -647,12 +651,13 @@
   }));
   $('#btn-new').addEventListener('click', () => { runId++; busy = false; autoOn = false; skipping = false; paused = false; show(fightCtx.mode === 'tourney' ? 'tourney' : 'setup'); });
   $('#btn-summary').addEventListener('click', () => show('summary'));
-  $('#btn-rematch').addEventListener('click', () => { $('#opt-seed').value = ''; startSingle(); });
+  $('#btn-rematch').addEventListener('click', () => { if (!sim) return; $('#opt-seed').value = ''; startSingle(); });
   $('#btn-replay').addEventListener('click', () => replayHardest());
   $('#btn-tback').addEventListener('click', () => show('tourney'));
 
   /* ---------- Fin del combate ---------- */
   async function endFight(ev) {
+    if (!sim) return;
     finished = true; hideTimer(); hideDoc();
     const r = ev.result, w = r.winner;
     updateHud(ev.state);
@@ -1136,6 +1141,89 @@
     saveT();
   }
 
+
+  /* ---------- Botón «Reiniciar» (v3.1) ---------- */
+  const dlg = $('#reset-dlg');
+  function stopEverything() {
+    runId++; // invalida todos los temporizadores, cuentas atrás, bucles y repeticiones en curso
+    busy = false; autoOn = false; paused = false; skipping = false; replaying = false;
+    AUD.stopAll();
+    hideTimer(); hideDoc();
+    $('#replay-lbl').classList.add('hidden'); $('#banner').classList.add('hidden'); $('#pops').innerHTML = '';
+    $('#stage').style.setProperty('--slow', 1);
+  }
+  function clearFightView() {
+    sim = null; idx = 0; finished = false; usedSkip = false; fightCtx = { mode: 'single' };
+    roundsDone.length = 0; received[0] = received[1] = 0;
+    $('#stage').innerHTML = ''; $('#huds').innerHTML = ''; $('#scorebar').innerHTML = '';
+    $('#log').innerHTML = ''; $('#pops').innerHTML = '';
+    narr('No hay ningún combate en curso. Configura los luchadores en la pestaña «Luchadores».');
+    $('#report').innerHTML = '<h2>🩺 Informe médico</h2><p class="muted">Tras cada cachetada aparecerá aquí el parte médico del receptor.</p>';
+    $('#summary').innerHTML = '<div class="panel"><p class="muted">El resumen médico aparecerá cuando termine el combate.</p></div>';
+    ['#btn-summary', '#btn-rematch', '#btn-replay', '#btn-tback'].forEach((b) => $(b).classList.add('hidden'));
+    setButtons();
+  }
+  function resetFight() {
+    stopEverything();
+    clearFightView();
+    fighters = [emptyDraft(), emptyDraft()]; links = [null, null];
+    $('#opt-seed').value = '';
+    $('#start-msg').classList.add('hidden');
+    save();
+    refreshAll();
+    show('setup');
+    flashMsg('↺ Combate reiniciado: fichas vacías. Tus perfiles guardados, carreras e historial se conservan.', false);
+  }
+  function dlgHTML(step) {
+    if (step === 'wipe') {
+      return `<h2 id="reset-title">⚠ Borrar todo</h2>
+        <p>Se borrarán <b>todos los perfiles guardados</b>, sus carreras (récord, daño, historial médico), el historial de combates, el torneo en curso y los datos antiguos de versiones anteriores. Esta acción <b>no se puede deshacer</b>.</p>
+        <p class="muted">Recomendado: descarga antes una copia de seguridad.</p>
+        <div class="dlg-actions">
+          <button class="btn" data-r="export" type="button">⬇ Exportar copia JSON</button>
+          <button class="btn danger" data-r="wipe-confirm" type="button">🗑 Sí, borrar todo definitivamente</button>
+          <button class="btn ghost" data-r="back" type="button">← Volver</button>
+        </div>
+        <div class="dlg-note" id="dlg-note"></div>`;
+    }
+    return `<h2 id="reset-title">↺ Reiniciar</h2>
+      <div class="dlg-opt">
+        <button class="btn big" data-r="fight" type="button">↺ Reiniciar combate</button>
+        <p class="muted">Detiene el combate, las cuentas atrás, el sonido y la repetición; borra el combate actual, el registro y el resumen; vacía las dos esquinas y vuelve a «Luchadores». <b>Conserva</b> tus perfiles guardados, carreras e historial.</p>
+      </div>
+      <div class="dlg-opt">
+        <button class="btn big danger" data-r="wipe" type="button">🗑 Borrar todo</button>
+        <p class="muted">Borra también todos los perfiles guardados, carreras, historial y torneo. Podrás exportar una copia JSON antes, y se pedirá confirmación.</p>
+      </div>
+      <div class="dlg-actions"><button class="btn ghost" data-r="cancel" type="button">Cancelar</button></div>`;
+  }
+  function openReset(step) {
+    dlg.innerHTML = dlgHTML(step);
+    if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
+  }
+  function closeReset() { if (dlg.open && dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+  $('#btn-reset').addEventListener('click', () => openReset('menu'));
+  dlg.addEventListener('click', async (e) => {
+    if (e.target === dlg) { closeReset(); return; } // clic fuera
+    const b = e.target.closest('[data-r]'); if (!b) return;
+    const a = b.dataset.r;
+    if (a === 'cancel') closeReset();
+    else if (a === 'fight') { closeReset(); resetFight(); }
+    else if (a === 'wipe' || a === 'back') openReset(a === 'wipe' ? 'wipe' : 'menu');
+    else if (a === 'export') {
+      const n = $('#dlg-note');
+      try { const f = await exportBackup(); n.textContent = `⬇ Copia descargada: ${f}`; } catch (err) { n.textContent = '❌ No se pudo exportar la copia.'; }
+    } else if (a === 'wipe-confirm') {
+      b.disabled = true; b.textContent = 'Borrando…';
+      stopEverything();
+      CAR.setSink(null); // que ningún guardado pendiente vuelva a escribir datos
+      CAR.load({ day: 1, fighters: [] });
+      try { localStorage.clear(); } catch (e2) { /* ignorar */ }
+      try { await DB.wipeAll(); } catch (e2) { console.warn(e2); }
+      try { localStorage.clear(); } catch (e2) { /* ignorar */ }
+      location.reload();
+    }
+  });
 
   /* ---------- Instalación PWA y service worker ---------- */
   let deferred = null;
