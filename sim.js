@@ -58,9 +58,38 @@
       if (!isFinite(v)) v = LIMITS[k][2];
       o[k] = clamp(v, LIMITS[k][0], LIMITS[k][1]);
     });
+    // v3: cuello, brazo y mano siempre calculados a partir de sexo, altura y peso
+    const an = anthro(o.sex, o.height, o.weight);
+    if (an) DERIVED.forEach((k) => { o[k] = an[k]; });
     o.exp = Math.round(o.exp); o.hand = Math.round(o.hand); o.chin = Math.round(o.chin); o.age = Math.round(o.age);
     return o;
   }
+
+  /* Antropometría calculada (v3): cuello, longitud de brazo y largo de mano a partir de sexo + altura + peso.
+     - Longitud de brazo (acromion → punta del dedo medio): ANSUR II (2012): 78,6/175,5 = 44,8 % (H), 72,0/162,6 = 44,3 % (M).
+     - Largo de mano: ≈ 10,8 % (H) / 10,6 % (F) de la estatura (proporciones ANSUR/Drillis-Contini, ~11 %).
+     - Perímetro de cuello: regresión inversa de Frontiers Public Health 2025 (IMC = −25,021 + 1,343·cuello H; IMC = −17,940 + 1,234·cuello M),
+       con escala alométrica por estatura (cuello ∝ estatura^0,33 a igual IMC) y compresión suave del IMC en valores extremos
+       para que siga siendo plausible en todo el rango de entrada. */
+  const ANTHRO = {
+    arm: { M: 78.6 / 175.5, F: 72.0 / 162.6 },
+    hand: { M: 0.108, F: 0.106 },
+    neck: { M: { a: 25.021, b: 1.343, refH: 175.6, max: 56 }, F: { a: 17.94, b: 1.234, refH: 162.9, max: 50 } },
+    bmiKnee: 32, bmiSlope: 0.45
+  };
+  const r1 = (x) => Math.round(x * 10) / 10;
+  function anthro(sex, height, weight) {
+    const sx = sex === 'F' ? 'F' : 'M';
+    const h = parseFloat(height), w = parseFloat(weight);
+    if (!isFinite(h) || !isFinite(w) || h < LIMITS.height[0] || h > LIMITS.height[1] || w < LIMITS.weight[0] || w > LIMITS.weight[1]) return null;
+    const bmi = w / Math.pow(h / 100, 2);
+    const bmiEff = bmi <= ANTHRO.bmiKnee ? bmi : ANTHRO.bmiKnee + ANTHRO.bmiSlope * (bmi - ANTHRO.bmiKnee);
+    const nk = ANTHRO.neck[sx];
+    let neck = (nk.a + bmiEff) / nk.b * Math.pow(h / nk.refH, 0.33);
+    neck = clamp(neck, 27, nk.max);
+    return { neck: r1(neck), reach: r1(h * ANTHRO.arm[sx]), handLen: r1(h * ANTHRO.hand[sx]), bmi: r1(bmi) };
+  }
+  const DERIVED = ['neck', 'reach', 'handLen'];
 
   // Magnitudes derivadas de los datos físicos introducidos (sin bonus por sexo)
   function derive(f) {
@@ -455,5 +484,5 @@
     };
   }
 
-  return { simulateFight, faceOf, nominalSlap, normalize, derive, makeRng, LIMITS, EXP_LABELS, fmt, newState, physics, LOCS };
+  return { simulateFight, faceOf, nominalSlap, normalize, derive, anthro, DERIVED, makeRng, LIMITS, EXP_LABELS, fmt, newState, physics, LOCS };
 });

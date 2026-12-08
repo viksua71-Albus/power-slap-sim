@@ -31,3 +31,16 @@ Repositorio **público** → Settings → Pages → «Deploy from a branch» →
 - **Compartir resultado** como PNG (Web Share API o descarga).
 
 Archivos nuevos: `faces.js`, `audio.js`, `career.js`, `tests/headless-v2.py`.
+
+## Novedades v3
+
+- Sin luchadores por defecto ni botones de aleatorio: solo perfiles introducidos a mano. Las fichas empiezan vacías (o con los últimos valores).
+- **Antropometría calculada**: perímetro de cuello, longitud de brazo y largo de mano se calculan a partir de sexo + altura + peso, se muestran como solo lectura con la etiqueta «calculado» y se recalculan al escribir.
+  - Brazo (hombro → punta del dedo medio): 44,8 % (H) / 44,3 % (M) de la estatura (ANSUR II).
+  - Mano: 10,8 % (H) / 10,6 % (M) de la estatura.
+  - Cuello: regresión inversa IMC↔cuello (Frontiers Public Health 2025) con escala por estatura y compresión suave en IMC extremos.
+- **Biblioteca de perfiles en IndexedDB** (`db.js`): perfiles con carrera, daño e historial médico, historial de combates, esquinas y torneo. Migración única desde localStorage v2 (recalculando los datos derivados; se descartan los luchadores por defecto antiguos).
+- **Exportar JSON / Importar JSON**: copia versionada; al importar se valida el archivo y se pregunta combinar o reemplazar.
+- Torneo: solo perfiles guardados; si faltan, mensaje que indica cuántos crear.
+
+Archivos nuevos: `db.js`, `tests/headless-v3.py`.

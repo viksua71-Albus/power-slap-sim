@@ -1,11 +1,11 @@
-/* Power Slap Sim — modo carrera (persistencia en localStorage). */
+/* Power Slap Sim v3 — biblioteca de perfiles + modo carrera. Persistencia en IndexedDB (db.js). */
 (function (root) {
   'use strict';
   const KEY = 'psim.career.v1';
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   let db = { day: 1, fighters: [] };
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.fighters)) db = s; } catch (e) { /* ignorar */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* ignorar */ } };
+  let sink = null; // función que persiste el estado (IndexedDB)
+  const save = () => { if (sink) { try { sink(JSON.parse(JSON.stringify(db))); } catch (e) { /* ignorar */ } } };
   const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   function brainRisk(c) {
@@ -54,6 +54,10 @@
       c.history = c.history.slice(0, 50);
       save();
     },
+    setSink(fn) { sink = fn; },
+    touch: () => save(),
+    load(state) { db = state && Array.isArray(state.fighters) ? JSON.parse(JSON.stringify(state)) : { day: 1, fighters: [] }; if (!isFinite(db.day) || db.day < 1) db.day = 1; },
+    snapshot: () => JSON.parse(JSON.stringify(db)),
     reset() { db = { day: 1, fighters: [] }; save(); }
   };
   root.PCareer = C;

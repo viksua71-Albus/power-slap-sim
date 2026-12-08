@@ -1,7 +1,7 @@
-/* Power Slap Sim v2 — interfaz (español de España). Simulación ficticia; no es consejo médico. */
+/* Power Slap Sim v3 — interfaz (español de España). Simulación ficticia; no es consejo médico. */
 (function () {
   'use strict';
-  const SIM = window.PSim, FACES = window.PFaces, AUD = window.PAudio, CAR = window.PCareer;
+  const SIM = window.PSim, FACES = window.PFaces, AUD = window.PAudio, CAR = window.PCareer, DB = window.PDB;
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const fmt = SIM.fmt;
@@ -10,69 +10,70 @@
   const ao = (f) => (f.sex === 'F' ? 'a' : 'o');
   const g = (id) => document.getElementById(id);
 
-  /* ---------- Datos: campos y ejemplos ---------- */
+  /* ---------- Datos: campos del formulario ---------- */
   const FIELDS = [
     { k: 'name', label: 'Nombre', type: 'text', wide: true },
-    { k: 'sex', label: 'Sexo', type: 'select', opts: [['M', 'Masculino'], ['F', 'Femenino']] },
+    { k: 'sex', label: 'Sexo', type: 'select', opts: [['', 'Elegir…'], ['M', 'Masculino'], ['F', 'Femenino']] },
     { k: 'skin', label: 'Tono de piel', type: 'select', opts: FACES.SKINS.map((s, i) => [i, s[0]]) },
     { k: 'age', label: 'Edad (años)', type: 'number', step: 1 },
     { k: 'height', label: 'Altura (cm)', type: 'number', step: 1 },
     { k: 'weight', label: 'Peso (kg)', type: 'number', step: 0.5 },
     { k: 'bodyFat', label: 'Grasa corporal (%)', type: 'number', step: 0.5 },
-    { k: 'neck', label: 'Perímetro de cuello (cm)', type: 'number', step: 0.5 },
-    { k: 'reach', label: 'Longitud de brazo / alcance (cm)', type: 'number', step: 0.5 },
-    { k: 'handLen', label: 'Tamaño de mano: largo (cm)', type: 'number', step: 0.5 },
+    { k: 'neck', label: 'Perímetro de cuello (cm)', type: 'calc' },
+    { k: 'reach', label: 'Longitud de brazo / alcance (cm)', type: 'calc' },
+    { k: 'handLen', label: 'Tamaño de mano: largo (cm)', type: 'calc' },
     { k: 'dom', label: 'Mano dominante', type: 'select', opts: [['D', 'Derecha'], ['I', 'Izquierda']] },
     { k: 'exp', label: 'Nivel de experiencia', type: 'select', opts: [[1, '1 · Novato'], [2, '2 · Amateur'], [3, '3 · Semiprofesional'], [4, '4 · Profesional'], [5, '5 · Élite']] },
     { k: 'hand', label: 'Fuerza de mano / agarre', type: 'range', min: 1, max: 10, wide: true, text: (v) => v + ' / 10' },
     { k: 'chin', label: 'Mandíbula / resistencia al golpe', type: 'range', min: 1, max: 10, wide: true, text: (v) => v + ' / 10' }
   ];
-  const PRESETS = [
-    { id: 'bruno', name: 'Bruno «El Muro» Valdés', sex: 'M', skin: 2, age: 31, height: 190, weight: 128, bodyFat: 24, neck: 47, reach: 82, handLen: 21, hand: 9, exp: 5, chin: 8, dom: 'D' },
-    { id: 'tiago', name: 'Tiago «Trueno» Ferraz', sex: 'M', skin: 3, age: 27, height: 182, weight: 98, bodyFat: 14, neck: 42, reach: 78, handLen: 20, hand: 8, exp: 4, chin: 7, dom: 'D' },
-    { id: 'dani', name: 'Dani «Flash» Ortuño', sex: 'M', skin: 1, age: 23, height: 175, weight: 75, bodyFat: 11, neck: 37, reach: 73, handLen: 19, hand: 6, exp: 2, chin: 5, dom: 'I' },
-    { id: 'olek', name: 'Olek «Titán» Marchenko', sex: 'M', skin: 0, age: 38, height: 205, weight: 148, bodyFat: 27, neck: 50, reach: 88, handLen: 22.5, hand: 8, exp: 4, chin: 9, dom: 'D' },
-    { id: 'kwame', name: 'Kwame «Pantera» Mensah', sex: 'M', skin: 5, age: 29, height: 186, weight: 105, bodyFat: 15, neck: 44, reach: 81, handLen: 21, hand: 8, exp: 4, chin: 8, dom: 'D' },
-    { id: 'lucia', name: 'Lucía «Tormenta» Marín', sex: 'F', skin: 1, age: 29, height: 172, weight: 68, bodyFat: 20, neck: 33, reach: 70, handLen: 18, hand: 7, exp: 4, chin: 7, dom: 'D' },
-    { id: 'valeria', name: 'Valeria «Roca» Cortés', sex: 'F', skin: 3, age: 33, height: 178, weight: 84, bodyFat: 22, neck: 36, reach: 74, handLen: 19, hand: 8, exp: 4, chin: 8, dom: 'D' },
-    { id: 'irene', name: 'Irene «Rayo» Solano', sex: 'F', skin: 0, age: 24, height: 165, weight: 58, bodyFat: 18, neck: 31, reach: 67, handLen: 17, hand: 5, exp: 2, chin: 5, dom: 'I' },
-    { id: 'marga', name: 'Marga «La Veterana» Ibarra', sex: 'F', skin: 2, age: 44, height: 168, weight: 72, bodyFat: 25, neck: 34, reach: 69, handLen: 17.5, hand: 6, exp: 5, chin: 7, dom: 'D' },
-    { id: 'amara', name: 'Amara «Leona» Diallo', sex: 'F', skin: 4, age: 27, height: 176, weight: 79, bodyFat: 19, neck: 35, reach: 73, handLen: 18.5, hand: 7, exp: 3, chin: 7, dom: 'D' }
-  ];
-  const NAMES = {
-    M: ['Marco', 'Hugo', 'Iván', 'Nikolai', 'Tomás', 'Rafa', 'Dylan', 'Óscar', 'Gonzalo', 'Mateo'],
-    F: ['Carla', 'Noa', 'Elena', 'Sofía', 'Ingrid', 'Alba', 'Paula', 'Mireia', 'Vera', 'Nerea']
-  };
-  const NICKS = ['El Muro', 'Trueno', 'Látigo', 'Titán', 'Rayo', 'Cobra', 'Halcón', 'Martillo', 'Tormenta', 'Diamante'];
-  const SURN = ['Reyes', 'Navarro', 'Castell', 'Lombardi', 'Vidal', 'Ferrer', 'Quintana', 'Moreno', 'Duarte', 'Salvatierra'];
   const norm = (o) => SIM.normalize(o);
-  function randomFighter(forceSex) {
-    const R = Math.random, N = () => { let u = 0; while (!u) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R()); };
-    const sex = forceSex || (R() < 0.5 ? 'M' : 'F');
-    const height = clamp(Math.round((sex === 'M' ? 178 : 166) + 7 * N()), 150, 205);
-    const bmi = clamp((sex === 'M' ? 25.5 : 23.5) + 2.8 * N(), 19, 36);
-    const weight = Math.round(bmi * Math.pow(height / 100, 2) * 2) / 2;
-    const bodyFat = clamp(Math.round(((sex === 'M' ? 17 : 24) + 5.5 * N()) * 2) / 2, 7, 42);
-    const neck = Math.round((sex === 'M' ? 22 + 0.18 * weight + 1.3 * N() : 21.5 + 0.15 * weight + 1.2 * N()) * 2) / 2;
-    return norm({
-      name: `${NAMES[sex][Math.floor(R() * 10)]} «${NICKS[Math.floor(R() * 10)]}» ${SURN[Math.floor(R() * 10)]}`,
-      sex, skin: Math.floor(R() * 6), age: clamp(Math.round(28 + 6 * N()), 18, 52), height, weight, bodyFat, neck,
-      reach: Math.round((0.42 * height + 2 * N()) * 2) / 2, handLen: Math.round((height * (sex === 'M' ? 0.108 : 0.103) + 0.5 * N()) * 2) / 2,
-      hand: clamp(Math.round(5.5 + 2 * N()), 1, 10), exp: clamp(Math.round(3 + 1.2 * N()), 1, 5),
-      chin: clamp(Math.round(5.5 + 2 * N()), 1, 10), dom: R() < 0.12 ? 'I' : 'D'
-    });
-  }
-
   /* ---------- Estado ---------- */
-  const KEY = 'psim.fighters.v2';
-  let fighters = [norm(PRESETS[1]), norm(PRESETS[5])];
-  let links = [null, null]; // id de carrera vinculado a cada esquina
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('psim.fighters.v1') || 'null');
-    if (s && s.f && s.f.length === 2) { fighters = s.f.map(norm); links = (s.l || [null, null]).map((id) => (id && CAR.get(id) ? id : null)); }
-    else if (Array.isArray(s) && s.length === 2) fighters = s.map(norm);
-  } catch (e) { /* ignorar */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ f: fighters, l: links })); } catch (e) { /* ignorar */ } };
+  const CORNER_KEYS = ['name', 'sex', 'skin', 'age', 'height', 'weight', 'bodyFat', 'dom', 'exp', 'hand', 'chin'];
+  const DEFAULTS = { skin: 2, age: 28, bodyFat: 18, dom: 'D', exp: 3, hand: 5, chin: 5 };
+  const emptyDraft = () => ({ name: '', sex: '', skin: 2, age: '', height: '', weight: '', bodyFat: '', dom: 'D', exp: 3, hand: 5, chin: 5, neck: '', reach: '', handLen: '', _r: { hand: false, chin: false } });
+  const isEmptyVal = (v) => v === '' || v == null || (typeof v === 'number' && !isFinite(v));
+  const numOk = (v, k) => { const n = parseFloat(v); return !isEmptyVal(v) && isFinite(n) && n >= SIM.LIMITS[k][0] && n <= SIM.LIMITS[k][1]; };
+  // Borrador → datos normalizados para el motor (los campos manuales vacíos usan valores por defecto)
+  function draftToData(d) {
+    const o = {};
+    CORNER_KEYS.forEach((k) => { if (!isEmptyVal(d[k])) o[k] = d[k]; });
+    if (d._r) { if (!d._r.hand) delete o.hand; if (!d._r.chin) delete o.chin; }
+    return norm(o);
+  }
+  // Perfil guardado → borrador de esquina (campos derivados recalculados)
+  function dataToDraft(data) {
+    const n = norm(data); const d = emptyDraft();
+    CORNER_KEYS.forEach((k) => { d[k] = n[k]; });
+    d._r = { hand: true, chin: true };
+    applyDerived(d);
+    return d;
+  }
+  function applyDerived(d) {
+    const an = (d.sex === 'M' || d.sex === 'F') ? SIM.anthro(d.sex, d.height, d.weight) : null;
+    d.neck = an ? an.neck : ''; d.reach = an ? an.reach : ''; d.handLen = an ? an.handLen : '';
+    d._bmi = an ? an.bmi : null;
+    return an;
+  }
+  function missingFields(d) {
+    const m = [];
+    if (!String(d.name || '').trim()) m.push('nombre');
+    if (d.sex !== 'M' && d.sex !== 'F') m.push('sexo');
+    if (!numOk(d.height, 'height')) m.push(`altura (${SIM.LIMITS.height[0]}–${SIM.LIMITS.height[1]} cm)`);
+    if (!numOk(d.weight, 'weight')) m.push(`peso (${SIM.LIMITS.weight[0]}–${SIM.LIMITS.weight[1]} kg)`);
+    return m;
+  }
+  const cornerName = (i) => (i ? '🔵 esquina azul' : '🔴 esquina roja');
+
+  let fighters = [emptyDraft(), emptyDraft()];
+  let links = [null, null]; // id de perfil vinculado a cada esquina
+  let cornersDirty = false; // true si el usuario ya interactuó antes de terminar la carga de IndexedDB
+  let booted = false;
+  const save = () => {
+    if (!booted) { cornersDirty = true; return; } // no sobrescribir lo guardado antes de cargarlo
+    const snap = { f: fighters.map((f) => { const o = {}; CORNER_KEYS.concat(['neck', 'reach', 'handLen']).forEach((k) => { o[k] = f[k]; }); o._r = f._r; return o; }), l: links.slice() };
+    DB.setMeta('corners', snap).catch(() => { /* sin persistencia */ });
+  };
 
   let sim = null, idx = 0, busy = false, autoOn = false, paused = false, skipping = false, speed = 1, finished = false, runId = 0;
   let fightCtx = { mode: 'single' }, usedSkip = false;
@@ -94,9 +95,10 @@
   syncSound();
 
   /* ---------- Formularios ---------- */
-  function careerOptions() {
+  function libOptions(i) {
     const list = CAR.list();
-    return list.length ? `<optgroup label="Mis luchadores (carrera)">${list.map((c) => `<option value="c:${c.id}">${esc(c.data.name)} (${c.w}-${c.l}-${c.d})${CAR.suspendedDays(c) ? ' ⛔' : ''}</option>`).join('')}</optgroup>` : '';
+    return `<option value="">${list.length ? 'Elegir perfil guardado…' : 'No hay perfiles guardados'}</option>` +
+      list.map((c) => `<option value="${c.id}" ${links[i] === c.id ? 'selected' : ''}>${esc(c.data.name)} (${c.w}-${c.l}-${c.d})${CAR.suspendedDays(c) ? ' ⛔' : ''}</option>`).join('');
   }
   function renderForms() {
     const host = $('#fighters'); host.innerHTML = '';
@@ -105,71 +107,111 @@
       card.className = 'fcard ' + (i ? 'b' : 'a');
       card.innerHTML = `<h2>${i ? '🔵 Esquina azul' : '🔴 Esquina roja'}</h2>
         <div class="ftools">
-          <select data-act="preset" aria-label="Cargar luchador"><option value="">Cargar luchador…</option>${careerOptions()}<optgroup label="Ejemplos ficticios">${PRESETS.map((p) => `<option value="${p.id}">${esc(p.name)} (${p.sex}, ${p.weight} kg)</option>`).join('')}</optgroup></select>
-          <button class="btn small" type="button" data-act="random">🎲 Aleatorio</button>
-          <button class="btn small" type="button" data-act="save">💾 Guardar en carrera</button>
+          <select data-act="load" aria-label="Cargar perfil guardado en esta esquina">${libOptions(i)}</select>
+          <button class="btn small" type="button" data-act="clear" title="Vaciar esta esquina para escribir un perfil nuevo">✖ Vaciar</button>
         </div><div class="link-slot"></div><div class="fgrid"></div>`;
       const grid = $('.fgrid', card);
       FIELDS.forEach((fd) => {
         const id = `f${i}-${fd.k}`;
         const lab = document.createElement('label');
-        lab.className = 'field' + (fd.wide ? ' wide' : '');
+        lab.className = 'field' + (fd.wide ? ' wide' : '') + (fd.type === 'calc' ? ' calc' : '');
         let ctl;
         if (fd.type === 'select') ctl = `<select id="${id}" data-k="${fd.k}">${fd.opts.map((o) => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`;
         else if (fd.type === 'range') ctl = `<div class="rng"><input id="${id}" data-k="${fd.k}" type="range" min="${fd.min}" max="${fd.max}" step="1"><output id="${id}-o"></output></div>`;
-        else if (fd.type === 'text') ctl = `<input id="${id}" data-k="${fd.k}" type="text" maxlength="32" autocomplete="off">`;
-        else ctl = `<input id="${id}" data-k="${fd.k}" type="number" inputmode="decimal" step="${fd.step}" min="${SIM.LIMITS[fd.k][0]}" max="${SIM.LIMITS[fd.k][1]}">`;
-        lab.innerHTML = `<span>${fd.label}</span>${ctl}`;
+        else if (fd.type === 'text') ctl = `<input id="${id}" data-k="${fd.k}" type="text" maxlength="32" autocomplete="off" placeholder="Escribe el nombre">`;
+        else if (fd.type === 'calc') ctl = `<output class="calc-out" id="${id}" data-k="${fd.k}" aria-live="polite">—</output>`;
+        else ctl = `<input id="${id}" data-k="${fd.k}" type="number" inputmode="decimal" step="${fd.step}" min="${SIM.LIMITS[fd.k][0]}" max="${SIM.LIMITS[fd.k][1]}" placeholder="${fd.k === 'height' ? 'p. ej. 180' : fd.k === 'weight' ? 'p. ej. 70' : ''}">`;
+        lab.innerHTML = `<span>${fd.label}${fd.type === 'calc' ? ' <em class="calc-tag">calculado</em>' : ''}</span>${ctl}`;
         grid.appendChild(lab);
       });
+      const note = document.createElement('p');
+      note.className = 'calc-note muted'; note.id = `f${i}-calcnote`;
+      grid.appendChild(note);
       host.appendChild(card);
       fillForm(i);
       card.addEventListener('input', (e) => onField(i, e, false));
       card.addEventListener('change', (e) => onField(i, e, true));
-      $('[data-act=random]', card).addEventListener('click', () => { fighters[i] = randomFighter(); links[i] = null; fillForm(i); changed(); });
-      $('[data-act=save]', card).addEventListener('click', (e) => {
-        const c = CAR.upsert(fighters[i], links[i]); links[i] = c.id; save(); renderForms(); renderCompare();
-        flashMsg(`«${fighters[i].name}» guardad${ao(fighters[i])} en el modo carrera.`, false);
-      });
-      $('[data-act=preset]', card).addEventListener('change', (e) => {
-        const v = e.target.value;
-        if (v.startsWith('c:')) { const c = CAR.get(v.slice(2)); if (c) { fighters[i] = norm(c.data); links[i] = c.id; } }
-        else { const p = PRESETS.find((x) => x.id === v); if (p) { fighters[i] = norm(p); links[i] = null; } }
-        e.target.value = ''; fillForm(i); changed();
+      $('[data-act=clear]', card).addEventListener('click', () => { fighters[i] = emptyDraft(); links[i] = null; fillForm(i); changed(); refreshLibSelects(); });
+      $('[data-act=load]', card).addEventListener('change', (e) => {
+        const c = CAR.get(e.target.value);
+        if (c) loadProfileToCorner(c.id, i);
       });
     });
+  }
+  function refreshLibSelects() {
+    $$('.fcard').forEach((card, i) => { const sel = $('[data-act=load]', card); if (sel) sel.innerHTML = libOptions(i); });
+  }
+  function loadProfileToCorner(id, i) {
+    const c = CAR.get(id); if (!c) return;
+    fighters[i] = dataToDraft(c.data); links[i] = id; save(); renderForms(); renderCompare();
   }
   function linkBadge(i) {
     const slot = $$('.fcard')[i] && $('.link-slot', $$('.fcard')[i]); if (!slot) return;
     const c = links[i] && CAR.get(links[i]);
-    if (!c) { slot.innerHTML = ''; return; }
+    if (!c) {
+      slot.innerHTML = missingFields(fighters[i]).length ? '' : `<div class="link-slot-msg muted">Perfil nuevo: se guardará automáticamente en tu biblioteca al empezar el combate.</div>`;
+      return;
+    }
     const sd = CAR.suspendedDays(c);
-    slot.innerHTML = `<div class="link-badge">📁 <b>Carrera</b> · ${c.w}-${c.l}-${c.d} (${c.koW} KO) · daño residual ${fmt(c.damage)} % · riesgo cerebral ${fmt(CAR.brainRisk(c))} % ·
-      ${sd ? `<span class="sus">⛔ Suspendid${ao(c.data)} ${sd} días</span>` : '<span class="ok">✅ Apt' + ao(c.data) + '</span>'}</div>`;
+    slot.innerHTML = `<div class="link-badge">💾 <b>Perfil guardado</b> · ${c.w}-${c.l}-${c.d} (${c.koW} KO) · daño residual ${fmt(c.damage)} % · riesgo cerebral ${fmt(CAR.brainRisk(c))} % ·
+      ${sd ? `<span class="sus">⛔ Suspendid${ao(c.data)} ${sd} días</span>` : '<span class="ok">✅ Apt' + ao(c.data) + '</span>'}<br><small class="muted">Los cambios en la ficha actualizan este perfil automáticamente.</small></div>`;
   }
   function fillForm(i) {
     const f = fighters[i];
+    applyDerived(f);
     FIELDS.forEach((fd) => {
       const el = $(`#f${i}-${fd.k}`); if (!el) return;
-      el.value = f[fd.k];
-      if (fd.type === 'range') $(`#f${i}-${fd.k}-o`).textContent = fd.text(f[fd.k]);
+      if (fd.type === 'calc') { el.textContent = isEmptyVal(f[fd.k]) ? '—' : fmt(f[fd.k], 1); return; }
+      el.value = isEmptyVal(f[fd.k]) ? '' : f[fd.k];
+      if (fd.type === 'range') $(`#f${i}-${fd.k}-o`).textContent = f._r && f._r[fd.k] ? fd.text(f[fd.k]) : fd.text(f[fd.k]);
     });
+    calcNote(i);
     linkBadge(i);
+  }
+  function calcNote(i) {
+    const f = fighters[i], el = $(`#f${i}-calcnote`); if (!el) return;
+    const an = applyDerived(f);
+    el.innerHTML = an
+      ? `Se calculan a partir de sexo, altura y peso (IMC ${fmt(an.bmi, 1)}). Brazo = hombro → punta del dedo medio.`
+      : 'Se calcularán automáticamente al indicar sexo, altura y peso.';
   }
   function onField(i, e, commit) {
     const k = e.target.dataset && e.target.dataset.k; if (!k) return;
-    const fd = FIELDS.find((x) => x.k === k);
-    const raw = Object.assign({}, fighters[i]);
-    raw[k] = fd.type === 'text' || (fd.type === 'select' && (k === 'sex' || k === 'dom')) ? e.target.value : e.target.value === '' ? NaN : parseFloat(e.target.value);
-    if (fd.type === 'range') $(`#f${i}-${k}-o`).textContent = fd.text(raw[k]);
-    if (commit || fd.type !== 'number') {
-      fighters[i] = norm(raw);
-      if (commit && fd.type === 'number') e.target.value = fighters[i][k];
-      if (commit && k === 'name') e.target.value = fighters[i].name;
-    } else {
-      const n = norm(raw); fighters[i] = Object.assign({}, fighters[i], { [k]: n[k] });
+    const fd = FIELDS.find((x) => x.k === k); if (!fd || fd.type === 'calc') return;
+    const d = fighters[i];
+    const v = e.target.value;
+    if (fd.type === 'text' || fd.type === 'select') d[k] = v;
+    else if (fd.type === 'range') { d[k] = parseInt(v, 10); d._r[k] = true; $(`#f${i}-${k}-o`).textContent = fd.text(d[k]); }
+    else d[k] = v === '' ? '' : v.replace(',', '.');
+    if (commit) {
+      if (fd.type === 'number' && d[k] !== '') {
+        let n = parseFloat(d[k]);
+        if (isFinite(n)) { n = clamp(n, SIM.LIMITS[k][0], SIM.LIMITS[k][1]); d[k] = n; e.target.value = n; }
+      }
+      if (k === 'name') d.name = String(d.name).trim().slice(0, 32);
     }
+    // Si la esquina no está vinculada pero el nombre coincide con un perfil guardado, se vincula (evita duplicados)
+    if (k === 'name' && !links[i]) {
+      const nm = String(d.name).trim().toLowerCase();
+      const same = nm && CAR.list().find((c) => c.data.name.trim().toLowerCase() === nm);
+      if (same) links[i] = same.id;
+    }
+    if (links[i]) syncLinkedProfile(i);
+    fillDerivedOnly(i);
+    linkBadge(i);
     changed();
+  }
+  function fillDerivedOnly(i) {
+    const f = fighters[i]; applyDerived(f);
+    SIM.DERIVED.forEach((k) => { const el = $(`#f${i}-${k}`); if (el) el.textContent = isEmptyVal(f[k]) ? '—' : fmt(f[k], 1); });
+    calcNote(i);
+  }
+  // Actualiza el perfil vinculado con los datos de la esquina (solo si la ficha está completa)
+  function syncLinkedProfile(i) {
+    const c = links[i] && CAR.get(links[i]); if (!c) return;
+    if (missingFields(fighters[i]).length) return;
+    c.data = draftToData(fighters[i]);
+    CAR.touch();
   }
   function changed() { save(); renderCompare(); }
   function flashMsg(t, err) {
@@ -180,7 +222,13 @@
 
   /* ---------- Comparativa ---------- */
   function renderCompare() {
-    const A = SIM.newState(fighters[0]), B = SIM.newState(fighters[1]);
+    const miss = [0, 1].map((i) => missingFields(fighters[i]));
+    if (miss[0].length || miss[1].length) {
+      $('#compare').innerHTML = `<p class="muted" style="margin:0">La comparativa aparecerá cuando completes las dos fichas: ${[0, 1].filter((i) => miss[i].length).map((i) => `${cornerName(i)} (falta ${miss[i].join(', ')})`).join('; ')}.</p>`;
+      return;
+    }
+    const [f0, f1] = fighters.map(draftToData);
+    const A = SIM.newState(f0), B = SIM.newState(f1);
     const rows = [
       ['Velocidad de la mano (m/s)', A.d.baseSpeed, B.d.baseSpeed, 1],
       ['Masa efectiva del golpe (kg)', A.d.mEff, B.d.mEff, 1],
@@ -192,7 +240,7 @@
       const m = Math.max(a, b);
       return `<div class="cmp-row"><div class="cmp-bar l"><i style="width:${(a / m * 100).toFixed(0)}%"></i><span>${fmt(a, d)}</span></div><div class="lbl">${l}</div><div class="cmp-bar r"><i style="width:${(b / m * 100).toFixed(0)}%"></i><span>${fmt(b, d)}</span></div></div>`;
     }).join('');
-    const ab = SIM.nominalSlap(fighters[0], fighters[1]), ba = SIM.nominalSlap(fighters[1], fighters[0]);
+    const ab = SIM.nominalSlap(f0, f1), ba = SIM.nominalSlap(f1, f0);
     const nom = (S, R, x) => `<div class="nom"><b>${esc(S.name)} → ${esc(R.name)}</b><br>${fmt(x.force)} N · ${fmt(x.aLin)} g · ${fmt(x.alpha)} rad/s²<br>Riesgo de conmoción por golpe medio: <b>${fmt(x.concRisk)} %</b></div>`;
     h += `<div class="nominal">${nom(fighters[0], fighters[1], ab)}${nom(fighters[1], fighters[0], ba)}</div>`;
     $('#compare').innerHTML = h;
@@ -407,15 +455,32 @@
   }
   function startSingle() {
     AUD.unlock();
+    const miss = [0, 1].map((i) => missingFields(fighters[i]));
+    if (miss[0].length || miss[1].length) {
+      flashMsg('✍️ Completa las fichas antes de empezar: ' + [0, 1].filter((i) => miss[i].length).map((i) => `en la ${cornerName(i)} falta ${miss[i].join(', ')}`).join('; ') + '.', true);
+      return;
+    }
     for (let i = 0; i < 2; i++) {
       const c = links[i] && CAR.get(links[i]);
       if (c && CAR.suspendedDays(c) > 0) { flashMsg(`⛔ ${c.data.name} está suspendid${ao(c.data)} por el médico ${CAR.suspendedDays(c)} días más (hasta el día ${c.suspendedUntil}). Descansa en «Carrera» o elige otro luchador.`, true); return; }
     }
-    if (links[0] && links[0] === links[1]) { flashMsg('⛔ No puedes enfrentar a un luchador de carrera contra sí mismo.', true); return; }
-    links.forEach((id, i) => { if (id) CAR.upsert(fighters[i], id); });
+    // Guardado automático: cada ficha completa se guarda (o actualiza) en la biblioteca de perfiles
+    const data = fighters.map(draftToData);
+    if ((links[0] && links[0] === links[1]) || data[0].name.trim().toLowerCase() === data[1].name.trim().toLowerCase()) { flashMsg('⛔ Las dos esquinas tienen el mismo luchador. Elige dos perfiles distintos.', true); return; }
+    for (let i = 0; i < 2; i++) {
+      if (!links[i]) {
+        const nm = data[i].name.trim().toLowerCase();
+        const same = CAR.list().find((c) => c.data.name.trim().toLowerCase() === nm);
+        if (same) links[i] = same.id;
+      }
+      const existed = !!(links[i] && CAR.get(links[i]));
+      const c = CAR.upsert(data[i], existed ? links[i] : null);
+      links[i] = c.id;
+    }
+    save(); renderForms(); renderLibrary();
     const rounds = parseInt($('#opt-rounds').value, 10) === 5 ? 5 : 3;
     const seedV = $('#opt-seed').value.trim();
-    beginFight({ a: fighters[0], b: fighters[1], rounds, seed: seedV === '' ? undefined : (isNaN(+seedV) ? seedV : +seedV),
+    beginFight({ a: data[0], b: data[1], rounds, seed: seedV === '' ? undefined : (isNaN(+seedV) ? seedV : +seedV),
       init: links.map((id) => { const c = id && CAR.get(id); return c ? { damage: c.damage } : null; }),
       ctx: { mode: 'single', links: links.slice() } });
   }
@@ -610,6 +675,15 @@
     } else if (fightCtx.mode === 'tourney') {
       tourneyResult(ev);
     }
+    // Historial de combates (IndexedDB)
+    const ids = fightCtx.mode === 'tourney' ? (fightCtx.careerIds || []) : (fightCtx.links || []);
+    DB.addFight({
+      id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), day: CAR.day,
+      mode: fightCtx.mode, ctx: fightCtx.label || 'Combate', seed: sim.seed,
+      fighters: [0, 1].map((i) => ({ id: ids[i] || null, name: sim.fighters[i].name })),
+      result: { winner: r.winner, method: r.method, text: r.text },
+      damage: ev.summary.map((x) => Math.round(x.damage)), suspension: ev.summary.map((x) => x.suspensionDays)
+    });
   }
 
   /* ---------- Repetición a cámara lenta ---------- */
@@ -764,80 +838,248 @@
     btn.textContent = '⬇ Imagen descargada';
   }
 
-  /* ---------- Modo carrera ---------- */
+  /* ---------- Biblioteca de perfiles / modo carrera ---------- */
   let delArm = null;
   function riskLevel(p) { return p < 15 ? ['Bajo', 0] : p < 35 ? ['Moderado', 1] : p < 60 ? ['Alto', 2] : ['Muy alto', 3]; }
-  function renderCareer() {
-    const list = CAR.list();
-    const cards = list.map((c) => {
-      const sd = CAR.suspendedDays(c), br = CAR.brainRisk(c), [rl, rlv] = riskLevel(br);
-      return `<div class="ccard ${sd ? 'is-susp' : ''}" data-id="${c.id}">
-        <h3>${esc(c.data.name)}</h3><div class="muted" style="font-size:.8rem">${c.data.sex === 'F' ? 'Femenino' : 'Masculino'} · ${c.data.age} años · ${fmt(c.data.weight)} kg · ${SIM.EXP_LABELS[c.data.exp]}</div>
+  function refreshAll() { renderForms(); renderCompare(); renderLibrary(); renderCareer(); renderTourney(); }
+  function deleteProfile(id) {
+    CAR.remove(id);
+    links = links.map((l) => (l === id ? null : l));
+    tSel.delete('c:' + id);
+    save(); refreshAll();
+  }
+  function profileCard(c, withCareer) {
+    const sd = CAR.suspendedDays(c), br = CAR.brainRisk(c), [rl, rlv] = riskLevel(br), d = c.data;
+    const phys = `${d.sex === 'F' ? 'Femenino' : 'Masculino'} · ${d.age} años · ${fmt(d.height)} cm · ${fmt(d.weight)} kg · ${SIM.EXP_LABELS[d.exp]}`;
+    const calc = `<div class="calc-line">🧮 <span>Cuello ${fmt(d.neck, 1)} cm</span> · <span>Brazo ${fmt(d.reach, 1)} cm</span> · <span>Mano ${fmt(d.handLen, 1)} cm</span> <em class="calc-tag">calculado</em></div>`;
+    return `<div class="ccard ${sd ? 'is-susp' : ''}" data-id="${c.id}">
+        <h3>${esc(d.name)}</h3><div class="muted" style="font-size:.8rem">${phys}</div>
+        ${calc}
         <div class="rec">${c.w}-${c.l}-${c.d} <span class="muted" style="font-size:.8rem;font-weight:600">(V-D-E) · ${c.koW} KO/TKO a favor · ${c.koL} en contra</span></div>
-        <div class="st ${sd ? 'lv3' : 'lv0'}">${sd ? `⛔ Suspendid${ao(c.data)}: ${sd} días (hasta el día ${c.suspendedUntil})` : `✅ Apt${ao(c.data)} para combatir`}</div>
-        <div class="blabel" style="margin-top:8px"><span>Daño residual (se cura con descanso)</span><b>${fmt(c.damage)} %</b></div><div class="mini"><i style="width:${clamp(c.damage, 0, 100)}%;background:${colFor(c.damage)}"></i></div>
+        <div class="st ${sd ? 'lv3' : 'lv0'}">${sd ? `⛔ Suspendid${ao(d)}: ${sd} días (hasta el día ${c.suspendedUntil})` : `✅ Apt${ao(d)} para combatir`}</div>
+        ${withCareer ? `<div class="blabel" style="margin-top:8px"><span>Daño residual (se cura con descanso)</span><b>${fmt(c.damage)} %</b></div><div class="mini"><i style="width:${clamp(c.damage, 0, 100)}%;background:${colFor(c.damage)}"></i></div>
         <div class="blabel" style="margin-top:6px"><span>Riesgo de lesión cerebral a largo plazo</span><b class="lv${rlv}">${fmt(br)} % · ${rl}</b></div><div class="mini"><i style="width:${br}%;background:${colFor(br)}"></i></div>
-        <div class="muted" style="font-size:.75rem;margin-top:4px">${c.conc} episodios de conmoción · ${c.locs} pérdidas de conciencia · ${c.fightsN} combates</div>
+        <div class="muted" style="font-size:.75rem;margin-top:4px">${c.conc} episodios de conmoción · ${c.locs} pérdidas de conciencia · ${c.fightsN} combates</div>` : ''}
         <div class="acts">
-          <button class="btn small" data-a="red" type="button" ${sd ? 'disabled title="Suspendido"' : ''}>🔴 A esquina roja</button>
-          <button class="btn small" data-a="blue" type="button" ${sd ? 'disabled title="Suspendido"' : ''}>🔵 A esquina azul</button>
-          <button class="btn small ghost" data-a="del" type="button">${delArm === c.id ? '⚠ Confirmar borrado' : '🗑 Eliminar'}</button></div>
-        <details><summary>Historial médico (${c.history.length})</summary>${c.history.length ? `<ul class="hist">${c.history.map((h) => `<li><b>Día ${h.day}</b> · ${esc(h.res)} vs ${esc(h.opp)} (${esc(h.method)})${h.ctx ? ' · ' + esc(h.ctx) : ''}<br><span class="muted">Daño ${h.dmg} % · suspensión ${h.susp} días${h.inj.length ? ' · ' + esc(h.inj.join(', ')) : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Sin combates todavía.</p>'}</details>
+          <button class="btn small" data-a="red" type="button" ${sd && withCareer ? 'disabled title="Suspendido"' : ''}>🔴 A esquina roja</button>
+          <button class="btn small" data-a="blue" type="button" ${sd && withCareer ? 'disabled title="Suspendido"' : ''}>🔵 A esquina azul</button>
+          <button class="btn small ghost" data-a="del" type="button">${delArm === c.id ? '⚠ Pulsa otra vez para borrar' : '🗑 Eliminar'}</button></div>
+        ${withCareer ? `<details><summary>Historial médico (${c.history.length})</summary>${c.history.length ? `<ul class="hist">${c.history.map((h) => `<li><b>Día ${h.day}</b> · ${esc(h.res)} vs ${esc(h.opp)} (${esc(h.method)})${h.ctx ? ' · ' + esc(h.ctx) : ''}<br><span class="muted">Daño ${h.dmg} % · suspensión ${h.susp} días${h.inj.length ? ' · ' + esc(h.inj.join(', ')) : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Sin combates todavía.</p>'}</details>` : ''}
       </div>`;
-    }).join('');
-    $('#career').innerHTML = `<div class="panel car-head"><div><div class="muted">Calendario de carrera</div><div class="day">📅 Día ${CAR.day}</div></div>
-        <div class="controls" style="margin:0"><button class="btn" id="rest7" type="button">😴 Descansar 7 días</button><button class="btn" id="rest30" type="button">🏖 Descansar 30 días</button></div></div>
-      <div class="panel"><p class="muted" style="margin:0">Guarda luchadores con «💾 Guardar en carrera» en la pestaña Competidores. El daño residual pasa de un combate a otro y se cura descansando;
-        una parte crónica depende de las conmociones y KO sufridos. Un luchador suspendido por el médico no puede ser programado hasta cumplir la suspensión.</p></div>
-      ${list.length ? `<div class="car-grid">${cards}</div>` : '<div class="panel empty">Todavía no hay luchadores guardados.<br><br><button class="btn primary" id="car-seed" type="button">➕ Guardar los dos luchadores actuales</button></div>'}`;
-    $('#rest7').addEventListener('click', () => { CAR.rest(7); renderCareer(); renderForms(); });
-    $('#rest30').addEventListener('click', () => { CAR.rest(30); renderCareer(); renderForms(); });
-    const seed = $('#car-seed'); if (seed) seed.addEventListener('click', () => { links = fighters.map((f, i) => CAR.upsert(f, links[i]).id); save(); renderCareer(); renderForms(); });
-    $$('#career .ccard').forEach((el) => {
+  }
+  function bindCardActions(scope) {
+    $$(scope + ' .ccard').forEach((el) => {
       const id = el.dataset.id;
       el.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
         const a = b.dataset.a, c = CAR.get(id); if (!c) return;
-        if (a === 'del') { if (delArm === id) { CAR.remove(id); links = links.map((l) => (l === id ? null : l)); save(); delArm = null; } else delArm = id; renderCareer(); renderForms(); return; }
-        const i = a === 'red' ? 0 : 1; fighters[i] = norm(c.data); links[i] = id; save(); renderForms(); renderCompare(); show('setup');
+        if (a === 'del') {
+          if (delArm === id) { delArm = null; deleteProfile(id); libMsg(`🗑 Perfil «${c.data.name}» eliminado.`); }
+          else { delArm = id; renderLibrary(); renderCareer(); }
+          return;
+        }
+        delArm = null;
+        loadProfileToCorner(id, a === 'red' ? 0 : 1); refreshLibSelects(); show('setup');
       }));
     });
   }
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  function libMsg(t, err) {
+    $$('.lib-msg').forEach((m) => { m.textContent = t; m.classList.remove('hidden'); m.classList.toggle('err', !!err); });
+    clearTimeout(libMsg.t); libMsg.t = setTimeout(() => $$('.lib-msg').forEach((m) => m.classList.add('hidden')), 9000);
+  }
+  function libraryPanelHTML() {
+    const list = CAR.list();
+    return `<div class="panel lib" id="library">
+      <div class="car-head"><h2 style="margin:0">💾 Biblioteca de perfiles <span class="muted" style="font-size:.85rem;font-weight:600">(${list.length})</span></h2>
+        <div class="controls" style="margin:0">
+          <button class="btn" data-io="export" type="button">⬇ Exportar JSON</button>
+          <button class="btn" data-io="import" type="button">⬆ Importar JSON</button>
+        </div></div>
+      <p class="muted" style="margin:6px 0 10px">Todos los perfiles que uses en un combate se guardan aquí automáticamente (IndexedDB) y se conservan al cerrar el simulador.
+        «Exportar JSON» descarga una copia de seguridad con perfiles, carreras e historial; «Importar JSON» la restaura.</p>
+      <div class="lib-msg hidden" role="status"></div>
+      <div class="io-choice hidden"></div>
+      ${list.length ? `<div class="car-grid">${list.map((c) => profileCard(c, false)).join('')}</div>`
+        : '<div class="empty muted">Todavía no hay perfiles guardados. Rellena una ficha (nombre, sexo, altura y peso) y pulsa «🥊 ¡Empezar combate!»: el perfil se guardará solo.</div>'}
+    </div>`;
+  }
+  function renderLibrary() {
+    const host = $('#library-host'); if (!host) return;
+    host.innerHTML = libraryPanelHTML();
+    bindCardActions('#library-host');
+    bindIO('#library-host');
+  }
+  function renderCareer() {
+    const list = CAR.list();
+    $('#career').innerHTML = `<div class="panel car-head"><div><div class="muted">Calendario de carrera</div><div class="day">📅 Día ${CAR.day}</div></div>
+        <div class="controls" style="margin:0"><button class="btn" id="rest7" type="button">😴 Descansar 7 días</button><button class="btn" id="rest30" type="button">🏖 Descansar 30 días</button>
+          <button class="btn" data-io="export" type="button">⬇ Exportar JSON</button><button class="btn" data-io="import" type="button">⬆ Importar JSON</button></div></div>
+      <div class="lib-msg hidden" role="status"></div><div class="io-choice hidden"></div>
+      <div class="panel"><p class="muted" style="margin:0">Cada perfil de tu biblioteca tiene su carrera: récord, daño residual y historial médico. El daño residual pasa de un combate a otro y se cura descansando;
+        una parte crónica depende de las conmociones y KO sufridos. Un luchador suspendido por el médico no puede ser programado hasta cumplir la suspensión.</p></div>
+      ${list.length ? `<div class="car-grid">${list.map((c) => profileCard(c, true)).join('')}</div>` : '<div class="panel empty">Todavía no hay perfiles guardados. Créalos rellenando las fichas en la pestaña Competidores.</div>'}`;
+    $('#rest7').addEventListener('click', () => { CAR.rest(7); renderCareer(); renderForms(); });
+    $('#rest30').addEventListener('click', () => { CAR.rest(30); renderCareer(); renderForms(); });
+    bindCardActions('#career');
+    bindIO('#career');
+  }
+
+  /* ---------- Exportar / importar JSON ---------- */
+  const BACKUP_FORMAT = 'power-slap-sim-backup';
+  async function exportBackup() {
+    const fights = await DB.getAll('fights').catch(() => []);
+    const data = {
+      format: BACKUP_FORMAT, version: 3, exportedAt: new Date().toISOString(),
+      career: CAR.snapshot(),
+      fights: fights || [],
+      corners: { f: fighters.map((f) => { const o = {}; CORNER_KEYS.forEach((k) => { o[k] = f[k]; }); o._r = f._r; return o; }), l: links.slice() },
+      tournament: T
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+    const fname = `power-slap-perfiles-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = fname; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 8000);
+    libMsg(`⬇ Copia de seguridad descargada (${fname}): ${plural(data.career.fighters.length, 'perfil', 'perfiles')}, ${plural(data.fights.length, 'combate', 'combates')} en el historial.`);
+    return fname;
+  }
+  function validateBackup(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return 'El archivo no contiene una copia de seguridad de Power Slap Sim.';
+    if (obj.format !== BACKUP_FORMAT) return 'El archivo no es una copia de seguridad de Power Slap Sim (falta el identificador «' + BACKUP_FORMAT + '»).';
+    if (!isFinite(+obj.version) || +obj.version < 3) return 'Versión de copia no compatible (' + esc(String(obj.version)) + ').';
+    if (!obj.career || typeof obj.career !== 'object' || !Array.isArray(obj.career.fighters)) return 'La copia no contiene la lista de perfiles.';
+    for (let i = 0; i < obj.career.fighters.length; i++) {
+      const c = obj.career.fighters[i];
+      if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !c.id || !c.data || typeof c.data !== 'object') return `El perfil nº ${i + 1} de la copia no es válido.`;
+      if (typeof c.data.name !== 'string') return `El perfil nº ${i + 1} de la copia no tiene nombre.`;
+    }
+    if (obj.fights != null && !Array.isArray(obj.fights)) return 'El historial de combates de la copia no es válido.';
+    return null;
+  }
+  const NUM_FIELDS = ['w', 'l', 'd', 'koW', 'koL', 'fightsN', 'damage', 'conc', 'locs', 'totalDamage', 'suspendedUntil', 'created'];
+  function cleanProfile(c) {
+    const o = { id: String(c.id).slice(0, 40), data: norm(c.data), history: Array.isArray(c.history) ? c.history.filter((h) => h && typeof h === 'object').slice(0, 50).map((h) => Object.assign({}, h, { inj: Array.isArray(h.inj) ? h.inj : [] })) : [] };
+    NUM_FIELDS.forEach((k) => { o[k] = isFinite(+c[k]) ? +c[k] : 0; });
+    return o;
+  }
+  function cleanFight(f) { return f && typeof f === 'object' && typeof f.id === 'string' ? f : null; }
+  async function applyImport(obj, mode) {
+    const incoming = obj.career.fighters.map(cleanProfile);
+    const cur = CAR.snapshot();
+    let added = 0, updated = 0, state;
+    if (mode === 'replace') {
+      state = { day: isFinite(+obj.career.day) && +obj.career.day >= 1 ? +obj.career.day : 1, fighters: incoming };
+      added = incoming.length;
+      await DB.clearFights().catch(() => {});
+      await DB.putFights((obj.fights || []).map(cleanFight).filter(Boolean)).catch(() => {});
+      links = [null, null];
+      if (obj.corners && Array.isArray(obj.corners.f) && obj.corners.f.length === 2) {
+        fighters = obj.corners.f.map(restoreDraft);
+        links = (obj.corners.l || [null, null]).slice(0, 2);
+      }
+      T = obj.tournament && typeof obj.tournament === 'object' ? obj.tournament : null;
+    } else {
+      const byId = new Map(cur.fighters.map((c) => [c.id, c]));
+      incoming.forEach((c) => { if (byId.has(c.id)) { byId.set(c.id, c); updated++; } else { byId.set(c.id, c); added++; } });
+      state = { day: Math.max(cur.day || 1, +obj.career.day || 1), fighters: [...byId.values()] };
+      const have = new Set((await DB.getAll('fights').catch(() => [])).map((f) => f.id));
+      await DB.putFights((obj.fights || []).map(cleanFight).filter(Boolean).filter((f) => !have.has(f.id))).catch(() => {});
+    }
+    CAR.load(state);
+    // recalcular derivados de todos los perfiles importados
+    CAR.list().forEach((c) => { c.data = norm(c.data); });
+    CAR.touch();
+    links = links.map((id) => (id && CAR.get(id) ? id : null));
+    links.forEach((id, i) => { if (id) fighters[i] = dataToDraft(CAR.get(id).data); });
+    saveT(); save();
+    refreshAll();
+    return { added, updated, total: incoming.length };
+  }
+  function restoreDraft(o) {
+    const d = emptyDraft();
+    if (o && typeof o === 'object') {
+      CORNER_KEYS.forEach((k) => { if (!isEmptyVal(o[k])) d[k] = o[k]; });
+      if (o._r && typeof o._r === 'object') d._r = { hand: !!o._r.hand, chin: !!o._r.chin };
+    }
+    applyDerived(d);
+    return d;
+  }
+  async function handleImportFile(file) {
+    if (!file) return;
+    let text;
+    try { text = await file.text(); } catch (e) { libMsg('❌ No se pudo leer el archivo.', true); return; }
+    let obj;
+    try { obj = JSON.parse(text); } catch (e) { libMsg(`❌ «${file.name}» no es un archivo JSON válido. No se ha importado nada.`, true); return; }
+    const err = validateBackup(obj);
+    if (err) { libMsg('❌ ' + err + ' No se ha importado nada.', true); return; }
+    const n = obj.career.fighters.length, cur = CAR.list().length;
+    $$('.io-choice').forEach((box) => {
+      box.classList.remove('hidden');
+      box.innerHTML = `<b>📥 Importar «${esc(file.name)}»</b>: ${plural(n, 'perfil', 'perfiles')} en la copia. Ahora tienes ${plural(cur, 'perfil guardado', 'perfiles guardados')}.
+        <div class="controls" style="margin:8px 0 0">
+          <button class="btn primary" data-imp="merge" type="button">➕ Combinar (añadir y actualizar)</button>
+          <button class="btn" data-imp="replace" type="button">♻ Reemplazar todo</button>
+          <button class="btn ghost" data-imp="cancel" type="button">Cancelar</button></div>
+        <small class="muted">Combinar: conserva tus perfiles y añade los de la copia (si un perfil existe en ambos, se usa el de la copia). Reemplazar: borra tus perfiles e historial y deja solo los de la copia.</small>`;
+      box.querySelectorAll('[data-imp]').forEach((b) => b.addEventListener('click', async () => {
+        const mode = b.dataset.imp;
+        $$('.io-choice').forEach((x) => { x.classList.add('hidden'); x.innerHTML = ''; });
+        if (mode === 'cancel') { libMsg('Importación cancelada.'); return; }
+        try {
+          const r = await applyImport(obj, mode);
+          libMsg(mode === 'replace'
+            ? `✅ Importación completada (reemplazar): ${plural(r.total, 'perfil importado', 'perfiles importados')}.`
+            : `✅ Importación completada (combinar): ${plural(r.added, 'perfil nuevo', 'perfiles nuevos')} y ${plural(r.updated, 'perfil actualizado', 'perfiles actualizados')}.`);
+        } catch (e) { console.error(e); libMsg('❌ Error al importar: ' + (e && e.message || e), true); }
+      }));
+    });
+  }
+  function bindIO(scope) {
+    $$(scope + ' [data-io=export]').forEach((b) => b.addEventListener('click', () => exportBackup()));
+    $$(scope + ' [data-io=import]').forEach((b) => b.addEventListener('click', () => { const inp = $('#import-file'); inp.value = ''; inp.click(); }));
+  }
+  $('#import-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; handleImportFile(f); });
 
   /* ---------- Modo torneo ---------- */
-  const TKEY = 'psim.tourney.v1';
   let T = null;
-  try { T = JSON.parse(localStorage.getItem(TKEY) || 'null'); } catch (e) { T = null; }
-  const saveT = () => { try { localStorage.setItem(TKEY, JSON.stringify(T)); } catch (e) { /* ignorar */ } };
-  let tSel = new Set(), tSize = 4, tExtra = [], tAbort = false;
+  const saveT = () => { DB.setMeta('tournament', T).catch(() => { /* sin persistencia */ }); };
+  let tSel = new Set(), tSize = 4, tAbort = false;
   function candidates() {
-    const out = CAR.list().map((c) => ({ key: 'c:' + c.id, name: c.data.name, data: norm(c.data), careerId: c.id, susp: CAR.suspendedDays(c), sub: `Carrera ${c.w}-${c.l}-${c.d} · daño ${fmt(c.damage)} %` }));
-    const have = new Set(out.map((c) => c.name));
-    PRESETS.filter((p) => !have.has(p.name)).forEach((p) => out.push({ key: 'p:' + p.id, name: p.name, data: norm(p), careerId: null, susp: 0, sub: `Ejemplo ficticio · ${p.sex} · ${p.weight} kg` }));
-    tExtra.forEach((x) => out.push(x));
-    return out;
+    return CAR.list().map((c) => ({ key: 'c:' + c.id, name: c.data.name, data: norm(c.data), careerId: c.id, susp: CAR.suspendedDays(c), sub: `Carrera ${c.w}-${c.l}-${c.d} · daño ${fmt(c.damage)} %` }));
   }
   const roundName = (n, r) => { const left = n - r; return left === 1 ? 'Final' : left === 2 ? 'Semifinales' : left === 3 ? 'Cuartos de final' : 'Ronda ' + (r + 1); };
+  function tooFewMsg(n, apt) {
+    const total = CAR.list().length, susp = total - apt, falta = n - total;
+    const perfil = (k) => `${k} perfil${k === 1 ? '' : 'es'}`;
+    let t = `⚠️ Para un torneo de ${n} luchadores necesitas ${n} perfiles guardados. Ahora tienes ${perfil(total)} en tu biblioteca`;
+    if (susp > 0) t += `, pero ${susp === 1 ? '1 está suspendido' : susp + ' están suspendidos'} por el médico (${apt} apto${apt === 1 ? '' : 's'})`;
+    t += '. ';
+    if (falta > 0) t += `Crea ${perfil(falta)} más: rellena la ficha en la pestaña «Competidores» y pulsa «🥊 ¡Empezar combate!» (los perfiles se guardan solos en tu biblioteca). `;
+    if (susp > 0) t += `${falta > 0 ? 'Además, d' : 'D'}escansa en «Carrera» para que ${susp === 1 ? 'el suspendido pueda' : 'los suspendidos puedan'} competir.`;
+    return t.trim();
+  }
   function renderTourney() {
     const host = $('#tourney');
     if (!T) {
       const cs = candidates();
+      const ids = new Set(cs.map((c) => c.key)); [...tSel].forEach((k) => { if (!ids.has(k)) tSel.delete(k); });
+      const apt = cs.filter((c) => !c.susp).length;
+      const few = apt < tSize;
       host.innerHTML = `<div class="panel"><h2>🏆 Nuevo torneo</h2>
-        <p class="muted" style="margin-top:0">Elige ${tSize} luchadores (de tu carrera o ejemplos ficticios). Los combates se disputan uno a uno con la misma reproducción en tiempo real; el daño se arrastra durante el torneo. La final es a 5 rondas.</p>
+        <p class="muted" style="margin-top:0">Elige ${tSize} luchadores de tu biblioteca de perfiles. Los combates se disputan uno a uno con la misma reproducción en tiempo real; el daño se arrastra durante el torneo. La final es a 5 rondas.</p>
         <div class="opt-grid"><label class="field"><span>Tamaño del cuadro</span><select id="t-size"><option value="4" ${tSize === 4 ? 'selected' : ''}>4 luchadores</option><option value="8" ${tSize === 8 ? 'selected' : ''}>8 luchadores</option></select></label>
         <div class="field"><span>Seleccionados</span><div style="min-height:44px;display:flex;align-items:center;font-size:1.2rem;font-weight:800" id="t-count">${tSel.size} / ${tSize}</div></div></div>
-        <div class="cand">${cs.map((c) => `<label class="${c.susp ? 'dis' : ''}"><input type="checkbox" value="${esc(c.key)}" ${tSel.has(c.key) ? 'checked' : ''} ${c.susp ? 'disabled' : ''}><span><b>${esc(c.name)}</b><small>${esc(c.sub)}${c.susp ? ' · ⛔ suspendido ' + c.susp + ' días' : ''}</small></span></label>`).join('')}</div>
-        <div class="controls"><button class="btn" id="t-fill" type="button">🎲 Completar al azar</button><button class="btn primary" id="t-create" type="button" ${tSel.size === tSize ? '' : 'disabled'}>🏁 Crear torneo</button></div></div>`;
+        ${few ? `<div class="errmsg" id="t-few" role="alert">${tooFewMsg(tSize, apt)}</div>` : ''}
+        ${cs.length ? `<div class="cand">${cs.map((c) => `<label class="${c.susp ? 'dis' : ''}"><input type="checkbox" value="${esc(c.key)}" ${tSel.has(c.key) ? 'checked' : ''} ${c.susp ? 'disabled' : ''}><span><b>${esc(c.name)}</b><small>${esc(c.sub)}${c.susp ? ' · ⛔ suspendido ' + c.susp + ' días' : ''}</small></span></label>`).join('')}</div>` : ''}
+        <div class="controls">${few ? '<button class="btn" id="t-goto" type="button">✏️ Ir a crear perfiles</button>' : ''}<button class="btn primary" id="t-create" type="button" ${tSel.size === tSize && !few ? '' : 'disabled'}>🏁 Crear torneo</button></div></div>`;
       $('#t-size').addEventListener('change', (e) => { tSize = +e.target.value; while (tSel.size > tSize) tSel.delete([...tSel].pop()); renderTourney(); });
       $$('#tourney .cand input').forEach((inp) => inp.addEventListener('change', () => {
         if (inp.checked) { if (tSel.size >= tSize) { inp.checked = false; return; } tSel.add(inp.value); } else tSel.delete(inp.value);
         $('#t-count').textContent = `${tSel.size} / ${tSize}`; $('#t-create').disabled = tSel.size !== tSize;
       }));
-      $('#t-fill').addEventListener('click', () => {
-        const pool = candidates().filter((c) => !c.susp && !tSel.has(c.key)).sort(() => Math.random() - 0.5);
-        while (tSel.size < tSize && pool.length) tSel.add(pool.pop().key);
-        while (tSel.size < tSize) { const f = randomFighter(); const key = 'r:' + Math.random().toString(36).slice(2, 8); tExtra.push({ key, name: f.name, data: f, careerId: null, susp: 0, sub: 'Aleatorio' }); tSel.add(key); }
-        renderTourney();
-      });
+      const go = $('#t-goto'); if (go) go.addEventListener('click', () => show('setup'));
       $('#t-create').addEventListener('click', createTourney);
       return;
     }
@@ -867,6 +1109,7 @@
     while (n > 1) { n /= 2; rounds.push(Array.from({ length: n }, () => ({ a: null, b: null, winner: null, method: null }))); }
     T = { size: tSize, entrants, rounds, champion: null }; tAbort = false; saveT(); renderTourney();
   }
+
   function nextMatch() {
     if (!T) return null;
     for (let r = 0; r < T.rounds.length; r++) for (let m = 0; m < T.rounds[r].length; m++) { const x = T.rounds[r][m]; if (x.winner == null && x.a != null && x.b != null) return { r, mi: m, m: x }; }
@@ -893,6 +1136,7 @@
     saveT();
   }
 
+
   /* ---------- Instalación PWA y service worker ---------- */
   let deferred = null;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; $('#btn-install').classList.remove('hidden'); });
@@ -901,7 +1145,80 @@
     window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => { /* sin offline */ }));
   }
 
+  /* ---------- Carga desde IndexedDB + migración desde v2 (localStorage) ---------- */
+  const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  // Luchadores por defecto de v1/v2 (ya no existen): no se migran si estaban sin modificar
+  const OLD_PRESETS = [
+    { name: 'Bruno «El Muro» Valdés', sex: 'M', age: 31, height: 190, weight: 128, bodyFat: 24 },
+    { name: 'Tiago «Trueno» Ferraz', sex: 'M', age: 27, height: 182, weight: 98, bodyFat: 14 },
+    { name: 'Dani «Flash» Ortuño', sex: 'M', age: 23, height: 175, weight: 75, bodyFat: 11 },
+    { name: 'Olek «Titán» Marchenko', sex: 'M', age: 38, height: 205, weight: 148, bodyFat: 27 },
+    { name: 'Kwame «Pantera» Mensah', sex: 'M', age: 29, height: 186, weight: 105, bodyFat: 15 },
+    { name: 'Lucía «Tormenta» Marín', sex: 'F', age: 29, height: 172, weight: 68, bodyFat: 20 },
+    { name: 'Valeria «Roca» Cortés', sex: 'F', age: 33, height: 178, weight: 84, bodyFat: 22 },
+    { name: 'Irene «Rayo» Solano', sex: 'F', age: 24, height: 165, weight: 58, bodyFat: 18 },
+    { name: 'Marga «La Veterana» Ibarra', sex: 'F', age: 44, height: 168, weight: 72, bodyFat: 25 },
+    { name: 'Amara «Leona» Diallo', sex: 'F', age: 27, height: 176, weight: 79, bodyFat: 19 }
+  ];
+  const isOldPreset = (d) => !!d && OLD_PRESETS.some((p) => p.name === d.name && p.sex === (d.sex === 'F' ? 'F' : 'M') && +p.height === +d.height && +p.weight === +d.weight && +p.age === +d.age);
+  const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function newProfile(data) {
+    return { id: uid(), data: norm(data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, conc: 0, locs: 0, totalDamage: 0, suspendedUntil: 0, history: [], created: 1 };
+  }
+  async function boot() {
+    let careerState = { day: 1, fighters: [] }, corners = null, tour = null;
+    let migrated = false;
+    try {
+      migrated = !!(await DB.getMeta('migratedV2'));
+      careerState = await DB.loadCareer();
+      corners = await DB.getMeta('corners');
+      tour = await DB.getMeta('tournament');
+    } catch (e) { console.warn('IndexedDB no disponible; los datos no se conservarán.', e); booted = true; cornersDirty = false; }
+    if (!migrated) {
+      const oldCar = lsGet('psim.career.v1');
+      if (!careerState.fighters.length && oldCar && Array.isArray(oldCar.fighters)) {
+        careerState = { day: +oldCar.day || 1, fighters: oldCar.fighters.filter((c) => c && c.data && typeof c.data === 'object').map((c) => Object.assign(cleanProfile(c), { id: String(c.id) })) };
+      }
+      if (tour == null) tour = lsGet('psim.tourney.v1');
+      if (!corners) {
+        const oldC = lsGet('psim.fighters.v2') || lsGet('psim.fighters.v1');
+        const arr = oldC && Array.isArray(oldC.f) ? oldC.f : Array.isArray(oldC) && oldC.length === 2 ? oldC : null;
+        if (arr) {
+          const ids = (oldC.l || [null, null]).slice(0, 2);
+          const out = [null, null], outIds = [null, null];
+          arr.slice(0, 2).forEach((d, i) => {
+            const linked = ids[i] && careerState.fighters.find((c) => c.id === ids[i]);
+            if (linked) { out[i] = d; outIds[i] = linked.id; return; }
+            if (isOldPreset(d)) return; // luchador por defecto de v2: se descarta
+            // ficha introducida a mano en v2: pasa a la biblioteca
+            const nm = String(d.name || '').trim().toLowerCase();
+            let c = nm && careerState.fighters.find((x) => x.data.name.trim().toLowerCase() === nm);
+            if (!c) { c = newProfile(d); careerState.fighters.push(c); }
+            out[i] = d; outIds[i] = c.id;
+          });
+          corners = { f: out.map((d) => d || {}), l: outIds };
+        }
+      }
+      try { await DB.saveCareer(careerState); await DB.setMeta('corners', corners || null); await DB.setMeta('tournament', tour || null); await DB.setMeta('migratedV2', true); } catch (e) { /* ignorar */ }
+    }
+    // Recalcular siempre los campos derivados de los perfiles guardados
+    careerState.fighters.forEach((c) => { c.data = norm(c.data); });
+    CAR.load(careerState);
+    CAR.setSink((st) => DB.saveCareer(st));
+    CAR.touch();
+    T = tour && typeof tour === 'object' && Array.isArray(tour.rounds) ? tour : null;
+    if (!cornersDirty && corners && Array.isArray(corners.f) && corners.f.length === 2) {
+      fighters = corners.f.map(restoreDraft);
+      links = (corners.l || [null, null]).slice(0, 2).map((id) => (id && CAR.get(id) ? id : null));
+      links.forEach((id, i) => { if (id) fighters[i] = dataToDraft(CAR.get(id).data); });
+    }
+    booted = true;
+    if (cornersDirty) save(); // cambios hechos mientras cargaba: guardarlos ya
+    refreshAll();
+  }
+
   /* ---------- Inicio ---------- */
-  renderForms(); renderCompare();
-  window.__psim = { get sim() { return sim; }, timings, get finished() { return finished; }, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
+  renderForms(); renderCompare(); renderLibrary();
+  const ready = boot();
+  window.__psim = { ready, get sim() { return sim; }, timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
 })();
