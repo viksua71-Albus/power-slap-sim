@@ -9,17 +9,17 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <title>Power Slap Sim · Simulador y parte médico</title>
-  <link rel="stylesheet" href="styles.css?v=4.7">
+  <link rel="stylesheet" href="styles.css?v=4.8">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span> <span class="ver">v4.7</span></div></div>
+    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span> <span class="ver">v4.8</span></div></div>
     <nav class="tabs" id="tabs-top" aria-label="Secciones">
-      <button class="tab active" data-view="setup">Competidores</button>
+      <button class="tab" data-view="setup">Competidores</button>
       <button class="tab" data-view="fight">Combate</button>
       <button class="tab" data-view="summary">Resumen médico</button>
       <button class="tab" data-view="career">Carrera</button>
-      <button class="tab" data-view="tourney">Torneo</button>
+      <button class="tab active" data-view="tourney">Torneo</button>
       <button class="tab" data-view="hof">🏅 Salón de la Fama</button>
     </nav>
     <button id="btn-cd-pill" class="btn small cd-pill hidden" type="button" title="Ver cuenta atrás del torneo"></button>
@@ -29,12 +29,12 @@
   </header>
 
   <section class="hero-banner" aria-label="Banner Power Slaps Tournament">
-    <img src="banner.jpg?v=4.7" alt="Power Slaps Tournament — Alba.com · Fans Only" width="1792" height="1008" decoding="async">
+    <img src="banner.jpg?v=4.8" alt="Power Slaps Tournament — Alba.com · Fans Only" width="1792" height="1008" decoding="async">
   </section>
 
   <main>
     <!-- ============ 1. CONFIGURACIÓN ============ -->
-    <section id="view-setup" class="view active">
+    <section id="view-setup" class="view">
       <div class="notice">
         <b>Simulación deportiva ficticia.</b> Los cálculos médicos son
         aproximados y <u>no sustituyen el consejo de un profesional sanitario</u>.
@@ -133,20 +133,20 @@
     <section id="view-career" class="view"><div id="career"></div></section>
 
     <!-- ============ 5. TORNEO ============ -->
-    <section id="view-tourney" class="view"><div id="tourney"></div></section>
+    <section id="view-tourney" class="view active"><div id="tourney"></div></section>
 
     <!-- ============ 6. SALÓN DE LA FAMA ============ -->
     <section id="view-hof" class="view"><div id="hof"></div></section>
 
-    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim v4.7</footer>
+    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim v4.8</footer>
   </main>
 
   <nav class="bottomnav" id="tabs-bottom" aria-label="Secciones">
-    <button class="tab active" data-view="setup"><span>👥</span>Luchadores</button>
+    <button class="tab" data-view="setup"><span>👥</span>Luchadores</button>
     <button class="tab" data-view="fight"><span>🥊</span>Combate</button>
     <button class="tab" data-view="summary"><span>🩺</span>Resumen</button>
     <button class="tab" data-view="career"><span>📁</span>Carrera</button>
-    <button class="tab" data-view="tourney"><span>🏆</span>Torneo</button>
+    <button class="tab active" data-view="tourney"><span>🏆</span>Torneo</button>
   </nav>
 
   <input type="file" id="import-file" accept="application/json,.json" class="hidden" aria-hidden="true" tabindex="-1">
@@ -155,15 +155,15 @@
   <dialog id="reset-dlg" class="dlg" aria-labelledby="reset-title"></dialog>
   <div id="cd-fs-overlay" class="cd-fs hidden" role="dialog" aria-label="Cuenta atrás del torneo a pantalla completa"></div>
 
-  <script src="sim.js?v=4.7"></script>
-  <script src="db.js?v=4.7"></script>
-  <script src="faces.js?v=4.7"></script>
-  <script src="audio.js?v=4.7"></script>
-  <script src="career.js?v=4.7"></script>
-  <script src="bulk.js?v=4.7"></script>
-  <script src="visuals.js?v=4.7"></script>
-  <script src="hof.js?v=4.7"></script>
-  <script src="countdown.js?v=4.7"></script>
-  <script src="app.js?v=4.7"></script>
+  <script src="sim.js?v=4.8"></script>
+  <script src="db.js?v=4.8"></script>
+  <script src="faces.js?v=4.8"></script>
+  <script src="audio.js?v=4.8"></script>
+  <script src="career.js?v=4.8"></script>
+  <script src="bulk.js?v=4.8"></script>
+  <script src="visuals.js?v=4.8"></script>
+  <script src="hof.js?v=4.8"></script>
+  <script src="countdown.js?v=4.8"></script>
+  <script src="app.js?v=4.8"></script>
 </body>
 </html>

@@ -1957,10 +1957,13 @@
     if (cornersDirty) save(); // cambios hechos mientras cargaba: guardarlos ya
     refreshAll();
     tickCountdown();
+    // v4.8: al entrar se abre directamente la pestaña Torneo (si el usuario no cambió ya de pestaña)
+    if ($('#view-tourney').classList.contains('active')) show('tourney');
   }
 
   /* ---------- Inicio ---------- */
   renderForms(); renderCompare(); renderLibrary();
+  try { renderTourney(); } catch (e) { /* se vuelve a pintar al cargar los datos */ }
   const ready = boot();
   window.__psim = { ready, get sim() { return sim; }, get T() { return T; }, get HOF() { return HOF; }, get HOFA() { return HOFA; }, get CD() { return CD; }, setCountdown, tickCountdown, buildTourney, timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
 })();
