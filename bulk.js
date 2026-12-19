@@ -1,4 +1,4 @@
-/* Power Slap Sim v3.3 — «Carga masiva»: analizador de listas pegadas desde Excel/Sheets o CSV.
+/* Power Slap Sim v3.4 — «Carga masiva»: analizador de listas pegadas desde Excel/Sheets o CSV.
    Columnas: Nombre, Altura, Peso [, Edad, Grasa, Fuerza, Menton, Experiencia, Mano, Piel]
    Sexo opcional: si la columna 2 es M/F/Masculino/... (o la cabecera dice «Sexo») se usa; si no, el sexo por defecto. */
 (function (root, factory) {
@@ -27,16 +27,53 @@
     return out.map((x) => x.trim());
   }
   // Delimitador por línea: tabulador > punto y coma > coma
+  // Con coma como separador: si se usa «, » (coma + espacio) entre columnas, la coma pegada entre cifras es decimal
+  function splitLine(line, d) {
+    if (d === ',' && /,\s/.test(line) && /\d,\d/.test(line)) return split(line.replace(/(\d),(\d)/g, '$1\u0001$2'), ',').map((x) => x.replace(/\u0001/g, ','));
+    return split(line, d);
+  }
+  // Línea «libre» (copiada de una web): separadores · • | — o unidades explícitas de altura y peso
+  const FREE_SEP = /[·•|—–]/;
+  const RX_HM = /(\d[.,]\d{1,2})\s*m(?:ts?)?\b/i, RX_HCM = /(\d{2,3}(?:[.,]\d+)?)\s*cm\b/i;
+  const RX_KG = /(\d{2,3}(?:[.,]\d+)?)\s*(?:kgs?|kilos?)\b/i, RX_LB = /(\d{2,3}(?:[.,]\d+)?)\s*lbs?\b/i, RX_AGE = /(\d{2})\s*a(?:ñ|n)os?\b/i;
+  function isFree(line) {
+    if (line.includes('\t')) return false;
+    return FREE_SEP.test(line) || ((RX_HM.test(line) || RX_HCM.test(line)) && (RX_KG.test(line) || RX_LB.test(line)));
+  }
+  function parseFree(line, defSex) {
+    const f = (x) => parseFloat(x.replace(',', '.'));
+    const d = {}; const errs = [];
+    let m;
+    if ((m = line.match(RX_HCM))) d.height = f(m[1]); else if ((m = line.match(RX_HM))) d.height = Math.round(f(m[1]) * 1000) / 10;
+    if ((m = line.match(RX_KG))) d.weight = f(m[1]); else if ((m = line.match(RX_LB))) d.weight = Math.round(f(m[1]) * 0.45359237 * 10) / 10;
+    if ((m = line.match(RX_AGE))) d.age = parseInt(m[1], 10);
+    const segs = line.split(/\s*[·•|—–;\t]\s*|\s+-\s+|,\s+/).map((x) => x.trim()).filter(Boolean);
+    const sx = segs.map(sexOf).find(Boolean); d.sex = sx || defSex;
+    let name = segs[0] || '';
+    const k = name.search(/\d/); if (k > 0 && (RX_HM.test(name) || RX_HCM.test(name) || RX_KG.test(name))) name = name.slice(0, k);
+    name = name.replace(/^[\s\-–—•·*#\d.)]+(?=\D)/, '').replace(/[\s,;:\-–—•·|]+$/, '').trim();
+    d.name = name;
+    if (!name) errs.push('no se encuentra el nombre al principio de la línea');
+    if (d.height == null) errs.push('no se encuentra la altura (p. ej. «1,81 m» o «181 cm»)');
+    if (d.weight == null) errs.push('no se encuentra el peso (p. ej. «84 kg» o «185 lb»)');
+    return { d, errs, sexGiven: !!sx };
+  }
   function delim(line) {
     if (line.includes('\t')) return '\t';
     if (line.includes(';')) return ';';
     return ',';
   }
+  // número con unidades opcionales (cm, m, kg, lb, años, %)
   function num(v) {
-    const s = String(v).trim().replace(/\s/g, '');
+    let s = strip(v).replace(/\s+/g, '');
+    s = s.replace(/(cm|mts?|m|kgs?|kilos?|lbs?|anos?|a|%)\.?$/, '');
     if (!/^-?\d+([.,]\d+)?$/.test(s)) return NaN;
     return parseFloat(s.replace(',', '.'));
   }
+  const unitOf = (v) => { const m = strip(v).replace(/\s+/g, '').match(/(cm|mts?|m|kgs?|kilos?|lbs?)\.?$/); return m ? m[1] : ''; };
+  function heightOf(v) { let h = num(v); if (!isFinite(h)) return NaN; const u = unitOf(v); if (u.startsWith('m') && h < 3) h *= 100; else if (!u && h > 0 && h <= 2.5) h *= 100; return Math.round(h * 10) / 10; }
+  function weightOf(v) { let w = num(v); if (!isFinite(w)) return NaN; if (unitOf(v).startsWith('lb')) w *= 0.45359237; return Math.round(w * 10) / 10; }
+  const clampv = (x, a, b) => Math.min(b, Math.max(a, x));
   function sexOf(v) {
     const s = strip(v);
     if (['m', 'masculino', 'hombre', 'h', 'male', 'varon', 'chico'].includes(s)) return 'M';
@@ -65,11 +102,25 @@
     // texto no numérico en columna 2 con altura y peso numéricos detrás → sexo mal escrito
     return !isFinite(num(c)) && cells.length >= 4 && isFinite(num(cells[2])) && isFinite(num(cells[3]));
   }
-  // Una línea → { data } o { error }. opts: { defSex: 'M'|'F', sexCol: true|false|undefined }
+  // Valida/ajusta y calcula. Obligatorios fuera de rango → error; opcionales fuera de rango → se ajustan.
+  function finish(d, errs, sexGiven, full) {
+    const L = SIM.LIMITS;
+    if (d.name && d.name.length > 200) d.name = d.name.slice(0, 200);
+    if (isFinite(d.height) && (d.height < L.height[0] || d.height > L.height[1])) errs.push(`altura ${d.height} cm fuera de rango (${L.height[0]}–${L.height[1]} cm)`);
+    if (isFinite(d.weight) && (d.weight < L.weight[0] || d.weight > L.weight[1])) errs.push(`peso ${d.weight} kg fuera de rango (${L.weight[0]}–${L.weight[1]} kg)`);
+    ['age', 'bodyFat', 'hand', 'chin', 'exp'].forEach((k) => {
+      if (d[k] == null || !isFinite(d[k])) { d[k] = DEF[k]; return; }
+      d[k] = clampv(k === 'bodyFat' ? d[k] : Math.round(d[k]), L[k][0], L[k][1]);
+    });
+    if (!d.dom) d.dom = DEF.dom; if (d.skin == null) d.skin = DEF.skin;
+    if (errs.length) return { error: errs.join('; ') };
+    return { data: SIM.normalize(d), full, sexGiven };
+  }
+  // Una línea estructurada → { data } o { error }. opts: { defSex, sexCol }
   function parseLine(cells, opts) {
     opts = opts || {};
     const defSex = opts.defSex === 'F' ? 'F' : 'M';
-    const L = SIM.LIMITS, errs = [];
+    const errs = [];
     cells = cells.slice();
     while (cells.length && cells[cells.length - 1] === '') cells.pop();
     const d = {};
@@ -78,33 +129,16 @@
       const raw = cells.splice(1, 1)[0]; sexGiven = true;
       const sx = sexOf(raw); if (!sx) errs.push(`sexo «${raw}» no válido (usa M = Masculino o F = Femenino, o quita la columna)`); d.sex = sx;
     } else d.sex = defSex;
-    if (cells.length < 3) return { error: `faltan columnas: se necesitan al menos 3 (Nombre, Altura, Peso) y hay ${cells.length}` };
-    if (cells.length > COLS.length) errs.push(`hay ${cells.length} columnas; el máximo es ${COLS.length}`);
+    if (cells.length < 3) return { error: `faltan columnas: se necesitan al menos Nombre, Altura y Peso (hay ${cells.length})` };
     const name = cells[0].trim();
-    if (!name) errs.push('falta el nombre'); else if (name.length > 32) errs.push('el nombre tiene más de 32 caracteres');
+    if (!name) errs.push('falta el nombre');
     d.name = name;
-    let h = num(cells[1]);
-    if (!isFinite(h)) errs.push(`altura «${cells[1]}» no es un número`);
-    else { if (h > 0 && h <= 2.5) h = Math.round(h * 1000) / 10; if (h < L.height[0] || h > L.height[1]) errs.push(`altura ${cells[1]} fuera de rango (${L.height[0]}–${L.height[1]} cm o 1,40–2,15 m)`); }
-    d.height = h;
-    const w = num(cells[2]);
-    if (!isFinite(w)) errs.push(`peso «${cells[2]}» no es un número`);
-    else if (w < L.weight[0] || w > L.weight[1]) errs.push(`peso ${cells[2]} fuera de rango (${L.weight[0]}–${L.weight[1]} kg)`);
-    d.weight = w;
-    const opt = [['age', 'edad', 'age', true], ['bodyFat', 'grasa', 'bodyFat', false], ['hand', 'fuerza', 'hand', true], ['chin', 'mentón', 'chin', true], ['exp', 'experiencia', 'exp', true]];
-    opt.forEach(([k, lbl, lim, int], j) => {
-      const raw = cells[3 + j]; if (raw == null || raw === '') { d[k] = DEF[k]; return; }
-      const n = num(raw);
-      if (!isFinite(n)) { errs.push(`${lbl} «${raw}» no es un número`); return; }
-      if (int && !Number.isInteger(n)) { errs.push(`${lbl} «${raw}» debe ser un número entero`); return; }
-      if (n < L[lim][0] || n > L[lim][1]) { errs.push(`${lbl} ${raw} fuera de rango (${L[lim][0]}–${L[lim][1]})`); return; }
-      d[k] = n;
-    });
-    const dm = cells[8]; if (dm == null || dm === '') d.dom = DEF.dom; else { const v = domOf(dm); if (!v) errs.push(`mano «${dm}» no válida (usa D = derecha o I = izquierda)`); else d.dom = v; }
-    const sk = cells[9]; if (sk == null || sk === '') d.skin = DEF.skin; else { const v = skinOf(sk); if (v == null) errs.push(`piel «${sk}» no válida (1–6 o Muy clara, Clara, Media, Morena, Oscura, Muy oscura)`); else d.skin = v; }
-    if (errs.length) return { error: errs.join('; ') };
-    const n = SIM.normalize(d); // aplica también la antropometría calculada (cuello, brazo, mano)
-    return { data: n, full: cells.length > 3, sexGiven };
+    d.height = heightOf(cells[1]); if (!isFinite(d.height)) errs.push(`altura «${cells[1]}» no es un número`);
+    d.weight = weightOf(cells[2]); if (!isFinite(d.weight)) errs.push(`peso «${cells[2]}» no es un número`);
+    ['age', 'bodyFat', 'hand', 'chin', 'exp'].forEach((k, j) => { const n = num(cells[3 + j] == null ? '' : cells[3 + j]); d[k] = isFinite(n) ? n : null; });
+    const dm = cells[8]; d.dom = (dm && domOf(dm)) || DEF.dom;
+    const sk = cells[9]; const sv = sk ? skinOf(sk) : null; d.skin = sv == null ? DEF.skin : sv;
+    return finish(d, errs, sexGiven, cells.length > 3);
   }
 
   function parse(text, opts) {
@@ -114,7 +148,16 @@
     lines.forEach((raw, i) => {
       const ln = i + 1;
       if (!raw.trim() || raw.trim().startsWith('#')) return;
-      const d = delim(raw); const cells = split(raw, d);
+      if (isFree(raw)) {
+        delims.add('libre');
+        const fr = parseFree(raw, opts.defSex === 'F' ? 'F' : 'M');
+        const r = finish(fr.d, fr.errs, fr.sexGiven, true);
+        if (r.error) { errors.push({ line: ln, text: raw, error: r.error }); return; }
+        const key = r.data.name.toLowerCase();
+        if (seen.has(key)) { errors.push({ line: ln, text: raw, error: `nombre repetido (ya aparece en la línea ${seen.get(key)})` }); return; }
+        seen.set(key, ln); rows.push({ line: ln, data: r.data, full: true, sexGiven: r.sexGiven }); return;
+      }
+      const d = delim(raw); const cells = splitLine(raw, d);
       if (!header && !rows.length && !errors.length && isHeader(cells)) { header = true; sexCol = ['sexo', 'sex', 'genero'].includes(strip(cells[1] || '')); return; }
       delims.add(d);
       const r = parseLine(cells, { defSex: opts.defSex, sexCol });
@@ -124,7 +167,7 @@
       seen.set(key, ln);
       rows.push({ line: ln, data: r.data, full: r.full, sexGiven: r.sexGiven });
     });
-    return { rows, errors, header, delims: [...delims].map((d) => (d === '\t' ? 'tabulador' : d === ';' ? 'punto y coma' : 'coma')) };
+    return { rows, errors, header, delims: [...delims].map((d) => (d === '\t' ? 'tabulador' : d === ';' ? 'punto y coma' : d === 'libre' ? 'texto libre (· m kg)' : 'coma')) };
   }
 
   function templateCSV() {
@@ -135,5 +178,5 @@
       'Iván Soto;1,93;110;33;22;8;8;5;D;Morena'];
     return '\uFEFF' + rows.join('\r\n') + '\r\n';
   }
-  return { parse, parseLine, sexOf, split, delim, templateCSV, COLS, HEAD, DEF, SKINS };
+  return { parse, parseLine, parseFree, isFree, sexOf, split, delim, templateCSV, COLS, HEAD, DEF, SKINS };
 });

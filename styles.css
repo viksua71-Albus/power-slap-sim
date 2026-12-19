@@ -385,3 +385,12 @@ dialog.bulk-dlg[open]{display:flex}
 /* v3.3 — sexo por defecto en carga masiva */
 .bulk-defsex{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 12px;margin:0 0 10px;border:1px solid rgba(255,255,255,.15);border-radius:8px;background:rgba(255,255,255,.04)}
 .bulk-defsex label{display:flex;gap:5px;align-items:center;cursor:pointer}
+
+/* v3.4 — nombres largos */
+.lib-table td.nm,.bulk-table td.nm{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ccard b,.ccard h3,.ccard .nm,.corner-name,.fighter-name,.stage .nm,.scoreboard .nm{overflow-wrap:anywhere;word-break:break-word}
+.nm,.nom b,.doc-h,.sum-head h1,.cand b,select option{overflow-wrap:anywhere}
+.nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#huds{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#huds>.hud{min-width:0}
+.lib-table td.nm,.bulk-table td.nm{display:table-cell}
+select{max-width:100%;text-overflow:ellipsis}

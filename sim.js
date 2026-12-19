@@ -40,7 +40,7 @@
   }
 
   const LIMITS = {
-    age: [18, 60, 28], height: [140, 215, 175], weight: [45, 180, 75], bodyFat: [4, 50, 18],
+    age: [14, 90, 28], height: [100, 250, 175], weight: [30, 300, 75], bodyFat: [3, 60, 18],
     neck: [28, 56, 37], reach: [55, 95, 72], handLen: [15, 24, 19], hand: [1, 10, 5],
     exp: [1, 5, 3], chin: [1, 10, 5]
   };
@@ -48,7 +48,7 @@
 
   function normalize(f) {
     const o = {
-      name: String(f.name || 'Sin nombre').trim().slice(0, 32) || 'Sin nombre',
+      name: String(f.name || 'Sin nombre').trim().slice(0, 200) || 'Sin nombre',
       sex: f.sex === 'F' ? 'F' : 'M',
       dom: f.dom === 'I' ? 'I' : 'D',
       skin: clamp(Math.round(isFinite(+f.skin) && f.skin !== '' && f.skin != null ? +f.skin : 2), 0, 5)

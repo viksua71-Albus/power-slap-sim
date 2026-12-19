@@ -118,7 +118,7 @@
         let ctl;
         if (fd.type === 'select') ctl = `<select id="${id}" data-k="${fd.k}">${fd.opts.map((o) => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`;
         else if (fd.type === 'range') ctl = `<div class="rng"><input id="${id}" data-k="${fd.k}" type="range" min="${fd.min}" max="${fd.max}" step="1"><output id="${id}-o"></output></div>`;
-        else if (fd.type === 'text') ctl = `<input id="${id}" data-k="${fd.k}" type="text" maxlength="32" autocomplete="off" placeholder="Escribe el nombre">`;
+        else if (fd.type === 'text') ctl = `<input id="${id}" data-k="${fd.k}" type="text" maxlength="200" autocomplete="off" placeholder="Escribe el nombre">`;
         else if (fd.type === 'calc') ctl = `<output class="calc-out" id="${id}" data-k="${fd.k}" aria-live="polite">—</output>`;
         else ctl = `<input id="${id}" data-k="${fd.k}" type="number" inputmode="decimal" step="${fd.step}" min="${SIM.LIMITS[fd.k][0]}" max="${SIM.LIMITS[fd.k][1]}" placeholder="${fd.k === 'height' ? 'p. ej. 180' : fd.k === 'weight' ? 'p. ej. 70' : ''}">`;
         lab.innerHTML = `<span>${fd.label}${fd.type === 'calc' ? ' <em class="calc-tag">calculado</em>' : ''}</span>${ctl}`;
@@ -188,7 +188,7 @@
         let n = parseFloat(d[k]);
         if (isFinite(n)) { n = clamp(n, SIM.LIMITS[k][0], SIM.LIMITS[k][1]); d[k] = n; e.target.value = n; }
       }
-      if (k === 'name') d.name = String(d.name).trim().slice(0, 32);
+      if (k === 'name') d.name = String(d.name).trim().slice(0, 200);
     }
     // Si la esquina no está vinculada pero el nombre coincide con un perfil guardado, se vincula (evita duplicados)
     if (k === 'name' && !links[i]) {
@@ -951,8 +951,9 @@
         <li><b>Separador:</b> tabulador (copiar y pegar desde Excel / Google Sheets), punto y coma <code>;</code> (Excel en español) o coma <code>,</code>. Se detecta solo; la fila de cabecera es opcional y se ignora.</li>
         <li><b>Sexo: no hace falta.</b> Se aplica el <b>sexo por defecto</b> elegido arriba (Masculino). Si alguna línea lleva sexo en la 2.ª columna (<code>M</code>/<code>F</code>, Masculino/Femenino, Hombre/Mujer) se respeta.</li>
         <li><b>Altura:</b> en cm (<code>180</code>) o en metros (<code>1,80</code> / <code>1.80</code>). <b>Peso</b> en kg (<code>70,5</code> o <code>70.5</code>). Con coma como separador usa punto decimal.</li>
+        <li><b>Texto copiado de webs/plantillas funciona tal cual:</b> líneas como <code>Nombre Muy Largo · 5 P · 1,81 m · 84 kg</code> o <code>Nombre, 26 años · 192 cm · 185 lb</code> se leen solas (altura en m/cm, peso en kg/lb, edad en años). Sin límite de longitud en el nombre.</li>
         <li><b>Fuerza</b> y <b>Menton</b> 1–10 · <b>Experiencia</b> 1–5 · <b>Mano</b> D/I (derecha/izquierda) · <b>Piel</b> 1–6 o ${SKIN_NAMES.join(', ')}.</li>
-        <li>Opcionales vacías → valores por defecto: edad 28, grasa 18 %, fuerza 5, mentón 5, experiencia 3, mano derecha, piel media.</li>
+        <li>Opcionales vacías o no válidas → valores por defecto (y si se salen de rango se ajustan al límite): edad 28, grasa 18 %, fuerza 5, mentón 5, experiencia 3, mano derecha, piel media.</li>
         <li><b>Cuello, brazo y mano se calculan automáticamente</b> a partir de altura, peso y sexo.</li>
       </ul>
       <p class="muted">Ejemplos: <code>Carlos Ruiz;180;85</code> · <code>Luis Martín;1,90;102;30</code> · <code>Iván Soto	190	110	33	22	8	8	5	D	Morena</code> · con sexo: <code>Ana López;F;170;65</code></p></details>`;
