@@ -572,10 +572,94 @@ select{max-width:100%;text-overflow:ellipsis}
 /* ======================= v4.7: banner completo + fondo neón difuminado ======================= */
 .hero-banner{height:clamp(280px,26.5vw,400px);width:100%;position:relative;overflow:hidden;isolation:isolate}
 .hero-banner::before{content:'';position:absolute;inset:0;height:auto;z-index:0;box-shadow:none;
-  background:url('banner.jpg?v=4.8') center / cover no-repeat;filter:blur(28px) saturate(1.45) brightness(.55);transform:scale(1.12)}
+  background:url('banner.jpg?v=4.9') center / cover no-repeat;filter:blur(28px) saturate(1.45) brightness(.55);transform:scale(1.12)}
 .hero-banner img{position:relative;z-index:1;height:100%;width:auto;max-width:100%;display:block;margin:0 auto;object-fit:contain;object-position:center;
   -webkit-mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%);mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%)}
 .hero-banner::after{z-index:2;height:44px;pointer-events:none;
   background:linear-gradient(90deg,transparent,rgba(230,57,70,.9) 25%,rgba(255,216,107,.95) 50%,rgba(230,57,70,.9) 75%,transparent) bottom / 100% 2px no-repeat,
              linear-gradient(180deg,rgba(11,13,18,0) 0%,var(--bg) 100%);
   filter:drop-shadow(0 0 6px rgba(255,140,60,.5))}
+
+/* ======================= v4.9: Face-Off, Retransmisión, Cinturón, H2H, Buscador, Crónica ======================= */
+.chk-inline{display:flex;align-items:center;gap:8px;min-height:44px;font-size:.9rem;color:var(--text);cursor:pointer}
+.chk-inline input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+
+/* Cinturón de campeón vigente */
+.belt-card{display:flex;align-items:center;gap:16px;padding:14px 18px;margin-bottom:14px;border-radius:14px;
+  background:linear-gradient(135deg,rgba(255,216,107,.14) 0%,rgba(230,57,70,.08) 55%,rgba(16,20,30,.92) 100%);
+  border:1px solid rgba(255,216,107,.45);box-shadow:0 8px 26px rgba(0,0,0,.35),inset 0 0 24px rgba(255,216,107,.06)}
+.belt-card.empty{background:rgba(20,25,38,.7);border-color:rgba(255,255,255,.12);box-shadow:none}
+.belt-ico{font-size:2.3rem;line-height:1;filter:drop-shadow(0 0 12px rgba(255,216,107,.5))}
+.belt-body{flex:1;min-width:0}
+.belt-kicker{font-size:.73rem;font-weight:800;letter-spacing:.08em;color:#ffd86b;text-transform:uppercase}
+.belt-name{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:1.3rem;font-weight:900;color:#fff;margin:2px 0}
+.belt-def{font-size:.82rem;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(255,216,107,.18);border:1px solid rgba(255,216,107,.45);color:#ffe79e}
+.belt-meta{font-size:.84rem;color:#cbd5e1}
+.belt-note{font-size:.78rem;color:var(--muted);margin-top:3px}
+.belt-vacant{font-size:.96rem;color:var(--muted);margin-top:2px}
+
+/* Badges de revancha y cinturón */
+.rev-pill,.belt-pill{display:inline-flex;align-items:center;gap:4px;font-size:.74rem;font-weight:800;padding:2px 8px;border-radius:999px;vertical-align:middle}
+.rev-pill{background:rgba(255,107,53,.2);border:1px solid rgba(255,138,31,.6);color:#ffb36b}
+.belt-pill{background:rgba(255,216,107,.18);border:1px solid rgba(255,216,107,.55);color:#ffd86b}
+.rev-tag{font-size:.7rem;font-weight:800;color:#ffb36b;background:rgba(255,107,53,.16);border:1px solid rgba(255,138,31,.45);border-radius:6px;padding:2px 6px;margin-bottom:4px;text-align:center}
+
+/* Barra de retransmisión en directo */
+.bc-bar{display:flex;align-items:center;gap:10px;padding:9px 14px;margin-bottom:10px;border-radius:10px;
+  background:linear-gradient(90deg,rgba(230,57,70,.24),rgba(18,22,34,.92));border:1px solid rgba(230,57,70,.6);font-size:.9rem;color:#fff}
+.bc-bar .btn{margin-left:auto}
+.bc-dot{width:10px;height:10px;border-radius:50%;background:#ff3b4a;box-shadow:0 0 10px #ff3b4a;animation:bcPulse 1.1s infinite}
+@keyframes bcPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+.bc-grp{display:inline-flex;align-items:center;gap:6px}
+.bc-sel{height:38px;padding:0 10px;border-radius:9px;background:#141926;color:#e7edf7;border:1px solid rgba(255,255,255,.16);font-size:.86rem}
+
+/* Buscador y filtro de cuadro */
+.t-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:11px;background:rgba(14,18,28,.75);border:1px solid rgba(255,255,255,.08)}
+.t-search-wrap{display:flex;align-items:center;gap:8px;flex:1;min-width:260px}
+.t-search-wrap input{width:280px;max-width:100%;height:36px;padding:0 12px;border-radius:9px;background:#0e121c;color:#fff;border:1px solid rgba(255,255,255,.16);font-size:.88rem}
+.t-search-wrap input:focus{outline:none;border-color:var(--accent)}
+.t-search-chip{font-size:.82rem;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(255,216,107,.16);border:1px solid rgba(255,216,107,.45);color:#ffe79e;white-space:nowrap}
+.match.match-hl{border-color:#ffd86b!important;box-shadow:0 0 0 2px rgba(255,216,107,.55),0 0 18px rgba(255,152,0,.35)!important;background:rgba(255,216,107,.09)!important}
+.match.match-dim{opacity:.32;filter:saturate(.5)}
+.bcol.bcol-hidden{display:none}
+
+/* Modal Cara a cara previo (Pre-Fight Face-Off) */
+.fo-ov{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;padding:18px;
+  background:rgba(6,8,14,.84);backdrop-filter:blur(8px)}
+.fo-ov.hidden{display:none}
+.fo-card{width:100%;max-width:960px;max-height:92vh;overflow:auto;border-radius:18px;padding:18px 22px;
+  background:linear-gradient(180deg,#151a28 0%,#0d111a 100%);border:1px solid rgba(255,216,107,.35);
+  box-shadow:0 24px 70px rgba(0,0,0,.72)}
+.fo-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.1)}
+.fo-badges{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fo-kicker{font-size:.82rem;font-weight:900;letter-spacing:.07em;color:#ffd86b;text-transform:uppercase}
+.fo-grid{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:16px;align-items:center}
+.fo-side{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 12px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}
+.fo-side.a{border-top:3px solid #e63946}
+.fo-side.b{border-top:3px solid #3a86ff}
+.fo-face{width:108px;height:130px;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.15);margin-bottom:8px;background:#141926}
+.fo-face svg{width:100%;height:100%;display:block}
+.fo-corner{font-size:.7rem;font-weight:800;letter-spacing:.07em;color:var(--muted)}
+.fo-nm{font-size:1.12rem;font-weight:900;color:#fff;margin:3px 0}
+.fo-sub{font-size:.8rem;color:#cbd5e1}
+.fo-odds{margin-top:8px;font-size:.8rem;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.06);color:#e7edf7}
+.fo-vs{text-align:center;font-size:1.25rem;font-weight:900;letter-spacing:.12em;color:#ffd86b;margin-bottom:6px}
+.fo-table{width:100%;border-collapse:collapse;font-size:.84rem}
+.fo-table td{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.07)}
+.fo-table .va{text-align:right;font-weight:700;color:#cbd5e1}
+.fo-table .vb{text-align:left;font-weight:700;color:#cbd5e1}
+.fo-table .vl{text-align:center;font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.fo-table .adv-a{color:#ff808b;text-shadow:0 0 8px rgba(230,57,70,.4)}
+.fo-table .adv-b{color:#7db3ff;text-shadow:0 0 8px rgba(58,134,255,.4)}
+.fo-odds-bar{margin:14px 0 6px}
+.fo-h2h{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(255,107,53,.14);border:1px solid rgba(255,138,31,.45);color:#ffd8b0;font-size:.85rem;text-align:center}
+.fo-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)}
+.fo-auto{margin-right:auto;font-size:.86rem;color:#ffd86b;font-weight:700}
+
+/* Crónica oficial del torneo */
+.chron-card{border:1px solid rgba(255,216,107,.32);background:linear-gradient(180deg,rgba(255,216,107,.06),rgba(17,22,33,.95))}
+.chron-prose{font-size:.94rem;line-height:1.58;color:#e7edf7;margin:10px 0 14px}
+.chron-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.chron-chip{padding:10px 12px;border-radius:10px;background:rgba(11,13,18,.65);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:4px}
+.chron-chip span{font-size:.73rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.chron-chip b{font-size:.86rem;color:#fff}

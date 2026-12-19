@@ -1,7 +1,7 @@
 /* Power Slap Sim v3 — interfaz (español de España). Simulación ficticia; no es consejo médico. */
 (function () {
   'use strict';
-  const SIM = window.PSim, FACES = window.PFaces, AUD = window.PAudio, CAR = window.PCareer, DB = window.PDB, VIS = window.PVisuals, HOFM = window.PHof, CDMOD = window.PCountdown;
+  const SIM = window.PSim, FACES = window.PFaces, AUD = window.PAudio, CAR = window.PCareer, DB = window.PDB, VIS = window.PVisuals, HOFM = window.PHof, CDMOD = window.PCountdown, BC = window.PBroadcast;
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const fmt = SIM.fmt;
@@ -374,7 +374,8 @@
     const tot = [0, 0]; roundsDone.forEach((r) => r.cards.forEach((c) => { tot[0] += c[0]; tot[1] += c[1]; }));
     const rc = roundsDone.map((r) => `<span class="chip">R${r.round}: ${r.cards.map((c) => c.join('-')).join(' · ')}</span>`).join('');
     const ctxl = fightCtx.mode === 'tourney' || fightCtx.mode === 'challenge' ? ` · 🏆 ${esc(fightCtx.label)}` : '';
-    $('#scorebar').innerHTML = `<div><b>${extra || 'Sorteo'}</b> <span class="muted">· ${sim.rounds === 5 ? 'Título (5 rondas)' : '3 rondas'} · semilla ${esc(sim.seed)}${ctxl}</span></div>
+    const h2hBadge = fightCtx.preH2H && fightCtx.preH2H.total >= 1 ? ` <span class="rev-pill">🔥 Revancha (${fightCtx.preH2H.myWins}-${fightCtx.preH2H.oppWins})</span>` : '';
+    $('#scorebar').innerHTML = `<div><b>${extra || 'Sorteo'}</b>${h2hBadge} <span class="muted">· ${sim.rounds === 5 ? 'Título (5 rondas)' : '3 rondas'} · semilla ${esc(sim.seed)}${ctxl}</span></div>
       <div class="cards">${rc || '<span class="muted">Tarjetas de jueces tras cada ronda</span>'}${roundsDone.length ? `<span class="chip"><b>Total ${tot[0]}-${tot[1]}</b> (suma 3 jueces)</span>` : ''}</div>`;
   }
   function renderOdds(odds) {
@@ -462,10 +463,12 @@
     sim.init = opt.init || [];
     sim.applied = false;
     fightCtx = opt.ctx || { mode: 'single' };
+    fightCtx.preH2H = BC ? BC.lookupH2H(H2H, opt.a.name, opt.b.name) : null;
     roundsDone.length = 0; received[0] = received[1] = 0;
     idx = 0; busy = false; autoOn = false; paused = false; skipping = false; finished = false; usedSkip = false;
     $('#log').innerHTML = ''; $('#report').innerHTML = '<h2>🩺 Informe médico</h2><p class="muted">Tras cada cachetada aparecerá aquí el parte médico del receptor.</p>';
     $('#summary').innerHTML = '<div class="panel"><p class="muted">El resumen médico aparecerá cuando termine el combate.</p></div>';
+    ['#btn-summary', '#btn-rematch', '#btn-replay', '#btn-tback', '#tactic-bar', '#title-banner'].forEach((b) => { const el = $(b); if (el) el.classList.add('hidden'); });
     buildStage(); renderHuds(); updateHud(sim.events[0].state, [0, 0]); renderScorebar('Sorteo');
     renderOdds(sim.events[0].odds); renderTacticBar(null);
     const tb = $('#title-banner');
@@ -473,10 +476,11 @@
       if (fightCtx.mode === 'challenge') { tb.innerHTML = `🏆 <b>COMBATE DE DESAFÍO POR EL TÍTULO</b> · ${esc(sim.fighters[0].name)} vs 🔒 ${esc(sim.fighters[1].name)}`; tb.classList.remove('hidden'); }
       else tb.classList.add('hidden');
     }
+    renderBcBar();
     narr('Pulsa «Reproducir» (tiempo real) o «Siguiente cachetada».');
-    ['#btn-summary', '#btn-rematch', '#btn-replay', '#btn-tback', '#odds-bar', '#tactic-bar', '#title-banner'].forEach((b) => { const el = $(b); if (el) el.classList.add('hidden'); });
     $('#btn-rematch').classList.toggle('hidden', true);
     setButtons(); show('fight');
+    if (opt.autoStart) { autoOn = true; paused = false; setButtons(); autoLoop(); }
   }
   function startSingle() {
     AUD.unlock();
@@ -508,9 +512,12 @@
     save(); renderForms(); renderLibrary();
     const rounds = parseInt($('#opt-rounds').value, 10) === 5 ? 5 : 3;
     const seedV = $('#opt-seed').value.trim();
-    beginFight({ a: data[0], b: data[1], rounds, seed: seedV === '' ? undefined : (isNaN(+seedV) ? seedV : +seedV),
-      init: links.map((id) => { const c = id && CAR.get(id); return c ? { damage: c.damage } : null; }),
-      ctx: { mode: 'single', links: links.slice() } });
+    const init = links.map((id) => { const c = id && CAR.get(id); return c ? { damage: c.damage } : null; });
+    const fightOpt = { a: data[0], b: data[1], rounds, seed: seedV === '' ? undefined : (isNaN(+seedV) ? seedV : +seedV), init, ctx: { mode: 'single', links: links.slice() } };
+    const foChk = $('#opt-faceoff');
+    if (foChk && foChk.checked && BC) {
+      openFaceOff({ a: data[0], b: data[1], carA: CAR.get(links[0]), carB: CAR.get(links[1]), init, rounds, label: 'CARA A CARA · COMBATE INDIVIDUAL', onGo: () => beginFight(fightOpt) });
+    } else beginFight(fightOpt);
   }
   function setButtons() {
     $('#btn-next').disabled = busy || finished || autoOn;
@@ -705,7 +712,9 @@
     $('#btn-summary').classList.remove('hidden'); $('#btn-replay').classList.remove('hidden');
     if (fightCtx.mode === 'tourney' || fightCtx.mode === 'challenge') $('#btn-tback').classList.remove('hidden'); else $('#btn-rematch').classList.remove('hidden');
     renderScorebar('Combate terminado');
-    if (!usedSkip) { const my = runId; setTimeout(() => { if (my === runId) replayHardest(); }, 2500); }
+    if (bcState.active) {
+      scheduleBroadcastNext();
+    } else if (!usedSkip) { const my = runId; setTimeout(() => { if (my === runId) replayHardest(); }, 2500); }
   }
   function applyResults(ev) {
     const r = ev.result;
@@ -715,6 +724,10 @@
       tourneyResult(ev);
     } else if (fightCtx.mode === 'challenge') {
       challengeResult(ev);
+    }
+    if (BC && sim && sim.fighters && sim.fighters.length === 2) {
+      BC.recordH2H(H2H, sim.fighters[0].name, sim.fighters[1].name, r.winner, r.method, Date.now());
+      saveH2H();
     }
     // Historial de combates (IndexedDB)
     const ids = (fightCtx.mode === 'tourney' || fightCtx.mode === 'challenge') ? (fightCtx.careerIds || []) : (fightCtx.links || []);
@@ -1215,7 +1228,9 @@
       hof: HOF,
       hofArchive: HOFA,
       medSusp: CAR.medSuspSnapshot(),
-      tourneyCountdown: CD
+      tourneyCountdown: CD,
+      reigningBelt: BELT,
+      h2h: H2H
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const d = new Date(), pad = (n) => String(n).padStart(2, '0');
@@ -1267,6 +1282,8 @@
       if (obj.hofArchive && typeof obj.hofArchive === 'object') HOFA = Object.assign({}, obj.hofArchive);
       if (obj.medSusp && typeof obj.medSusp === 'object') CAR.loadMedSusp(obj.medSusp);
       CD = obj.tourneyCountdown && typeof obj.tourneyCountdown === 'object' && isFinite(+obj.tourneyCountdown.targetTs) ? obj.tourneyCountdown : null;
+      BELT = obj.reigningBelt && typeof obj.reigningBelt === 'object' ? obj.reigningBelt : null;
+      H2H = obj.h2h && typeof obj.h2h === 'object' ? Object.assign({}, obj.h2h) : {};
     } else {
       const byId = new Map(cur.fighters.map((c) => [c.id, c]));
       incoming.forEach((c) => { if (byId.has(c.id)) { byId.set(c.id, c); updated++; } else { byId.set(c.id, c); added++; } });
@@ -1285,7 +1302,9 @@
     if (mode !== 'replace' && Array.isArray(obj.hof)) { const haveH = new Set(HOF.map((x) => x.id)); obj.hof.forEach((x) => { if (x && x.id && !haveH.has(x.id)) HOF.push(x); }); }
     DB.setMeta('medSusp', CAR.medSuspSnapshot()).catch(() => {});
     if (mode !== 'replace' && !CD && obj.tourneyCountdown && isFinite(+obj.tourneyCountdown.targetTs)) CD = obj.tourneyCountdown;
-    saveCd(); saveHof(); saveHofA(); saveT(); save(); tickCountdown();
+    if (mode !== 'replace' && obj.reigningBelt && typeof obj.reigningBelt === 'object' && (!BELT || (+obj.reigningBelt.wonAt || 0) > (+BELT.wonAt || 0))) BELT = obj.reigningBelt;
+    if (mode !== 'replace' && obj.h2h && typeof obj.h2h === 'object') Object.keys(obj.h2h).forEach((k) => { const e = obj.h2h[k]; if (e && (!H2H[k] || (+e.total || 0) > (+H2H[k].total || 0))) H2H[k] = e; });
+    saveBelt(); saveH2H(); saveCd(); saveHof(); saveHofA(); saveT(); save(); tickCountdown();
     refreshAll();
     return { added, updated, total: incoming.length };
   }
@@ -1334,12 +1353,16 @@
   }
   $('#import-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; handleImportFile(f); });
 
-  /* ---------- Salón de la Fama (v4.0) ---------- */
+  /* ---------- Salón de la Fama (v4.0) + Cinturón vigente y H2H (v4.9) ---------- */
   let HOF = [];
   let HOFA = {}; // archivo permanente de estadísticas por luchador (id → ficha)
+  let BELT = null; // cinturón de campeón vigente (persiste en meta.reigningBelt)
+  let H2H = {}; // historial permanente de revanchas (persiste en meta.h2h)
   let hofSort = { key: 'titles', dir: 'desc' }, hofFilter = 'all', hofClearArm = false, medClearArm = false;
   const saveHof = () => { DB.setMeta('hof', HOF).catch(() => {}); };
   const saveHofA = () => { DB.setMeta('hofArchive', HOFA).catch(() => {}); };
+  const saveBelt = () => { DB.setMeta('reigningBelt', BELT).catch(() => {}); };
+  const saveH2H = () => { DB.setMeta('h2h', H2H).catch(() => {}); };
   // Archiva (o actualiza) las fichas de quienes han combatido o tienen títulos
   function archiveFighters(list, persist) {
     let ch = false;
@@ -1350,7 +1373,8 @@
   function renderHof() {
     const host = $('#hof'); if (!host || !HOFM) return;
     archiveFighters(CAR.list());
-    host.innerHTML = HOFM.renderHofHTML(CAR.list(), HOF, hofSort.key, hofSort.dir, HOFA, hofFilter, hofClearArm, CAR.activeMedSusp(), medClearArm);
+    const beltHtml = BC ? BC.beltCardHTML(BELT, BELT ? 'El campeón defiende el cinturón en cada torneo o desafío por el título.' : '') : '';
+    host.innerHTML = beltHtml + HOFM.renderHofHTML(CAR.list(), HOF, hofSort.key, hofSort.dir, HOFA, hofFilter, hofClearArm, CAR.activeMedSusp(), medClearArm);
     $$('#hof [data-hf]').forEach((b) => b.addEventListener('click', () => { hofFilter = b.dataset.hf; hofClearArm = false; renderHof(); }));
     const hc = $('#hof-clear');
     if (hc) hc.addEventListener('click', () => {
@@ -1406,6 +1430,19 @@
         T.hofId = entry.id; HOF.push(entry); saveHof(); dirty = true;
       }
     }
+    if (BC && !T.beltApplied) {
+      const { champ, runner } = tourneyFacts(T);
+      if (champ) {
+        const fm = T.rounds[T.rounds.length - 1] && T.rounds[T.rounds.length - 1][0];
+        const carC = champ.careerId ? CAR.get(champ.careerId) : null;
+        BELT = BC.updateBelt(BELT, {
+          winnerName: champ.name, loserName: runner ? runner.name : '—',
+          isProtected: !!(carC && carC.protected), sex: champ.data ? champ.data.sex : 'M',
+          method: fm ? (fm.method || 'Campeón') : 'Campeón', ts: Date.now(), reason: `Torneo (${T.size} luchadores)`
+        });
+        T.beltApplied = true; saveBelt(); dirty = true;
+      }
+    }
     if (dirty) saveT();
   }
   // Limpieza de duplicados creados por v4.0/v4.1 (el torneo terminado se volvía a registrar al recargar)
@@ -1441,11 +1478,14 @@
     const champ = T.entrants[T.champion];
     const chal = CAR.get(challengerId); if (!champ || !chal) return;
     AUD.unlock();
-    beginFight({
-      a: champ.data, b: norm(chal.data), rounds: 5,
-      init: [{ damage: 0 }, { damage: 0 }], mustWin: true,
+    const bData = norm(chal.data), init = [{ damage: 0 }, { damage: 0 }];
+    const opt = {
+      a: champ.data, b: bData, rounds: 5, init, mustWin: true,
       ctx: { mode: 'challenge', label: `Desafío por el título · ${champ.name} vs ${chal.data.name}`, careerIds: [champ.careerId, chal.id], champName: champ.name, challengerName: chal.data.name, challengerId: chal.id, hofId: T.hofId }
-    });
+    };
+    if (BC) {
+      openFaceOff({ a: champ.data, b: bData, carA: champ.careerId ? CAR.get(champ.careerId) : null, carB: chal, init, rounds: 5, label: '🔥 DESAFÍO POR EL TÍTULO', isTitle: true, onGo: () => beginFight(opt) });
+    } else beginFight(opt);
   }
   function challengeResult(ev) {
     const r = ev.result, wIdx = r.winner === 1 ? 1 : 0;
@@ -1459,6 +1499,15 @@
     if (T) { T.challenge = rec; saveT(); }
     const he = HOF.find((x) => x.id === fightCtx.hofId);
     if (he) { he.challenge = rec; saveHof(); }
+    if (BC) {
+      const wCar = ids[wIdx] ? CAR.get(ids[wIdx]) : null;
+      BELT = BC.updateBelt(BELT, {
+        winnerName: sim.fighters[wIdx].name, loserName: sim.fighters[1 - wIdx].name,
+        isProtected: !!(wCar && wCar.protected) || (!defended && /alba/i.test(sim.fighters[wIdx].name)),
+        sex: sim.fighters[wIdx].sex || 'M', method: r.method, ts: Date.now(), reason: 'Desafío por el título'
+      });
+      saveBelt();
+    }
     renderTourney(); renderHof(); renderLibrary(); renderCareer();
   }
 
@@ -1561,6 +1610,170 @@
   }
   setInterval(tickCountdown, 1000);
 
+  /* ---------- Cara a cara, Retransmisión en directo y Póster (v4.9) ---------- */
+  let bcState = { active: false, current: 0, total: 0, timer: null };
+  let foState = { open: false, timer: null, interval: null, onGo: null };
+  let tSearch = '', tBFilter = 'all';
+
+  function renderBcBar() {
+    const el = $('#bc-bar'); if (!el) return;
+    if (!bcState.active) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    el.classList.remove('hidden');
+    el.innerHTML = `<span class="bc-dot"></span><b>📺 RETRANSMISIÓN EN DIRECTO</b> · Combate <b>${bcState.current}/${bcState.total}</b> <button class="btn small danger" id="bc-stop" type="button">⏹ Detener retransmisión</button>`;
+    const st = $('#bc-stop'); if (st) st.addEventListener('click', () => stopBroadcast(false));
+  }
+
+  function stopBroadcast(silent) {
+    if (bcState.timer) { clearTimeout(bcState.timer); bcState.timer = null; }
+    const was = bcState.active;
+    bcState.active = false; bcState.current = 0; bcState.total = 0;
+    renderBcBar();
+    if (was && foState.open) closeFaceOff();
+    if (!silent && was) narr('⏹ Retransmisión en directo detenida. El progreso del torneo se conserva.');
+  }
+
+  function closeFaceOff() {
+    if (foState.timer) { clearTimeout(foState.timer); foState.timer = null; }
+    if (foState.interval) { clearInterval(foState.interval); foState.interval = null; }
+    foState.open = false; foState.onGo = null;
+    const ov = $('#faceoff-overlay');
+    if (ov) { ov.classList.add('hidden'); ov.innerHTML = ''; }
+  }
+
+  function openFaceOff(opts) {
+    if (!BC) { if (opts.onGo) opts.onGo(); return; }
+    closeFaceOff();
+    const ov = $('#faceoff-overlay'); if (!ov) { if (opts.onGo) opts.onGo(); return; }
+    const a = norm(opts.a), b = norm(opts.b);
+    const sA = SIM.newState(a, opts.init && opts.init[0]);
+    const sB = SIM.newState(b, opts.init && opts.init[1]);
+    const odds = SIM.estimateOdds([sA, sB], { rem: [opts.rounds || 3, opts.rounds || 3] });
+    const faceSvgA = FACES.faceSVG(SIM.faceOf(sA, true), { size: 108, bg: '#141926', alt: a.name });
+    const faceSvgB = FACES.faceSVG(SIM.faceOf(sB, true), { size: 108, bg: '#141926', alt: b.name });
+    const h2h = BC.lookupH2H(H2H, a.name, b.name);
+    ov.innerHTML = BC.faceoffHTML({
+      a, b, carA: opts.carA, carB: opts.carB, h2h, odds,
+      label: opts.label, rounds: opts.rounds || 3, isTitle: !!opts.isTitle,
+      autoSec: opts.autoSec || 0, isBroadcast: !!opts.isBroadcast,
+      faceSvgA, faceSvgB, beltHolderKey: BELT ? BELT.holderKey : null
+    });
+    ov.classList.remove('hidden');
+    foState.open = true;
+    const go = () => { const fn = opts.onGo; closeFaceOff(); if (fn) fn(); };
+    foState.onGo = go;
+    const btnGo = $('#fo-go'); if (btnGo) btnGo.addEventListener('click', go);
+    const btnCl = $('#fo-close'); if (btnCl) btnCl.addEventListener('click', () => { if (opts.isBroadcast) stopBroadcast(false); else closeFaceOff(); });
+    const btnCa = $('#fo-cancel'); if (btnCa) btnCa.addEventListener('click', closeFaceOff);
+    const btnBs = $('#fo-bc-stop'); if (btnBs) btnBs.addEventListener('click', () => stopBroadcast(false));
+    if (opts.autoSec > 0) {
+      let rem = Math.ceil(opts.autoSec);
+      foState.interval = setInterval(() => {
+        rem = Math.max(0, rem - 1);
+        const sEl = $('#fo-sec'); if (sEl) sEl.textContent = String(rem);
+      }, 1000);
+      foState.timer = setTimeout(() => { if (foState.open && bcState.active) go(); }, Math.round(opts.autoSec * 1000));
+    }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && foState.open) { if (bcState.active) stopBroadcast(false); else closeFaceOff(); }
+  });
+
+  function startBroadcast(phase) {
+    if (!T) return;
+    stopBroadcast(true);
+    const targetSlots = phase === 'final' ? 2 : phase === 'sf' ? 4 : phase === 'qf' ? 8 : Infinity;
+    if (isFinite(targetSlots)) simulateRest(false, targetSlots);
+    const rem = T ? T.rounds.reduce((acc, rd) => acc + rd.filter((m) => !m.bye && m.winner == null).length, 0) : 0;
+    if (!rem || T.champion != null) { renderTourney(); return; }
+    bcState = { active: true, current: 0, total: rem, timer: null };
+    launchNextBroadcastMatch();
+  }
+
+  function launchNextBroadcastMatch() {
+    if (!bcState.active || !T) return;
+    const nm = nextMatch();
+    if (!nm || T.champion != null) {
+      stopBroadcast(true);
+      renderTourney(); show('tourney');
+      return;
+    }
+    bcState.current++;
+    renderBcBar();
+    playTourneyMatch(nm.r, nm.mi, { isBroadcast: true, forceFaceOff: true });
+  }
+
+  function scheduleBroadcastNext() {
+    if (!bcState.active) return;
+    if (bcState.timer) clearTimeout(bcState.timer);
+    bcState.timer = setTimeout(() => {
+      bcState.timer = null;
+      if (!bcState.active) return;
+      launchNextBroadcastMatch();
+    }, 3500);
+  }
+
+  async function downloadTourneyPoster() {
+    if (!T || T.champion == null || !BC) return null;
+    const data = BC.chronicleData(T);
+    const res = await BC.buildTourneyPoster(T, data, BELT, CD && CD.title ? CD.title : '');
+    const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+    const fname = `power-slap-torneo-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.png`;
+    if (res && res.blob) {
+      const url = URL.createObjectURL(res.blob);
+      const a = document.createElement('a'); a.href = url; a.download = fname; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 8000);
+    }
+    return res ? res.dataUrl : null;
+  }
+
+  function applyBracketFilter() {
+    if (!T) return;
+    const q = BC ? BC.normName(tSearch) : String(tSearch || '').toLowerCase().trim();
+    const matched = new Set();
+    if (q) {
+      T.entrants.forEach((e, idx) => {
+        const nk = BC ? BC.normName(e.name) : e.name.toLowerCase();
+        if (nk.includes(q)) matched.add(idx);
+      });
+    }
+    $$('#tourney .match').forEach((el) => {
+      const a = el.dataset.a !== '' && el.dataset.a != null ? +el.dataset.a : null;
+      const b = el.dataset.b !== '' && el.dataset.b != null ? +el.dataset.b : null;
+      const hit = q && ((a != null && matched.has(a)) || (b != null && matched.has(b)));
+      el.classList.toggle('match-hl', !!hit);
+      el.classList.toggle('match-dim', !!q && !hit);
+    });
+    const chip = $('#t-search-chip');
+    if (chip) {
+      if (!q) { chip.textContent = ''; chip.classList.add('hidden'); }
+      else if (!matched.size) { chip.textContent = 'Sin coincidencias en el cuadro'; chip.classList.remove('hidden'); }
+      else if (matched.size === 1) {
+        const idx = [...matched][0], e = T.entrants[idx];
+        let fights = 0, lastRound = 0, lost = false;
+        T.rounds.forEach((rd, r) => rd.forEach((m) => {
+          if (m.a === idx || m.b === idx) {
+            if (!m.bye && m.winner != null) fights++;
+            lastRound = r;
+            if (m.winner != null && m.winner !== idx) lost = true;
+          }
+        }));
+        const status = T.champion === idx ? '🏆 Campeón' : lost ? `Eliminado en ${roundName(lastRound)}` : `En ${roundName(lastRound)}`;
+        chip.textContent = `${e.name} · ${fights} ${fights === 1 ? 'combate' : 'combates'} · ${status}`;
+        chip.classList.remove('hidden');
+      } else {
+        chip.textContent = `${matched.size} luchadores encontrados`;
+        chip.classList.remove('hidden');
+      }
+    }
+    const cl = $('#t-search-clear'); if (cl) cl.classList.toggle('hidden', !q);
+    $$('#tourney .bcol').forEach((col) => {
+      const slots = +(col.dataset.slots || 0);
+      col.classList.toggle('bcol-hidden', tBFilter === 'final' && slots > 8);
+    });
+    $$('#tourney [data-bfilter]').forEach((b) => b.classList.toggle('on', b.dataset.bfilter === tBFilter));
+  }
+
   /* ---------- Modo torneo (v3.6: cuadro de cualquier tamaño, pases directos, simulación instantánea) ---------- */
   let T = null;
   const saveT = () => { DB.setMeta('tournament', T).catch(() => { /* sin persistencia */ }); };
@@ -1629,7 +1842,8 @@
       const all = tSize === 'all', need = all ? Math.max(2, apt) : tSize;
       const few = all ? apt < 2 : apt < tSize;
       const sizes = [4, 8, 16, 32].map((n) => `<option value="${n}" ${tSize === n ? 'selected' : ''}>${n} luchadores (elegir)</option>`).join('');
-      host.innerHTML = `<div id="cd-host"></div><div class="panel"><h2>🏆 Nuevo torneo por eliminatorias</h2>
+      const beltEmpty = BC ? BC.beltCardHTML(BELT, BELT ? 'El ganador del próximo torneo optará al cinturón.' : '') : '';
+      host.innerHTML = `<div id="cd-host"></div>${beltEmpty}<div class="panel"><h2>🏆 Nuevo torneo por eliminatorias</h2>
         <p class="muted" style="margin-top:0">Cuadro de cualquier tamaño: si el número no es potencia de 2, algunos pasan directamente a la segunda ronda («Pase directo»). El daño se arrastra durante el torneo. La final es a 5 rondas.</p>
         <div class="opt-grid"><label class="field"><span>Participantes</span><select id="t-size"><option value="all" ${all ? 'selected' : ''}>Todos los aptos (${apt})</option>${sizes}</select></label>
         <label class="field"><span>Cruces</span><select id="t-order"><option value="random">Cruces aleatorios</option><option value="list">Por orden de lista</option></select></label>
@@ -1670,23 +1884,44 @@
           <div class="chal-acts">${sel}<button class="btn primary big" id="t-chal-btn" type="button" data-cid="${defP.id}">🔥 Retar al campeón contra 🔒 ${esc(defP.data.name)}</button></div></div>`;
       }
     }
-    host.innerHTML = `<div id="cd-host"></div>${tNotice ? `<div class="errmsg t-notice" id="t-notice" role="status">${esc(tNotice)}</div>` : ''}${T.champion != null ? `<div class="champ" id="t-champ">🏆 Campeón${T.entrants[T.champion].data.sex === 'F' ? 'a' : ''} del torneo: ${esc(T.entrants[T.champion].name)}</div>${HOFM && T.awards ? HOFM.awardsHTML(T.awards) : ''}${chalCard}` : ''}
+    const remFights = T.total - done;
+    const defPhase = remFights > 8 && T.P >= 8 ? 'qf' : 'all';
+    const beltHtml = BC ? BC.beltCardHTML(BELT, T.champion != null ? 'Defiende el título en el desafío especial o en el siguiente torneo.' : (BELT ? `Torneo en curso · ${remFights} combates pendientes` : '')) : '';
+    const chronHtml = T.champion != null && BC ? BC.chronicleHTML(T, BC.chronicleData(T)) : '';
+    host.innerHTML = `<div id="cd-host"></div>${beltHtml}${tNotice ? `<div class="errmsg t-notice" id="t-notice" role="status">${esc(tNotice)}</div>` : ''}${T.champion != null ? `<div class="champ" id="t-champ">🏆 Campeón${T.entrants[T.champion].data.sex === 'F' ? 'a' : ''} del torneo: ${esc(T.entrants[T.champion].name)}</div>${HOFM && T.awards ? HOFM.awardsHTML(T.awards) : ''}${chalCard}${chronHtml}` : ''}
       <div class="panel"><div class="car-head"><h2 style="margin:0">🏆 Torneo de ${T.size} luchadores</h2>
         <div class="controls" style="margin:0">${next ? `<button class="btn primary" id="t-play" type="button">▶ Jugar siguiente combate: ${esc(ent(next.m.a).name)} vs ${esc(ent(next.m.b).name)}</button>
+          <span class="bc-grp"><select id="t-bc-phase" class="bc-sel" aria-label="Fase a retransmitir"><option value="qf" ${defPhase === 'qf' ? 'selected' : ''}>Desde Cuartos</option><option value="sf">Desde Semifinales</option><option value="final">Solo Final</option><option value="all" ${defPhase === 'all' ? 'selected' : ''}>Todos los pendientes</option></select><button class="btn accent" id="t-broadcast" type="button">📺 Retransmitir fase final</button></span>
           <button class="btn" id="t-simr" type="button">⚡ Simular ronda actual</button><button class="btn" id="t-sima" type="button">⚡ Simular torneo entero</button>` : ''}
         <button class="btn ghost" id="t-abort" type="button">${tAbort ? '⚠ Confirmar: abandonar' : (T.champion != null ? '🆕 Nuevo torneo' : '✖ Abandonar torneo')}</button></div></div>
         <div class="t-prog"><div class="t-prog-txt" id="t-prog-txt">Combates: ${done} / ${T.total} · ${T.champion != null ? 'Torneo terminado' : 'Ronda actual: ' + roundName(cr)}${byes ? ` · ${byes} pase${byes === 1 ? '' : 's'} directo${byes === 1 ? '' : 's'} a ${roundName(1)}` : ''}</div><div class="mini"><i style="width:${pct}%;background:var(--accent)"></i></div></div>
-        <div class="bracket big-bracket" style="margin-top:12px">${T.rounds.map((rd, r) => `<div class="bcol ${r === cr ? 'cur' : ''}"><h3>${roundName(r)} <small>(${realOf(rd).length})</small></h3><div class="ms">${rd.map((m, mi) => {
+        <div class="t-tools" id="t-tools">
+          <div class="t-search-wrap"><input id="t-search" type="search" value="${esc(tSearch)}" placeholder="🔍 Buscar luchador en el cuadro…" autocomplete="off"><button id="t-search-clear" class="btn small ghost ${tSearch ? '' : 'hidden'}" type="button" title="Limpiar búsqueda">✖</button><span id="t-search-chip" class="t-search-chip hidden"></span></div>
+          <div class="seg" role="group" aria-label="Filtro de rondas"><button type="button" data-bfilter="all" class="${tBFilter === 'all' ? 'on' : ''}">Todo el cuadro</button><button type="button" data-bfilter="final" class="${tBFilter === 'final' ? 'on' : ''}">🏆 Solo fase final (Cuartos → Final)</button></div>
+        </div>
+        <div class="bracket big-bracket" style="margin-top:12px">${T.rounds.map((rd, r) => {
+          const slots = T.P / Math.pow(2, r);
+          return `<div class="bcol ${r === cr ? 'cur' : ''}" data-slots="${slots}"><h3>${roundName(r)} <small>(${realOf(rd).length})</small></h3><div class="ms">${rd.map((m, mi) => {
           const isNext = next && next.m === m, ready = m.winner == null && m.a != null && m.b != null;
           const row = (k) => { const e = ent(k); if (!e) return `<div class="p"><span class="muted">${m.bye ? 'Pase directo' : 'Por decidir'}</span></div>`; const st = m.winner == null ? '' : m.winner === k ? 'w' : 'l'; return `<div class="p ${st}"><span class="pn" title="${esc(e.name)}">${esc(e.name)}</span><span class="dm">${fmt(e.carry.damage || 0)} %</span></div>`; };
-          if (m.bye) return `<div class="match bye">${row(m.a)}<div class="mm bye-tag">⏭ Pase directo</div></div>`;
+          if (m.bye) return `<div class="match bye" data-a="${m.a != null ? m.a : ''}" data-b="">${row(m.a)}<div class="mm bye-tag">⏭ Pase directo</div></div>`;
           const insp = m.winner != null && m.seed != null;
-          return `<div class="match ${isNext ? 'next' : ''} ${insp ? 'insp' : ''}" ${insp ? `data-insp="${r}:${mi}" title="Ver resumen médico"` : ''}>${row(m.a)}${row(m.b)}${m.method ? `<div class="mm">${esc(m.method)}${insp ? ' · 🔍 ver' : ''}</div>` : ''}${ready ? `<button class="btn small t-mplay" data-play="${r}:${mi}" type="button">▶ Jugar</button>` : ''}</div>`;
-        }).join('')}</div></div>`).join('')}</div>
+          const h2h = BC && m.a != null && m.b != null ? BC.lookupH2H(H2H, ent(m.a).name, ent(m.b).name) : null;
+          const isRev = h2h && (m.winner == null ? h2h.total >= 1 : h2h.total >= 2);
+          const revHtml = isRev ? `<div class="rev-tag">🔥 Revancha (${h2h.myWins}-${h2h.oppWins})</div>` : '';
+          return `<div class="match ${isNext ? 'next' : ''} ${insp ? 'insp' : ''}" data-a="${m.a != null ? m.a : ''}" data-b="${m.b != null ? m.b : ''}" ${insp ? `data-insp="${r}:${mi}" title="Ver resumen médico"` : ''}>${revHtml}${row(m.a)}${row(m.b)}${m.method ? `<div class="mm">${esc(m.method)}${insp ? ' · 🔍 ver' : ''}</div>` : ''}${ready ? `<button class="btn small t-mplay" data-play="${r}:${mi}" type="button">▶ Jugar</button>` : ''}</div>`;
+        }).join('')}</div></div>`;
+        }).join('')}</div>
         <p class="muted" style="font-size:.78rem;margin:8px 0 0">El % junto a cada nombre es el daño acumulado que arrastra en el torneo. Pulsa un combate terminado para ver su resumen médico.</p></div>`;
     const play = $('#t-play'); if (play) play.addEventListener('click', () => playTourneyMatch());
+    const bcBtn = $('#t-broadcast'); if (bcBtn) bcBtn.addEventListener('click', () => { const ph = $('#t-bc-phase'); startBroadcast(ph ? ph.value : 'qf'); });
     const sr = $('#t-simr'); if (sr) sr.addEventListener('click', () => simulateRest(true));
     const sa = $('#t-sima'); if (sa) sa.addEventListener('click', () => simulateRest(false));
+    const pBtn = $('#t-poster-btn'); if (pBtn) pBtn.addEventListener('click', () => downloadTourneyPoster());
+    const sIn = $('#t-search'); if (sIn) sIn.addEventListener('input', (e) => { tSearch = e.target.value; applyBracketFilter(); });
+    const sCl = $('#t-search-clear'); if (sCl) sCl.addEventListener('click', () => { tSearch = ''; if (sIn) sIn.value = ''; applyBracketFilter(); });
+    $$('#tourney [data-bfilter]').forEach((b) => b.addEventListener('click', () => { tBFilter = b.dataset.bfilter; applyBracketFilter(); }));
+    applyBracketFilter();
     $$('#tourney [data-play]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const [r, mi] = b.dataset.play.split(':').map(Number); playTourneyMatch(r, mi); }));
     $$('#tourney [data-insp]').forEach((b) => b.addEventListener('click', () => { const [r, mi] = b.dataset.insp.split(':').map(Number); inspectMatch(r, mi); }));
     const csel = $('#t-chal-sel'), cbtn = $('#t-chal-btn');
@@ -1701,14 +1936,28 @@
     const m = T.rounds[r][mi], A = T.entrants[m.a], B = T.entrants[m.b];
     return { m, A, B, rounds: r === T.rounds.length - 1 ? 5 : 3, init: [cp(A.carry), cp(B.carry)] };
   }
-  function playTourneyMatch(r, mi) {
+  function playTourneyMatch(r, mi, opts) {
+    opts = opts || {};
     if (!T) return;
     if (r == null) { const nm = nextMatch(); if (!nm) return; r = nm.r; mi = nm.mi; }
     const m = T.rounds[r] && T.rounds[r][mi]; if (!m || m.winner != null || m.a == null || m.b == null) return;
     AUD.unlock();
     const o = matchOpts(r, mi);
-    beginFight({ a: o.A.data, b: o.B.data, rounds: o.rounds, init: o.init, mustWin: true,
-      ctx: { mode: 'tourney', r, mi, label: `Torneo · ${roundName(r)}`, careerIds: [o.A.careerId, o.B.careerId], tInit: cp(o.init), tRounds: o.rounds } });
+    const slots = T.P / Math.pow(2, r);
+    const isKey = slots <= 8;
+    const fightOpt = {
+      a: o.A.data, b: o.B.data, rounds: o.rounds, init: o.init, mustWin: true, autoStart: !!opts.isBroadcast,
+      ctx: { mode: 'tourney', r, mi, label: `Torneo · ${roundName(r)}`, careerIds: [o.A.careerId, o.B.careerId], tInit: cp(o.init), tRounds: o.rounds }
+    };
+    if (BC && (isKey || opts.forceFaceOff) && !opts.skipFaceOff) {
+      openFaceOff({
+        a: o.A.data, b: o.B.data,
+        carA: o.A.careerId ? CAR.get(o.A.careerId) : null, carB: o.B.careerId ? CAR.get(o.B.careerId) : null,
+        init: o.init, rounds: o.rounds, label: `🏆 TORNEO · ${roundName(r).toUpperCase()}`,
+        isTitle: slots === 2, isBroadcast: !!opts.isBroadcast, autoSec: opts.isBroadcast ? 2.5 : 0,
+        onGo: () => beginFight(fightOpt)
+      });
+    } else beginFight(fightOpt);
   }
   // Registra el resultado de un combate del torneo (en vivo o simulado)
   function recordMatch(r, mi, ev, meta) {
@@ -1729,23 +1978,26 @@
     saveT();
   }
   // ⚡ Simula al instante la ronda actual (onlyRound) o todo lo que queda
-  function simulateRest(onlyRound) {
+  function simulateRest(onlyRound, stopAtSlots) {
     if (!T) return 0;
     const cr = currentRound(); if (cr == null) return 0;
     const t0 = performance.now(); let n = 0; const logs = [];
-    const sinkOff = CAR.setSink ? null : null; void sinkOff;
     for (;;) {
-      const nm = nextMatch(); if (!nm || (onlyRound && nm.r !== cr)) break;
+      const nm = nextMatch();
+      if (!nm || (onlyRound && nm.r !== cr)) break;
+      if (stopAtSlots && (T.P / Math.pow(2, nm.r)) <= stopAtSlots) break;
       const o = matchOpts(nm.r, nm.mi), seed = (Math.random() * 2 ** 31) >>> 0;
       const s = SIM.simulateFight(o.A.data, o.B.data, { rounds: o.rounds, seed, init: cp(o.init), mustWin: true });
       const ev = s.events[s.events.length - 1];
       recordMatch(nm.r, nm.mi, ev, { seed: s.seed != null ? s.seed : seed, init: o.init, rounds: o.rounds, stats: HOFM ? HOFM.matchStats(s, ev) : null });
+      if (BC) BC.recordH2H(H2H, o.A.name, o.B.name, ev.result.winner, ev.result.method, Date.now());
       logs.push({ id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + n, ts: Date.now(), day: CAR.day, mode: 'tourney', ctx: `Torneo · ${roundName(nm.r)} (simulado)`, seed,
         fighters: [o.A, o.B].map((x) => ({ id: x.careerId || null, name: x.name })), result: { winner: ev.result.winner, method: ev.result.method, text: ev.result.text },
         damage: ev.summary.map((x) => Math.round(x.damage)), suspension: ev.summary.map((x) => x.suspensionDays) });
       n++;
     }
     logs.forEach((f) => DB.addFight(f));
+    if (n > 0 && BC) saveH2H();
     saveT();
     window.__psim.lastSimMs = Math.round(performance.now() - t0);
     renderTourney(); renderHof(); renderLibrary(); renderCareer();
@@ -1769,6 +2021,7 @@
   function stopEverything() {
     runId++; // invalida todos los temporizadores, cuentas atrás, bucles y repeticiones en curso
     busy = false; autoOn = false; paused = false; skipping = false; replaying = false;
+    stopBroadcast(true); closeFaceOff();
     AUD.stopAll();
     hideTimer(); hideDoc();
     $('#replay-lbl').classList.add('hidden'); $('#banner').classList.add('hidden'); $('#pops').innerHTML = '';
@@ -1849,7 +2102,7 @@
       const oldFights = keptIds.size ? await DB.getAll('fights').catch(() => []) : [];
       const keptFights = (oldFights || []).filter((f) => f && f.fighters && f.fighters.some((x) => x && keptIds.has(x.id)));
       archiveFighters(CAR.list(), false);
-      const keptHof = HOF.slice(), keptArch = Object.assign({}, HOFA), keptMed = CAR.medSuspSnapshot();
+      const keptHof = HOF.slice(), keptArch = Object.assign({}, HOFA), keptMed = CAR.medSuspSnapshot(), keptBelt = BELT ? Object.assign({}, BELT) : null, keptH2H = Object.assign({}, H2H);
       CAR.setSink(null); // que ningún guardado pendiente vuelva a escribir datos
       try { localStorage.clear(); } catch (e2) { /* ignorar */ }
       try {
@@ -1861,6 +2114,8 @@
         await DB.setMeta('hof', keptHof);
         await DB.setMeta('hofArchive', keptArch);
         await DB.setMeta('medSusp', keptMed);
+        await DB.setMeta('reigningBelt', keptBelt);
+        await DB.setMeta('h2h', keptH2H);
       } catch (e2) { console.warn(e2); }
       try { localStorage.clear(); } catch (e2) { /* ignorar */ }
       location.reload();
@@ -1896,7 +2151,7 @@
     return { id: uid(), data: norm(data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, suspendedUntilTs: 0, history: [], created: 1 };
   }
   async function boot() {
-    let careerState = { day: 1, fighters: [] }, corners = null, tour = null, hofData = null, hofArchData = null, medSuspData = null, cdData = null;
+    let careerState = { day: 1, fighters: [] }, corners = null, tour = null, hofData = null, hofArchData = null, medSuspData = null, cdData = null, beltData = null, h2hData = null;
     let migrated = false;
     try {
       migrated = !!(await DB.getMeta('migratedV2'));
@@ -1907,6 +2162,8 @@
       hofArchData = await DB.getMeta('hofArchive');
       medSuspData = await DB.getMeta('medSusp');
       cdData = await DB.getMeta('tourneyCountdown');
+      beltData = await DB.getMeta('reigningBelt');
+      h2hData = await DB.getMeta('h2h');
     } catch (e) { console.warn('IndexedDB no disponible; los datos no se conservarán.', e); booted = true; cornersDirty = false; }
     if (!migrated) {
       const oldCar = lsGet('psim.career.v1');
@@ -1945,6 +2202,13 @@
     CAR.touch();
     T = tour && typeof tour === 'object' && Array.isArray(tour.rounds) ? upgradeT(tour) : null;
     HOF = Array.isArray(hofData) ? hofData : [];
+    BELT = beltData && typeof beltData === 'object' && beltData.holderName ? beltData : (BC ? BC.migrateBeltFromHof(HOF, CAR.list()) : null);
+    if (!beltData && BELT) saveBelt();
+    H2H = h2hData && typeof h2hData === 'object' ? h2hData : {};
+    if (BC && !Object.keys(H2H).length) {
+      const allF = await DB.getAll('fights').catch(() => []);
+      if (BC.backfillH2H(H2H, allF)) saveH2H();
+    }
     CD = cdData && typeof cdData === 'object' && isFinite(+cdData.targetTs) ? cdData : null;
     cdLastDiff = CD ? CD.targetTs - Date.now() : null;
     window.__psim_dedup = dedupeHof();
@@ -1965,5 +2229,5 @@
   renderForms(); renderCompare(); renderLibrary();
   try { renderTourney(); } catch (e) { /* se vuelve a pintar al cargar los datos */ }
   const ready = boot();
-  window.__psim = { ready, get sim() { return sim; }, get T() { return T; }, get HOF() { return HOF; }, get HOFA() { return HOFA; }, get CD() { return CD; }, setCountdown, tickCountdown, buildTourney, timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
+  window.__psim = { ready, get sim() { return sim; }, get T() { return T; }, get HOF() { return HOF; }, get HOFA() { return HOFA; }, get CD() { return CD; }, get BELT() { return BELT; }, get H2H() { return H2H; }, get broadcastState() { return bcState; }, setCountdown, tickCountdown, buildTourney, stopBroadcast, applyImport, buildTourneyPosterDataUrl: () => (T && T.champion != null && BC ? BC.buildTourneyPoster(T, BC.chronicleData(T), BELT, CD && CD.title ? CD.title : '').then((r) => r.dataUrl) : Promise.resolve(null)), timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
 })();

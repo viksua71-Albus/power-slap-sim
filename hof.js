@@ -16,10 +16,14 @@
     });
     const dmgTaken = ev.summary.map((x) => Math.round(Math.max(0, x.damage - (x.initDamage || 0)) * 10) / 10);
     const dmgEnd = ev.summary.map((x) => Math.round(x.damage * 10) / 10);
+    const suspDays = ev.summary.map((x) => Math.max(0, Math.round(x.suspensionDays || 0)));
+    const maxSuspIdx = suspDays[1] > suspDays[0] ? 1 : 0;
+    const maxSusp = suspDays[maxSuspIdx] > 0 ? { by: maxSuspIdx, days: suspDays[maxSuspIdx] } : null;
     return {
       bestSlap: best,
       dmgTaken,
       dmgEnd,
+      maxSusp,
       totalDmg: Math.round((dmgTaken[0] + dmgTaken[1]) * 10) / 10,
       slaps: slaps.length,
       round: ev.result.round || 1,
