@@ -873,7 +873,7 @@
       </div>`;
   }
   function bindCardActions(scope) {
-    $$(scope + ' .ccard').forEach((el) => {
+    $$(scope + ' .ccard, ' + scope + ' .lrow').forEach((el) => {
       const id = el.dataset.id;
       el.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
         const a = b.dataset.a, c = CAR.get(id); if (!c) return;
@@ -892,28 +892,200 @@
     $$('.lib-msg').forEach((m) => { m.textContent = t; m.classList.remove('hidden'); m.classList.toggle('err', !!err); });
     clearTimeout(libMsg.t); libMsg.t = setTimeout(() => $$('.lib-msg').forEach((m) => m.classList.add('hidden')), 9000);
   }
+  let libFilter = '';
+  const fold = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function libRow(c) {
+    const d = c.data, sd = CAR.suspendedDays(c);
+    return `<tr class="lrow ${sd ? 'is-susp' : ''}" data-id="${c.id}" data-q="${esc(fold(d.name + ' ' + (d.sex === 'F' ? 'femenino mujer' : 'masculino hombre')))}">
+      <td class="nm"><b>${esc(d.name)}</b></td><td>${d.sex === 'F' ? 'F' : 'M'}</td><td>${d.age}</td><td>${fmt(d.height)}</td><td>${fmt(d.weight, 1)}</td>
+      <td class="calc-td">${fmt(d.neck, 1)}</td><td class="calc-td">${fmt(d.reach, 1)}</td><td class="calc-td">${fmt(d.handLen, 1)}</td>
+      <td>${c.w}-${c.l}-${c.d}</td><td>${sd ? `<span class="lv3">⛔ ${sd} d</span>` : '<span class="lv0">✅ Apt' + ao(d) + '</span>'}</td>
+      <td class="acts-td"><button class="btn small" data-a="red" type="button" title="Poner en la esquina roja">🔴 Roja</button>
+        <button class="btn small" data-a="blue" type="button" title="Poner en la esquina azul">🔵 Azul</button>
+        <button class="btn small ghost" data-a="del" type="button">${delArm === c.id ? '⚠ Confirmar' : '🗑'}</button></td></tr>`;
+  }
   function libraryPanelHTML() {
-    const list = CAR.list();
+    const list = CAR.list().slice().sort((x, y) => x.data.name.localeCompare(y.data.name, 'es'));
     return `<div class="panel lib" id="library">
       <div class="car-head"><h2 style="margin:0">💾 Biblioteca de perfiles <span class="muted" style="font-size:.85rem;font-weight:600">(${list.length})</span></h2>
         <div class="controls" style="margin:0">
+          <button class="btn primary" id="btn-bulk" type="button">📥 Carga masiva</button>
           <button class="btn" data-io="export" type="button">⬇ Exportar JSON</button>
           <button class="btn" data-io="import" type="button">⬆ Importar JSON</button>
         </div></div>
       <p class="muted" style="margin:6px 0 10px">Todos los perfiles que uses en un combate se guardan aquí automáticamente (IndexedDB) y se conservan al cerrar el simulador.
-        «Exportar JSON» descarga una copia de seguridad con perfiles, carreras e historial; «Importar JSON» la restaura.</p>
+        «📥 Carga masiva» añade muchos luchadores a la vez pegando una lista de Excel o subiendo un CSV. «Exportar JSON» descarga una copia de seguridad; «Importar JSON» la restaura.</p>
       <div class="lib-msg hidden" role="status"></div>
       <div class="io-choice hidden"></div>
-      ${list.length ? `<div class="car-grid">${list.map((c) => profileCard(c, false)).join('')}</div>`
-        : '<div class="empty muted">Todavía no hay perfiles guardados. Rellena una ficha (nombre, sexo, altura y peso) y pulsa «🥊 ¡Empezar combate!»: el perfil se guardará solo.</div>'}
+      ${list.length ? `<div class="lib-tools"><input type="search" id="lib-search" placeholder="🔎 Buscar por nombre o sexo…" value="${esc(libFilter)}" autocomplete="off">
+          <span class="muted" id="lib-count"></span></div>
+        <div class="lib-table-wrap"><table class="lib-table"><thead><tr><th>Nombre</th><th>Sexo</th><th>Edad</th><th>Altura (cm)</th><th>Peso (kg)</th>
+          <th>Cuello <em class="calc-tag">calc.</em></th><th>Brazo <em class="calc-tag">calc.</em></th><th>Mano <em class="calc-tag">calc.</em></th><th>Récord</th><th>Estado</th><th></th></tr></thead>
+          <tbody>${list.map(libRow).join('')}</tbody></table></div>`
+        : '<div class="empty muted">Todavía no hay perfiles guardados. Rellena una ficha (nombre, sexo, altura y peso) y pulsa «🥊 ¡Empezar combate!», o usa «📥 Carga masiva».</div>'}
     </div>`;
+  }
+  function applyLibFilter() {
+    const q = fold(libFilter.trim()); let n = 0, t = 0;
+    $$('#library .lrow').forEach((r) => { t++; const ok = !q || r.dataset.q.includes(q); r.classList.toggle('hidden', !ok); if (ok) n++; });
+    const c = $('#lib-count'); if (c) c.textContent = q ? `${n} de ${t} perfiles` : `${t} perfiles`;
   }
   function renderLibrary() {
     const host = $('#library-host'); if (!host) return;
     host.innerHTML = libraryPanelHTML();
     bindCardActions('#library-host');
     bindIO('#library-host');
+    $('#btn-bulk').addEventListener('click', openBulk);
+    const sb = $('#lib-search'); if (sb) sb.addEventListener('input', () => { libFilter = sb.value; applyLibFilter(); });
+    applyLibFilter();
   }
+
+  /* ---------- Carga masiva (v3.2) ---------- */
+  const BULK = window.PBulk;
+  let bulkRes = null;
+  const SKIN_NAMES = FACES.SKINS.map((x) => x[0]);
+  function bulkGuideHTML() {
+    return `<details class="bulk-guide" open><summary>📋 Formato: una línea por luchador</summary>
+      <p><b>Obligatorias (4):</b> <code>Nombre, Sexo, Altura, Peso</code> · <b>Opcionales (en este orden):</b> <code>Edad, Grasa, Fuerza, Menton, Experiencia, Mano, Piel</code></p>
+      <ul>
+        <li><b>Separador:</b> tabulador (copiar y pegar desde Excel / Google Sheets), punto y coma <code>;</code> (Excel en español) o coma <code>,</code>. Se detecta solo; la fila de cabecera es opcional y se ignora.</li>
+        <li><b>Sexo:</b> <code>M</code> = Masculino, <code>F</code> = Femenino (también vale Masculino/Femenino, Hombre/Mujer).</li>
+        <li><b>Altura:</b> en cm (<code>180</code>) o en metros (<code>1,80</code> / <code>1.80</code>). <b>Peso</b> en kg (<code>70,5</code> o <code>70.5</code>). Con coma como separador usa punto decimal.</li>
+        <li><b>Fuerza</b> y <b>Menton</b> 1–10 · <b>Experiencia</b> 1–5 · <b>Mano</b> D/I (derecha/izquierda) · <b>Piel</b> 1–6 o ${SKIN_NAMES.join(', ')}.</li>
+        <li>Opcionales vacías → valores por defecto: edad 28, grasa 18 %, fuerza 5, mentón 5, experiencia 3, mano derecha, piel media.</li>
+        <li><b>Cuello, brazo y mano se calculan automáticamente</b> a partir de sexo, altura y peso.</li>
+      </ul>
+      <p class="muted">Ejemplos: <code>Lucía Pérez;F;1,80;70</code> · <code>Iván Soto	M	190	110	33	22	8	8	5	D	Morena</code></p></details>`;
+  }
+  function openBulk() {
+    const dlg = $('#bulk-dlg');
+    dlg.innerHTML = `<div class="bulk-head"><h2 id="bulk-title">📥 Carga masiva de perfiles</h2><button class="btn ghost small" data-b="close" type="button" aria-label="Cerrar">✖</button></div>
+      <div class="bulk-body">
+        <div class="bulk-left">
+          ${bulkGuideHTML()}
+          <div class="bulk-src">
+            <label class="field wide"><span>Pegar lista (texto)</span>
+              <textarea id="bulk-text" spellcheck="false" placeholder="Nombre;Sexo;Altura;Peso;Edad;Grasa;Fuerza;Menton;Experiencia;Mano;Piel&#10;Lucía Pérez;F;1,80;70&#10;Carlos Ruiz;M;175;80;30;15;7;6;4;D;Media"></textarea></label>
+            <div class="controls" style="margin:8px 0 0">
+              <button class="btn" data-b="file" type="button">📂 Subir archivo CSV</button>
+              <button class="btn" data-b="tpl" type="button">⬇ Descargar plantilla CSV</button>
+              <button class="btn ghost" data-b="clear" type="button">🧹 Vaciar</button>
+              <span class="muted" id="bulk-file"></span>
+            </div>
+          </div>
+        </div>
+        <div class="bulk-right">
+          <div class="bulk-sum" id="bulk-sum"></div>
+          <div class="bulk-prev" id="bulk-prev"></div>
+          <div class="bulk-errs" id="bulk-errs"></div>
+        </div>
+      </div>
+      <div class="bulk-foot">
+        <div class="bulk-mode" role="radiogroup" aria-label="Modo de guardado">
+          <label><input type="radio" name="bulk-mode" value="append" checked> Añadir a la biblioteca actual</label>
+          <label><input type="radio" name="bulk-mode" value="replace"> Reemplazar toda la biblioteca</label>
+          <span class="muted" id="bulk-mode-note"></span>
+        </div>
+        <div class="controls" style="margin:0">
+          <button class="btn ghost" data-b="close" type="button">Cancelar</button>
+          <button class="btn primary big" id="bulk-save" data-b="save" type="button" disabled>💾 Guardar</button>
+        </div>
+      </div>
+      <div class="bulk-done hidden" id="bulk-done" role="status"></div>`;
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    const ta = $('#bulk-text');
+    let tmr = null;
+    ta.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(runBulk, 150); });
+    $$('#bulk-dlg input[name=bulk-mode]').forEach((r) => r.addEventListener('change', runBulk));
+    runBulk();
+    ta.focus();
+  }
+  function bulkMode() { const r = $('#bulk-dlg input[name=bulk-mode]:checked'); return r ? r.value : 'append'; }
+  function runBulk() {
+    const ta = $('#bulk-text'); if (!ta) return;
+    bulkRes = BULK.parse(ta.value);
+    const { rows, errors } = bulkRes, mode = bulkMode();
+    const existing = new Map(CAR.list().map((c) => [c.data.name.trim().toLowerCase(), c]));
+    let upd = 0;
+    rows.forEach((r) => { r.existing = mode === 'append' ? existing.get(r.data.name.trim().toLowerCase()) || null : null; if (r.existing) upd++; });
+    const n = rows.length;
+    $('#bulk-sum').innerHTML = !n && !errors.length
+      ? '<span class="badge">Pega una lista o sube un CSV para ver la vista previa</span>'
+      : `<span class="badge ${n ? 'ok' : ''}">${n} listo${n === 1 ? '' : 's'}</span> <span class="badge ${errors.length ? 'bad' : ''}">${errors.length} con errores</span>
+         ${bulkRes.header ? '<span class="badge">cabecera ignorada</span>' : ''} ${bulkRes.delims.length ? `<span class="badge">separador: ${bulkRes.delims.join(' + ')}</span>` : ''}
+         ${upd ? `<span class="badge warn">${upd} ya existe${upd === 1 ? '' : 'n'}: se actualizará${upd === 1 ? '' : 'n'} sus datos físicos</span>` : ''}`;
+    const sk = (i) => SKIN_NAMES[i] || '';
+    $('#bulk-prev').innerHTML = n ? `<table class="lib-table bulk-table"><thead><tr><th>Línea</th><th>Nombre</th><th>Sexo</th><th>Altura</th><th>Peso</th>
+        <th>Cuello <em class="calc-tag">calc.</em></th><th>Brazo <em class="calc-tag">calc.</em></th><th>Mano <em class="calc-tag">calc.</em></th>
+        <th>Edad</th><th>Grasa</th><th>Fuerza</th><th>Mentón</th><th>Exp.</th><th>Mano dom.</th><th>Piel</th><th></th></tr></thead><tbody>
+      ${rows.map((r) => { const d = r.data; return `<tr><td class="muted">${r.line}</td><td class="nm"><b>${esc(d.name)}</b></td><td>${d.sex === 'F' ? 'F · Femenino' : 'M · Masculino'}</td>
+        <td>${fmt(d.height)} cm</td><td>${fmt(d.weight, 1)} kg</td><td class="calc-td">${fmt(d.neck, 1)}</td><td class="calc-td">${fmt(d.reach, 1)}</td><td class="calc-td">${fmt(d.handLen, 1)}</td>
+        <td>${d.age}</td><td>${fmt(d.bodyFat, 1)} %</td><td>${d.hand}</td><td>${d.chin}</td><td>${d.exp}</td><td>${d.dom === 'I' ? 'Izquierda' : 'Derecha'}</td><td>${esc(sk(d.skin))}</td>
+        <td>${r.existing ? '<span class="lv1">actualiza</span>' : '<span class="lv0">nuevo</span>'}</td></tr>`; }).join('')}</tbody></table>` : '';
+    $('#bulk-errs').innerHTML = errors.length ? `<h3>⚠ Líneas con errores (no se guardarán)</h3><ul>${errors.map((e) => `<li><b>Línea ${e.line}:</b> ${esc(e.error)}<br><code>${esc(e.text.slice(0, 120))}</code></li>`).join('')}</ul>` : '';
+    const cur = CAR.list().length;
+    $('#bulk-mode-note').textContent = mode === 'replace' ? `⚠ Se borrarán los ${cur} perfiles actuales (con su carrera e historial médico).` : '';
+    const btn = $('#bulk-save');
+    btn.disabled = !n;
+    btn.classList.toggle('danger', mode === 'replace');
+    btn.textContent = n ? `💾 Guardar ${n === 1 ? 'el perfil' : `los ${n} perfiles`}${mode === 'replace' ? ' (reemplazar)' : ''}` : '💾 Guardar';
+  }
+  async function saveBulk() {
+    if (!bulkRes || !bulkRes.rows.length) return;
+    const mode = bulkMode(), rows = bulkRes.rows;
+    const st = CAR.snapshot();
+    let fightersList = mode === 'replace' ? [] : st.fighters;
+    const byName = new Map(fightersList.map((c) => [c.data.name.trim().toLowerCase(), c]));
+    let added = 0, updated = 0;
+    rows.forEach((r) => {
+      const k = r.data.name.trim().toLowerCase(), ex = byName.get(k);
+      if (ex) { ex.data = norm(r.data); updated++; }
+      else { const c = newProfile(r.data); c.created = st.day || 1; fightersList.push(c); byName.set(k, c); added++; }
+    });
+    const t0 = performance.now();
+    CAR.load({ day: mode === 'replace' ? 1 : st.day, fighters: fightersList });
+    if (mode === 'replace') { links = [null, null]; fighters = [emptyDraft(), emptyDraft()]; T = null; tSel.clear(); saveT(); await DB.clearFights().catch(() => {}); }
+    else links = links.map((id) => (id && CAR.get(id) ? id : null));
+    await DB.saveCareer(CAR.snapshot()); // una sola transacción para todos los perfiles
+    window.__psim.lastBulkMs = Math.round(performance.now() - t0);
+    save(); libFilter = ''; refreshAll();
+    const msg = mode === 'replace'
+      ? `✅ Biblioteca reemplazada: ${plural(added, 'perfil guardado', 'perfiles guardados')}.`
+      : `✅ Carga masiva completada: ${plural(added, 'perfil nuevo', 'perfiles nuevos')}${updated ? ` y ${plural(updated, 'perfil actualizado', 'perfiles actualizados')}` : ''}.`;
+    closeBulk();
+    libMsg(msg);
+    const lib = $('#library'); if (lib) lib.scrollIntoView({ block: 'start' });
+  }
+  function closeBulk() { const d = $('#bulk-dlg'); if (d.open && d.close) d.close(); else d.removeAttribute('open'); }
+  function bulkTemplate() {
+    const blob = new Blob([BULK.templateCSV()], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'plantilla-luchadores-power-slap.csv'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+  async function bulkFile(file) {
+    if (!file) return;
+    let txt = '';
+    try {
+      const buf = await file.arrayBuffer();
+      txt = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch (e) {
+      try { txt = new TextDecoder('windows-1252').decode(await file.arrayBuffer()); } catch (e2) { $('#bulk-file').textContent = '❌ No se pudo leer el archivo.'; return; }
+    }
+    $('#bulk-text').value = txt.replace(/^\uFEFF/, '');
+    $('#bulk-file').textContent = `📄 ${file.name} cargado`;
+    runBulk();
+  }
+  $('#bulk-dlg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-b]'); if (!b) return;
+    const a = b.dataset.b;
+    if (a === 'close') closeBulk();
+    else if (a === 'tpl') bulkTemplate();
+    else if (a === 'file') { const i = $('#bulk-file-in'); i.value = ''; i.click(); }
+    else if (a === 'clear') { $('#bulk-text').value = ''; $('#bulk-file').textContent = ''; runBulk(); }
+    else if (a === 'save') saveBulk();
+  });
+  $('#bulk-file-in').addEventListener('change', (e) => bulkFile(e.target.files && e.target.files[0]));
   function renderCareer() {
     const list = CAR.list();
     $('#career').innerHTML = `<div class="panel car-head"><div><div class="muted">Calendario de carrera</div><div class="day">📅 Día ${CAR.day}</div></div>

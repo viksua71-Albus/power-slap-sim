@@ -48,3 +48,10 @@ Archivos nuevos: `db.js`, `tests/headless-v3.py`.
 ## Novedades v3.1
 
 - Botón «↺ Reiniciar» en la barra superior con diálogo: «Reiniciar combate» (detiene combate, cuentas atrás, sonido y repetición; vacía las esquinas; conserva perfiles), «Borrar todo» (ofrece exportar copia JSON y pide confirmación; borra IndexedDB y localStorage sin que la migración v2 recupere datos) y «Cancelar».
+
+## Novedades v3.2 (solo PC)
+
+- «📥 Carga masiva» en la Biblioteca de perfiles: pegar lista (tabulador, punto y coma o coma, cabecera opcional) o subir CSV; plantilla CSV UTF-8 con BOM; validación en vivo con vista previa y errores por línea; añadir o reemplazar en una sola transacción de IndexedDB.
+- Biblioteca en tabla compacta con buscador, pensada para 50+ perfiles.
+
+Archivos nuevos: `bulk.js`, `tests/headless-v32.py`.
