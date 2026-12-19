@@ -572,7 +572,7 @@ select{max-width:100%;text-overflow:ellipsis}
 /* ======================= v4.7: banner completo + fondo neón difuminado ======================= */
 .hero-banner{height:clamp(280px,26.5vw,400px);width:100%;position:relative;overflow:hidden;isolation:isolate}
 .hero-banner::before{content:'';position:absolute;inset:0;height:auto;z-index:0;box-shadow:none;
-  background:url('banner.jpg?v=4.9') center / cover no-repeat;filter:blur(28px) saturate(1.45) brightness(.55);transform:scale(1.12)}
+  background:url('banner.jpg?v=5.0') center / cover no-repeat;filter:blur(28px) saturate(1.45) brightness(.55);transform:scale(1.12)}
 .hero-banner img{position:relative;z-index:1;height:100%;width:auto;max-width:100%;display:block;margin:0 auto;object-fit:contain;object-position:center;
   -webkit-mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%);mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%)}
 .hero-banner::after{z-index:2;height:44px;pointer-events:none;
@@ -663,3 +663,73 @@ select{max-width:100%;text-overflow:ellipsis}
 .chron-chip{padding:10px 12px;border-radius:10px;background:rgba(11,13,18,.65);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:4px}
 .chron-chip span{font-size:.73rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .chron-chip b{font-size:.86rem;color:#fff}
+
+/* ======================= v5.0: Locutor, ELO, Ficha Luchador, Faltas, 3.º Puesto, Ediciones ======================= */
+.btn.ann-on{background:rgba(230,57,70,.22);border-color:rgba(230,57,70,.75);color:#ffd86b}
+.fp-link{background:none;border:none;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;display:inline}
+.fp-link:hover{text-decoration:underline;color:#ffd86b}
+.p4p-pill{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;font-size:.68rem;font-weight:800;background:rgba(255,216,107,.2);border:1px solid rgba(255,216,107,.55);color:#ffd86b}
+.ed-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.74rem;font-weight:800;background:rgba(58,134,255,.18);border:1px solid rgba(58,134,255,.45);color:#9cc4ff}
+.seed-b{display:inline-block;min-width:22px;padding:1px 4px;margin-right:4px;border-radius:5px;font-size:.68rem;font-weight:800;text-align:center;background:rgba(255,216,107,.16);color:#ffd86b;border:1px solid rgba(255,216,107,.35)}
+
+/* Faltas arbitrales */
+.foul-log,.foul-narr{display:block;margin-top:4px;padding:4px 8px;border-radius:7px;background:rgba(255,138,31,.16);border:1px solid rgba(255,138,31,.5);color:#ffd099;font-weight:700;font-size:.82rem}
+
+/* Edición inline y 3.º puesto + Podio */
+.t-ed-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.t-ed-in{height:30px;padding:0 9px;border-radius:8px;background:#0e121c;color:#cbd5e1;border:1px solid rgba(255,255,255,.14);font-size:.82rem;width:185px}
+.t-ed-in:focus{outline:none;border-color:var(--accent);color:#fff}
+.match.third-m{margin-top:16px;border-color:rgba(205,127,50,.65)!important;background:linear-gradient(180deg,rgba(205,127,50,.14),rgba(18,22,34,.92))!important}
+.third-tag{font-size:.72rem;font-weight:800;color:#e5a96b;letter-spacing:.04em;margin-bottom:5px;text-transform:uppercase}
+.podium-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.pod{padding:10px 14px;border-radius:11px;display:flex;flex-direction:column;gap:3px;border:1px solid rgba(255,255,255,.12)}
+.pod span{font-size:.74rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.pod b{font-size:1.02rem;color:#fff}
+.pod.p1{background:linear-gradient(135deg,rgba(255,216,107,.2),rgba(20,25,38,.9));border-color:rgba(255,216,107,.55)}
+.pod.p1 span{color:#ffd86b}
+.pod.p2{background:linear-gradient(135deg,rgba(203,213,225,.16),rgba(20,25,38,.9));border-color:rgba(203,213,225,.42)}
+.pod.p2 span{color:#cbd5e1}
+.pod.p3{background:linear-gradient(135deg,rgba(205,127,50,.2),rgba(20,25,38,.9));border-color:rgba(205,127,50,.55)}
+.pod.p3 span{color:#e5a96b}
+
+/* Modal de ficha completa del luchador */
+.fp-ov{position:fixed;inset:0;z-index:9100;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(6,8,14,.84);backdrop-filter:blur(8px)}
+.fp-ov.hidden{display:none}
+.fp-card{width:100%;max-width:860px;max-height:90vh;overflow:auto;border-radius:18px;padding:18px 22px;background:linear-gradient(180deg,#151a28 0%,#0d111a 100%);border:1px solid rgba(255,216,107,.35);box-shadow:0 24px 70px rgba(0,0,0,.75)}
+.fp-head{display:flex;align-items:center;gap:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.1)}
+.fp-face{width:76px;height:92px;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.16);background:#141926;flex-shrink:0}
+.fp-face svg{width:100%;height:100%;display:block}
+.fp-face-ph{display:flex;align-items:center;justify-content:center;font-size:2rem}
+.fp-title{flex:1;min-width:0}
+.fp-title h2{margin:0 0 6px;font-size:1.35rem;color:#fff}
+.fp-badges{display:flex;flex-wrap:wrap;gap:6px}
+.fp-b{font-size:.74rem;font-weight:800;padding:2px 9px;border-radius:999px}
+.fp-prot{background:rgba(58,134,255,.2);border:1px solid rgba(58,134,255,.5);color:#9cc4ff}
+.fp-belt{background:rgba(255,216,107,.2);border:1px solid rgba(255,216,107,.55);color:#ffd86b}
+.fp-hist{background:rgba(148,163,184,.18);border:1px solid rgba(148,163,184,.4);color:#cbd5e1}
+.fp-med{background:rgba(230,57,70,.22);border:1px solid rgba(230,57,70,.55);color:#ff9aa2}
+.fp-ok{background:rgba(46,204,113,.16);border:1px solid rgba(46,204,113,.45);color:#7ef0ae}
+.fp-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:14px 0}
+.fp-kpi{padding:10px;border-radius:11px;background:rgba(11,13,18,.68);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:2px}
+.fp-kpi.hi{border-color:rgba(255,216,107,.45);background:rgba(255,216,107,.08)}
+.fp-kpi span{font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase}
+.fp-kpi b{font-size:1.15rem;color:#fff}
+.fp-kpi small{font-size:.74rem;color:#9aa6bf}
+.fp-sec{margin-top:14px}
+.fp-sec h3{margin:0 0 8px;font-size:.88rem;color:#ffd86b;text-transform:uppercase;letter-spacing:.05em}
+.fp-specs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.fp-specs>div,.fp-med-grid>div{padding:8px;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:2px}
+.fp-specs span,.fp-med-grid span{font-size:.69rem;color:var(--muted);text-transform:uppercase}
+.fp-specs b,.fp-med-grid b{font-size:.86rem;color:#fff}
+.fp-elo-wrap{width:100%}
+.elo-svg{width:100%;height:96px;display:block}
+.fp-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+.fp-med-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.fp-tbl{width:100%;border-collapse:collapse;font-size:.82rem}
+.fp-tbl th,.fp-tbl td{padding:6px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left}
+.fp-tbl th{font-size:.72rem;color:var(--muted);text-transform:uppercase}
+.fp-rec{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-direction:column;gap:5px;font-size:.8rem}
+.fp-res{display:inline-block;width:20px;text-align:center;border-radius:5px;font-weight:800;font-size:.72rem;margin-right:4px}
+.fp-res.w{background:rgba(46,204,113,.2);color:#7ef0ae}
+.fp-res.l{background:rgba(230,57,70,.22);color:#ff8b94}
+.fp-res.d{background:rgba(148,163,184,.2);color:#cbd5e1}

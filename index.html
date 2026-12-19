@@ -9,11 +9,11 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <title>Power Slap Sim · Simulador y parte médico</title>
-  <link rel="stylesheet" href="styles.css?v=4.9">
+  <link rel="stylesheet" href="styles.css?v=5.0">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span> <span class="ver">v4.9</span></div></div>
+    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span> <span class="ver">v5.0</span></div></div>
     <nav class="tabs" id="tabs-top" aria-label="Secciones">
       <button class="tab" data-view="setup">Competidores</button>
       <button class="tab" data-view="fight">Combate</button>
@@ -24,12 +24,13 @@
     </nav>
     <button id="btn-cd-pill" class="btn small cd-pill hidden" type="button" title="Ver cuenta atrás del torneo"></button>
     <button id="btn-reset" class="btn small ghost btn-reset" type="button" title="Reiniciar el simulador" aria-haspopup="dialog">↺ Reiniciar</button>
+    <button id="btn-announcer" class="btn small ghost" type="button" aria-pressed="false" title="Locutor con voz en español (solo salida)">🎙 Locutor</button>
     <button id="btn-sound" class="btn small ghost" type="button" aria-pressed="true" title="Sonido y vibración">🔊</button>
     <button id="btn-install" class="btn small ghost hidden" type="button">⬇ Instalar</button>
   </header>
 
   <section class="hero-banner" aria-label="Banner Power Slaps Tournament">
-    <img src="banner.jpg?v=4.9" alt="Power Slaps Tournament — Alba.com · Fans Only" width="1792" height="1008" decoding="async">
+    <img src="banner.jpg?v=5.0" alt="Power Slaps Tournament — Alba.com · Fans Only" width="1792" height="1008" decoding="async">
   </section>
 
   <main>
@@ -142,7 +143,7 @@
     <!-- ============ 6. SALÓN DE LA FAMA ============ -->
     <section id="view-hof" class="view"><div id="hof"></div></section>
 
-    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim v4.9</footer>
+    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim v5.0</footer>
   </main>
 
   <nav class="bottomnav" id="tabs-bottom" aria-label="Secciones">
@@ -159,17 +160,20 @@
   <dialog id="reset-dlg" class="dlg" aria-labelledby="reset-title"></dialog>
   <div id="cd-fs-overlay" class="cd-fs hidden" role="dialog" aria-label="Cuenta atrás del torneo a pantalla completa"></div>
   <div id="faceoff-overlay" class="fo-ov hidden" role="dialog" aria-modal="true" aria-label="Cara a cara previo"></div>
+  <div id="profile-overlay" class="fp-ov hidden" role="dialog" aria-modal="true" aria-label="Ficha del luchador"></div>
 
-  <script src="sim.js?v=4.9"></script>
-  <script src="db.js?v=4.9"></script>
-  <script src="faces.js?v=4.9"></script>
-  <script src="audio.js?v=4.9"></script>
-  <script src="career.js?v=4.9"></script>
-  <script src="bulk.js?v=4.9"></script>
-  <script src="visuals.js?v=4.9"></script>
-  <script src="hof.js?v=4.9"></script>
-  <script src="countdown.js?v=4.9"></script>
-  <script src="broadcast.js?v=4.9"></script>
-  <script src="app.js?v=4.9"></script>
+  <script src="sim.js?v=5.0"></script>
+  <script src="db.js?v=5.0"></script>
+  <script src="faces.js?v=5.0"></script>
+  <script src="audio.js?v=5.0"></script>
+  <script src="career.js?v=5.0"></script>
+  <script src="bulk.js?v=5.0"></script>
+  <script src="visuals.js?v=5.0"></script>
+  <script src="hof.js?v=5.0"></script>
+  <script src="countdown.js?v=5.0"></script>
+  <script src="elo.js?v=5.0"></script>
+  <script src="profile.js?v=5.0"></script>
+  <script src="broadcast.js?v=5.0"></script>
+  <script src="app.js?v=5.0"></script>
 </body>
 </html>

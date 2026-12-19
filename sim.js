@@ -426,12 +426,27 @@
         const tactic = chooseTactic(S, R, { r, rounds, scoreDiff: sScoreDiff, myFouls: S.fouls }, rng);
         const fouls = [];
         const e = S.f.exp;
-        const club = rng.chance(clamp((0.012 + (6 - e) * 0.008) * tactic.foulF, 0.002, 0.28));
-        const step = rng.chance(clamp((0.010 + (6 - e) * 0.006) * tactic.foulF, 0.002, 0.24));
-        const flinch = rng.chance(clamp(0.010 + (6 - e) * 0.007 + 0.03 * clamp(S.d.baseSpeed / 10, 0, 1.5) + R.damage * 0.0006, 0, 0.25));
-        if (club) { S.fouls++; ded[si]++; fouls.push({ by: si, kind: 'clubbing', text: `Falta de ${S.f.name}: «clubbing» (golpe con el antebrazo/puño cerrado). −1 punto.` }); }
-        if (step) { S.fouls++; ded[si]++; fouls.push({ by: si, kind: 'paso', text: `Falta de ${S.f.name}: paso ilegal al golpear. −1 punto.` }); }
-        if (flinch) { R.fouls++; ded[ri]++; fouls.push({ by: ri, kind: 'flinch', text: `Falta de ${R.f.name}: se encoge/retira la cara («flinching») al recibir. −1 punto.` }); }
+        const fatigueF = 1 + clamp(S.damage / 110, 0, 0.55);
+        // v5.0: faltas reales de Power Slap (~8-12 % combinado, más probables con fatiga o táctica «A por el KO»)
+        const club = rng.chance(clamp((0.034 + (6 - e) * 0.009) * tactic.foulF * fatigueF, 0.008, 0.30));
+        const step = rng.chance(clamp((0.036 + (6 - e) * 0.009) * tactic.foulF * fatigueF, 0.008, 0.28));
+        const flinch = rng.chance(clamp(0.012 + (6 - e) * 0.007 + 0.025 * clamp(S.d.baseSpeed / 10, 0, 1.5) + R.damage * 0.0006, 0, 0.22));
+        const refTag = (cnt) => cnt >= 3 ? '3.ª falta · ¡DESCALIFICACIÓN (DQ)!' : cnt === 2 ? '2.ª falta · Última advertencia del árbitro (−1 pt)' : '1.ª falta · Aviso oficial del árbitro (−1 pt)';
+        if (club) {
+          S.fouls++; ded[si]++;
+          const rt = refTag(S.fouls);
+          fouls.push({ by: si, kind: 'clubbing', count: S.fouls, penalty: -1, refCall: rt, text: `⚖️ FALTA — Golpe ilegal (Clubbing) de ${S.f.name} (talón de la palma/cuello/sien). ${rt}.` });
+        }
+        if (step) {
+          S.fouls++; ded[si]++;
+          const rt = refTag(S.fouls);
+          fouls.push({ by: si, kind: 'stepping', count: S.fouls, penalty: -1, refCall: rt, text: `⚖️ FALTA — Falta de pie (Stepping) de ${S.f.name} (levantó el pie de apoyo). ${rt}.` });
+        }
+        if (flinch) {
+          R.fouls++; ded[ri]++;
+          const rt = refTag(R.fouls);
+          fouls.push({ by: ri, kind: 'flinch', count: R.fouls, penalty: -1, refCall: rt, text: `⚖️ FALTA — Flinching de ${R.f.name} (se encoge/retira la cara al recibir). ${rt}.` });
+        }
 
         const loc = pickLoc(rng, S, tactic.accBonus);
         const windQ = clamp(1 + 0.06 * rng.normal(), 0.85, 1.15);
@@ -473,8 +488,12 @@
         const doc = (check && check.fails >= 2) || rep.eardrum || rep.fracture || rep.lac === 3 || rep.cerv === 3 ||
           (sym.disorient && sym.balance && rep.ceff > 1.08) || R.damage >= 85 || (rep.concRisk >= 75 && sym.disorient);
         if (sym.loc) {
-          if (club) outcome = { kind: 'DQ', winner: ri, text: `${S.f.name} deja KO a ${R.f.name} con un golpe ilegal (clubbing). Descalificación de ${S.f.name}.` };
+          if (club) outcome = { kind: 'DQ', winner: ri, text: `⚖️ ¡DESCALIFICACIÓN! ${S.f.name} deja KO a ${R.f.name} con un golpe ilegal (Clubbing). ${R.f.name} gana por DQ.` };
           else outcome = { kind: 'KO', winner: si, text: `¡KO! ${R.f.name} pierde el conocimiento${sym.fencing ? ' y adopta la postura de esgrima' : ''}. ${S.f.name} gana por KO.` };
+        } else if (club && (doc || rep.ringRec > 30)) {
+          // Un golpe ilegal (clubbing) no otorga TKO limpio al infractor: el receptor recibe tiempo extra de recuperación (o DQ si el infractor llega a 3 faltas)
+          rep.ringRec = Math.min(rep.ringRec, 25);
+          if (S.fouls >= 3) outcome = { kind: 'DQ', winner: ri, text: `⚖️ ¡DESCALIFICACIÓN! ${S.f.name} acumula 3 faltas tras un golpe ilegal (Clubbing). ${R.f.name} gana por DQ.` };
         } else if (doc) {
           const why = rep.eardrum ? 'sospecha de perforación timpánica' : rep.fracture ? 'sospecha de fractura mandibular' : rep.lac === 3 ? 'herida profunda' : rep.cerv === 3 ? 'lesión cervical severa' : check && check.fails >= 2 ? 'fallar la evaluación neurológica (' + check.fails + '/3 pruebas)' : 'signos de conmoción cerebral';
           if (check) check.stop = true;

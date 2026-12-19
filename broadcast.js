@@ -202,7 +202,8 @@
       { lbl: 'Mano', va: `${fmt(a.handLen, 1)} cm`, vb: `${fmt(b.handLen, 1)} cm`, na: +a.handLen, nb: +b.handLen },
       { lbl: 'Récord (V-D-E)', va: sa.rec, vb: sb.rec, na: (opts.carA ? opts.carA.w : 0) - (opts.carA ? opts.carA.l : 0), nb: (opts.carB ? opts.carB.w : 0) - (opts.carB ? opts.carB.l : 0) },
       { lbl: '% KO', va: `${sa.koPct} %`, vb: `${sb.koPct} %`, na: sa.koPct, nb: sb.koPct },
-      { lbl: 'Racha actual', va: sa.streak > 0 ? `🔥 ${sa.streak}` : '0', vb: sb.streak > 0 ? `🔥 ${sb.streak}` : '0', na: sa.streak, nb: sb.streak }
+      { lbl: 'Racha actual', va: sa.streak > 0 ? `🔥 ${sa.streak}` : '0', vb: sb.streak > 0 ? `🔥 ${sb.streak}` : '0', na: sa.streak, nb: sb.streak },
+      { lbl: 'ELO (P4P)', va: `${Math.round(opts.eloA || 1000)}`, vb: `${Math.round(opts.eloB || 1000)}`, na: +(opts.eloA || 1000), nb: +(opts.eloB || 1000) }
     ];
 
     const h2hBanner = h2h && h2h.total >= 1
@@ -263,6 +264,7 @@
     const fm = T.rounds[T.rounds.length - 1] && T.rounds[T.rounds.length - 1][0];
     const rIdx = fm ? (fm.a === T.champion ? fm.b : fm.a) : null;
     const runner = ent(rIdx);
+    const thirdEnt = T.thirdPlace != null ? ent(T.thirdPlace) : (T.thirdMatch && T.thirdMatch.winner != null ? ent(T.thirdMatch.winner) : null);
     let fastestKO = null, hardestSlap = null, toughestWar = null, longestSusp = null, played = 0;
 
     T.rounds.forEach((rd, r) => {
@@ -303,10 +305,13 @@
 
     return {
       size: T.size,
+      editionName: T.editionName || '',
       played,
       champName: champ ? champ.name : '—',
       champSex: champ && champ.data ? champ.data.sex : 'M',
       runnerName: runner ? runner.name : '—',
+      thirdName: thirdEnt ? thirdEnt.name : null,
+      thirdMethod: T.thirdMatch && T.thirdMatch.method ? T.thirdMatch.method : null,
       finalMethod: fm ? (fm.method || 'Decisión') : '—',
       finalRound: fm && fm.stats ? (fm.stats.round || 1) : (fm && fm.rounds ? fm.rounds : 1),
       fastestKO,
@@ -321,9 +326,13 @@
   function chronicleHTML(T, d) {
     if (!d) return '';
     const fem = d.champSex === 'F';
+    const edTxt = d.editionName ? `«<b>${esc(d.editionName)}</b>» (` : 'del torneo (';
     const parts = [
-      `<b>${esc(d.champName)}</b> se proclamó ${fem ? 'campeona' : 'campeón'} del torneo de <b>${d.size} luchadores</b> (${d.played} combates) tras imponerse en la final a <b>${esc(d.runnerName)}</b> por <b>${esc(d.finalMethod)}</b> en el asalto ${d.finalRound}.`
+      `<b>${esc(d.champName)}</b> se proclamó ${fem ? 'campeona' : 'campeón'} ${edTxt}<b>${d.size} luchadores</b>, ${d.played} combates) tras imponerse en la final a <b>${esc(d.runnerName)}</b> por <b>${esc(d.finalMethod)}</b> en el asalto ${d.finalRound}.`
     ];
+    if (d.thirdName) {
+      parts.push(`El podio lo completó <b>${esc(d.thirdName)}</b> (🥉 3.º puesto${d.thirdMethod ? ', ' + esc(d.thirdMethod) : ''}).`);
+    }
     if (d.fastestKO) {
       parts.push(`El final más fulminante llevó la firma de <b>${esc(d.fastestKO.winner)}</b> sobre ${esc(d.fastestKO.loser)} (${esc(d.fastestKO.method)} en R${d.fastestKO.round}, solo ${d.fastestKO.slaps} ${d.fastestKO.slaps === 1 ? 'cachetada' : 'cachetadas'}).`);
     }
@@ -340,11 +349,17 @@
       parts.push(`En el desafío especial por el título, <b>${esc(d.challenge.winner)}</b> venció por <b>${esc(d.challenge.method)}</b> en R${d.challenge.round}.`);
     }
 
+    const podiumHtml = `<div class="podium-strip" id="t-podium">
+      <div class="pod p1"><span>🥇 Campeón${fem ? 'a' : ''}</span><b>${esc(d.champName)}</b></div>
+      <div class="pod p2"><span>🥈 Subcampeón</span><b>${esc(d.runnerName)}</b></div>
+      ${d.thirdName ? `<div class="pod p3"><span>🥉 3.º puesto</span><b>${esc(d.thirdName)}</b></div>` : ''}
+    </div>`;
     return `<div class="panel chron-card" id="t-chronicle">
       <div class="car-head">
-        <h2 style="margin:0">📰 Crónica oficial del torneo</h2>
+        <h2 style="margin:0">📰 Crónica oficial${d.editionName ? ' · ' + esc(d.editionName) : ' del torneo'}</h2>
         <button class="btn primary" id="t-poster-btn" type="button">🖼 Descargar póster PNG</button>
       </div>
+      ${podiumHtml}
       <p class="chron-prose">${parts.join(' ')}</p>
       <div class="chron-stats">
         <div class="chron-chip"><span>⚡ KO más rápido</span><b>${d.fastestKO ? `${esc(d.fastestKO.winner)} · R${d.fastestKO.round} (${d.fastestKO.slaps} golpes)` : 'Sin KO'}</b></div>
@@ -407,8 +422,8 @@
     hl.addColorStop(0, 'rgba(230,57,70,0.85)'); hl.addColorStop(0.5, 'rgba(255,216,107,0.9)'); hl.addColorStop(1, 'rgba(58,134,255,0.85)');
     ctx.fillStyle = hl; ctx.fillRect(54, 84, W - 108, 3);
 
-    // Título del evento
-    const title = (eventTitle || `TORNEO OFICIAL · ${d.size} LUCHADORES`).toUpperCase();
+    // Título del evento (prioriza nombre de edición)
+    const title = (d.editionName || eventTitle || `TORNEO OFICIAL · ${d.size} LUCHADORES`).toUpperCase();
     ctx.fillStyle = '#e7edf7';
     fitText(ctx, title, W - 108, 30, 18, 900);
     ctx.fillText(title, 54, 132);
@@ -429,8 +444,12 @@
     fitText(ctx, cName, W - 180, 62, 30, 900);
     ctx.fillText(cName, W / 2, 278);
 
-    ctx.fillStyle = '#cbd5e1'; ctx.font = '700 22px system-ui, sans-serif';
-    ctx.fillText(`Final: venció a ${d.runnerName} por ${d.finalMethod} (Asalto ${d.finalRound})`, W / 2, 322);
+    ctx.fillStyle = '#cbd5e1'; ctx.font = '700 21px system-ui, sans-serif';
+    const podLine = d.thirdName
+      ? `🥇 ${d.champName}   ·   🥈 ${d.runnerName} (${d.finalMethod}, R${d.finalRound})   ·   🥉 ${d.thirdName}`
+      : `Final: venció a ${d.runnerName} por ${d.finalMethod} (Asalto ${d.finalRound})`;
+    fitText(ctx, podLine, W - 150, 21, 14, 700);
+    ctx.fillText(podLine, W / 2, 322);
 
     const subBits = [];
     if (belt && belt.holderKey === normName(cName)) subBits.push(`🛡 Cinturón vigente · ${belt.defenses || 0} ${belt.defenses === 1 ? 'defensa' : 'defensas'}`);
@@ -466,7 +485,7 @@
 
     // Pie de página
     ctx.fillStyle = '#7e8ba4'; ctx.font = '600 15px system-ui, sans-serif';
-    ctx.fillText('POWER SLAP SIM v4.9 · Simulación deportiva ficticia', 54, H - 42);
+    ctx.fillText('POWER SLAP SIM v5.0 · Simulación deportiva ficticia', 54, H - 42);
     ctx.textAlign = 'right';
     ctx.fillText('viksua71-albus.github.io/power-slap-sim', W - 54, H - 42);
 

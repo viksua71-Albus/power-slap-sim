@@ -55,3 +55,11 @@ Archivos nuevos: `db.js`, `tests/headless-v3.py`.
 - Biblioteca en tabla compacta con buscador, pensada para 50+ perfiles.
 
 Archivos nuevos: `bulk.js`, `tests/headless-v32.py`.
+
+## Novedades v5.0
+- Locutor con voz en español en directo (Web Speech API, solo salida) y ambiente de arena sintetizado.
+- Ranking ELO (Libra por Libra) persistente y cabezas de serie por ELO en torneos y carga masiva.
+- Modal de ficha completa al pulsar cualquier luchador (datos físicos, gráfico ELO, rivalidades H2H y estado médico).
+- Faltas reales de Power Slap (Stepping / Clubbing) con aviso arbitral, −1 punto y descalificación (DQ) a la 3.ª falta.
+- Combate oficial por el 3.º puesto y podio completo (🥇/🥈/🥉) en Torneo, Salón de la Fama, Crónica y Póster PNG.
+- Nombre de edición del torneo personalizable en creación, carga masiva, cabecera, historial y póster.

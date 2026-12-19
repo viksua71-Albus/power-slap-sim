@@ -1,6 +1,6 @@
 /* Service worker sencillo: caché offline de la app (rutas relativas, válido para GitHub Pages) */
-const CACHE = 'power-slap-sim-v4.9';
-const ASSETS = ['./', './index.html', './styles.css?v=4.9', './sim.js?v=4.9', './faces.js?v=4.9', './audio.js?v=4.9', './db.js?v=4.9', './career.js?v=4.9', './bulk.js?v=4.9', './visuals.js?v=4.9', './hof.js?v=4.9', './countdown.js?v=4.9', './broadcast.js?v=4.9', './app.js?v=4.9', './banner.jpg?v=4.9', './manifest.json',
+const CACHE = 'power-slap-sim-v5.0';
+const ASSETS = ['./', './index.html', './styles.css?v=5.0', './sim.js?v=5.0', './faces.js?v=5.0', './audio.js?v=5.0', './db.js?v=5.0', './career.js?v=5.0', './bulk.js?v=5.0', './visuals.js?v=5.0', './hof.js?v=5.0', './countdown.js?v=5.0', './elo.js?v=5.0', './profile.js?v=5.0', './broadcast.js?v=5.0', './app.js?v=5.0', './banner.jpg?v=5.0', './manifest.json',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
