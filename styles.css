@@ -557,3 +557,9 @@ select{max-width:100%;text-overflow:ellipsis}
 @keyframes cdPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.85)}}
 @keyframes cdUrgent{0%,100%{box-shadow:0 12px 44px rgba(0,0,0,.6),0 0 30px rgba(255,40,40,.35)}50%{box-shadow:0 12px 44px rgba(0,0,0,.6),0 0 58px rgba(255,40,40,.7)}}
 @keyframes cdSheen{0%{transform:translateX(-60%)}100%{transform:translateX(60%)}}
+
+/* ======================= v4.5: banner a todo el ancho ======================= */
+.hero-banner{position:relative;width:100%;margin:0;padding:0;overflow:hidden;line-height:0;background:var(--bg);z-index:1}
+.hero-banner img{width:100%;height:auto;display:block}
+.hero-banner::after{content:'';position:absolute;left:0;right:0;bottom:0;height:84px;pointer-events:none;background:linear-gradient(180deg,rgba(11,13,18,0) 0%,var(--bg) 100%)}
+.hero-banner::before{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;z-index:2;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(230,57,70,.85) 25%,rgba(255,216,107,.9) 50%,rgba(230,57,70,.85) 75%,transparent);box-shadow:0 0 14px rgba(255,140,60,.55)}
