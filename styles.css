@@ -568,3 +568,14 @@ select{max-width:100%;text-overflow:ellipsis}
 .hero-banner{height:clamp(240px,24vw,370px)}
 .hero-banner img{width:100%;height:100%;object-fit:cover;object-position:center var(--banner-y,3%)}
 .hero-banner::after{height:48px}
+
+/* ======================= v4.7: banner completo + fondo neón difuminado ======================= */
+.hero-banner{height:clamp(280px,26.5vw,400px);width:100%;position:relative;overflow:hidden;isolation:isolate}
+.hero-banner::before{content:'';position:absolute;inset:0;height:auto;z-index:0;box-shadow:none;
+  background:url('banner.jpg?v=4.7') center / cover no-repeat;filter:blur(28px) saturate(1.45) brightness(.55);transform:scale(1.12)}
+.hero-banner img{position:relative;z-index:1;height:100%;width:auto;max-width:100%;display:block;margin:0 auto;object-fit:contain;object-position:center;
+  -webkit-mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%);mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%)}
+.hero-banner::after{z-index:2;height:44px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(230,57,70,.9) 25%,rgba(255,216,107,.95) 50%,rgba(230,57,70,.9) 75%,transparent) bottom / 100% 2px no-repeat,
+             linear-gradient(180deg,rgba(11,13,18,0) 0%,var(--bg) 100%);
+  filter:drop-shadow(0 0 6px rgba(255,140,60,.5))}
