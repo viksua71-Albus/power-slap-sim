@@ -1336,24 +1336,70 @@
       renderHof();
     }));
   }
+  // Identificador estable del torneo (los antiguos sin id reciben uno determinista)
+  function tourneyKey(t) {
+    if (!t) return null;
+    if (!t.id) {
+      const champ = t.champion != null ? t.entrants[t.champion] : null;
+      const fm = t.rounds && t.rounds[t.rounds.length - 1] && t.rounds[t.rounds.length - 1][0];
+      t.id = 'tk-' + [t.size, t.created || '', champ ? (champ.careerId || champ.name) : '', fm && fm.seed != null ? fm.seed : ''].join('-');
+    }
+    return t.id;
+  }
+  function tourneyFacts(t) {
+    const champ = t.entrants[t.champion];
+    const fm = t.rounds[t.rounds.length - 1][0];
+    const ri = fm ? (fm.a === t.champion ? fm.b : fm.a) : null;
+    return { champ, runner: ri != null ? t.entrants[ri] : null };
+  }
   function finalizeTourney() {
     if (!T || T.champion == null) return;
-    if (!T.awards && HOFM) T.awards = HOFM.computeAwards(T);
-    if (!T.hofId) {
-      const champ = T.entrants[T.champion];
-      const finalM = T.rounds[T.rounds.length - 1][0];
-      const runnerIdx = finalM ? (finalM.a === T.champion ? finalM.b : finalM.a) : null;
-      const runner = runnerIdx != null ? T.entrants[runnerIdx] : null;
-      if (champ && champ.careerId && CAR.get(champ.careerId)) CAR.addTitle(champ.careerId);
-      const entry = {
-        id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-        ts: Date.now(), size: T.size, champion: champ ? champ.name : '—', championId: champ ? champ.careerId : null,
-        runnerUp: runner ? runner.name : '—', awards: T.awards || null, challenge: null
-      };
-      T.hofId = entry.id;
-      HOF.push(entry);
-      saveHof();
+    let dirty = false;
+    if (!T.awards && HOFM) { T.awards = HOFM.computeAwards(T); dirty = true; }
+    const tid = tourneyKey(T);
+    if (!T.hofId || !HOF.some((h) => h.id === T.hofId)) {
+      const { champ, runner } = tourneyFacts(T);
+      const existing = HOF.find((h) => h.tourneyId === tid) || (T.hofId ? null : null);
+      if (existing) { T.hofId = existing.id; dirty = true; }
+      else if (!T.hofId) {
+        if (champ && champ.careerId && CAR.get(champ.careerId)) CAR.addTitle(champ.careerId);
+        const entry = {
+          id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tourneyId: tid,
+          ts: Date.now(), size: T.size, champion: champ ? champ.name : '—', championId: champ ? champ.careerId : null,
+          runnerUp: runner ? runner.name : '—', awards: T.awards || null, challenge: T.challenge || null
+        };
+        T.hofId = entry.id; HOF.push(entry); saveHof(); dirty = true;
+      }
     }
+    if (dirty) saveT();
+  }
+  // Limpieza de duplicados creados por v4.0/v4.1 (el torneo terminado se volvía a registrar al recargar)
+  function dedupeHof() {
+    if (!T || T.champion == null || !HOF.length) return 0;
+    const tid = tourneyKey(T);
+    const { champ, runner } = tourneyFacts(T);
+    const cName = champ ? champ.name : '—', rName = runner ? runner.name : '—';
+    const same = HOF.filter((h) => h.tourneyId === tid || (!h.tourneyId && h.size === T.size && h.champion === cName && h.runnerUp === rName));
+    let kept = same.find((h) => h.challenge) || same.slice().sort((x, y) => (x.ts || 0) - (y.ts || 0))[0];
+    let removed = 0;
+    if (same.length > 1) {
+      const drop = new Set(same.filter((h) => h !== kept).map((h) => h.id));
+      removed = drop.size;
+      HOF = HOF.filter((h) => !drop.has(h.id));
+      const cid = champ && champ.careerId;
+      const c = cid && CAR.get(cid);
+      if (c) { c.titles = Math.max(0, (c.titles || 0) - removed); CAR.touch(); }
+      if (cid && HOFA[cid]) HOFA[cid].titles = Math.max(0, (HOFA[cid].titles || 0) - removed);
+      else Object.values(HOFA).forEach((a) => { if (a.name === cName) a.titles = Math.max(0, (a.titles || 0) - removed); });
+      saveHofA();
+    }
+    if (kept) {
+      let ch = false;
+      if (kept.tourneyId !== tid) { kept.tourneyId = tid; ch = true; }
+      if (T.hofId !== kept.id) { T.hofId = kept.id; ch = true; }
+      if (ch || removed) { saveHof(); saveT(); }
+    }
+    return removed;
   }
   function startTitleChallenge(challengerId) {
     if (!T || T.champion == null) return;
@@ -1422,7 +1468,7 @@
       const a = e++, b = e++; return { a, b, winner: null, method: null };
     }));
     for (let n = half / 2; n >= 1; n /= 2) rounds.push(Array.from({ length: n }, () => ({ a: null, b: null, winner: null, method: null })));
-    const t = { v: 2, size: N, P, entrants, rounds, champion: null, total: N - 1, created: Date.now() };
+    const t = { v: 2, id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), size: N, P, entrants, rounds, champion: null, total: N - 1, created: Date.now() };
     if (rounds.length === 1 && false) return t;
     rounds[0].forEach((m, mi) => { if (m.bye) advance(t, 0, mi, m.winner); });
     return t;
@@ -1757,6 +1803,7 @@
     CAR.touch();
     T = tour && typeof tour === 'object' && Array.isArray(tour.rounds) ? upgradeT(tour) : null;
     HOF = Array.isArray(hofData) ? hofData : [];
+    window.__psim_dedup = dedupeHof();
     if (!cornersDirty && corners && Array.isArray(corners.f) && corners.f.length === 2) {
       fighters = corners.f.map(restoreDraft);
       links = (corners.l || [null, null]).slice(0, 2).map((id) => (id && CAR.get(id) ? id : null));
