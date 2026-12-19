@@ -1,7 +1,7 @@
 /* Power Slap Sim v3 — interfaz (español de España). Simulación ficticia; no es consejo médico. */
 (function () {
   'use strict';
-  const SIM = window.PSim, FACES = window.PFaces, AUD = window.PAudio, CAR = window.PCareer, DB = window.PDB, VIS = window.PVisuals, HOFM = window.PHof;
+  const SIM = window.PSim, FACES = window.PFaces, AUD = window.PAudio, CAR = window.PCareer, DB = window.PDB, VIS = window.PVisuals, HOFM = window.PHof, CDMOD = window.PCountdown;
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const fmt = SIM.fmt;
@@ -1035,6 +1035,11 @@
           <label><input type="checkbox" id="bulk-auto-t" checked> <b>🏆 Crear torneo por eliminatorias automáticamente al guardar</b></label>
           <select id="bulk-t-order" aria-label="Cruces"><option value="random">Cruces aleatorios</option><option value="list">Por orden de lista</option></select>
           <span class="muted" id="bulk-t-note"></span>
+          <div class="bulk-cd-row" id="bulk-cd-row">
+            <span class="muted">📅 Inicio torneo (hora peninsular, opcional):</span>
+            <input type="date" id="bulk-cd-date" value="${esc((CD && CD.dateStr) || '')}" aria-label="Fecha inicio torneo">
+            <input type="time" id="bulk-cd-time" value="${esc((CD && CD.timeStr) || '')}" aria-label="Hora peninsular inicio torneo">
+          </div>
         </div>
         <div class="bulk-mode" role="radiogroup" aria-label="Modo de guardado">
           <label><input type="radio" name="bulk-mode" value="append" checked> Añadir a la biblioteca actual</label>
@@ -1088,6 +1093,7 @@
     btn.classList.toggle('danger', mode === 'replace');
     const at = $('#bulk-auto-t'), canT = n >= 2;
     at.disabled = !canT; $('#bulk-t-order').disabled = !canT || !at.checked;
+    const bcr = $('#bulk-cd-row'); if (bcr) bcr.classList.toggle('hidden', !canT || !at.checked);
     const autoT = canT && at.checked;
     if (autoT) { const P = Math.pow(2, Math.ceil(Math.log2(n))), B = P - n; $('#bulk-t-note').textContent = `Cuadro de ${P}: ${n - B} en primera ronda${B ? `, ${B} pase${B === 1 ? '' : 's'} directo${B === 1 ? '' : 's'}` : ''} · ${n - 1} combates${T ? ' · sustituye al torneo actual' : ''}`; }
     else $('#bulk-t-note').textContent = canT ? '' : 'Necesitas al menos 2 perfiles válidos para un torneo.';
@@ -1097,6 +1103,7 @@
     if (!bulkRes || !bulkRes.rows.length) return;
     const mode = bulkMode(), rows = bulkRes.rows;
     const at = $('#bulk-auto-t'), autoT = rows.length >= 2 && at && at.checked, tOrder = $('#bulk-t-order') ? $('#bulk-t-order').value : 'random';
+    const bulkCdD = $('#bulk-cd-date') ? $('#bulk-cd-date').value : '', bulkCdT = $('#bulk-cd-time') ? $('#bulk-cd-time').value : '';
     const st = CAR.snapshot();
     const keep = st.fighters.filter((c) => c.protected === true);
     if (mode === 'replace') archiveFighters(st.fighters.filter((c) => c.protected !== true));
@@ -1141,6 +1148,7 @@
       }
       tNotice = exclTxt;
       createTourneyFrom(eligible, tOrder);
+      if (bulkCdD && bulkCdT) setCountdown(bulkCdD, bulkCdT, (CD && CD.title) || '');
       try { await DB.setMeta('tournament', T); } catch (e) { /* ignorar */ }
       libMsg(msg + ` 🏆 Torneo de ${eligible.length} creado.` + (exclTxt ? ' ' + exclTxt : ''));
       show('tourney');
@@ -1206,7 +1214,8 @@
       tournament: T,
       hof: HOF,
       hofArchive: HOFA,
-      medSusp: CAR.medSuspSnapshot()
+      medSusp: CAR.medSuspSnapshot(),
+      tourneyCountdown: CD
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const d = new Date(), pad = (n) => String(n).padStart(2, '0');
@@ -1257,6 +1266,7 @@
       if (Array.isArray(obj.hof)) HOF = obj.hof.slice(0, 500);
       if (obj.hofArchive && typeof obj.hofArchive === 'object') HOFA = Object.assign({}, obj.hofArchive);
       if (obj.medSusp && typeof obj.medSusp === 'object') CAR.loadMedSusp(obj.medSusp);
+      CD = obj.tourneyCountdown && typeof obj.tourneyCountdown === 'object' && isFinite(+obj.tourneyCountdown.targetTs) ? obj.tourneyCountdown : null;
     } else {
       const byId = new Map(cur.fighters.map((c) => [c.id, c]));
       incoming.forEach((c) => { if (byId.has(c.id)) { byId.set(c.id, c); updated++; } else { byId.set(c.id, c); added++; } });
@@ -1274,7 +1284,8 @@
     if (mode !== 'replace' && obj.hofArchive && typeof obj.hofArchive === 'object') Object.keys(obj.hofArchive).forEach((k) => { const a = obj.hofArchive[k]; if (a && (!HOFA[k] || (a.fightsN || 0) > (HOFA[k].fightsN || 0))) HOFA[k] = a; });
     if (mode !== 'replace' && Array.isArray(obj.hof)) { const haveH = new Set(HOF.map((x) => x.id)); obj.hof.forEach((x) => { if (x && x.id && !haveH.has(x.id)) HOF.push(x); }); }
     DB.setMeta('medSusp', CAR.medSuspSnapshot()).catch(() => {});
-    saveHof(); saveHofA(); saveT(); save();
+    if (mode !== 'replace' && !CD && obj.tourneyCountdown && isFinite(+obj.tourneyCountdown.targetTs)) CD = obj.tourneyCountdown;
+    saveCd(); saveHof(); saveHofA(); saveT(); save(); tickCountdown();
     refreshAll();
     return { added, updated, total: incoming.length };
   }
@@ -1451,6 +1462,105 @@
     renderTourney(); renderHof(); renderLibrary(); renderCareer();
   }
 
+  /* ---------- Cuenta atrás épica del torneo (v4.4 · Europe/Madrid) ---------- */
+  let CD = null; // { targetTs, dateStr, timeStr, title }
+  let cdEdit = false, cdFs = false, cdLastDiff = null;
+  const saveCd = () => { DB.setMeta('tourneyCountdown', CD).catch(() => {}); };
+
+  function setCountdown(dateStr, timeStr, title) {
+    if (!CDMOD) return false;
+    const ts = CDMOD.madridToUtcTs(dateStr, timeStr);
+    if (!ts || !isFinite(ts)) return false;
+    CD = { targetTs: ts, dateStr: String(dateStr).trim(), timeStr: String(timeStr).trim(), title: String(title || '').trim() };
+    cdEdit = false;
+    cdLastDiff = ts - Date.now();
+    saveCd();
+    renderCountdown();
+    tickCountdown();
+    return true;
+  }
+  function clearCountdown() {
+    CD = null; cdEdit = false; cdLastDiff = null;
+    closeCdFullscreen();
+    saveCd();
+    renderCountdown();
+    tickCountdown();
+  }
+  function openCdFullscreen() {
+    if (!CD || !CD.targetTs || !CDMOD) return;
+    cdFs = true;
+    const ov = $('#cd-fs-overlay');
+    if (ov) {
+      ov.innerHTML = CDMOD.fullscreenHTML(CD, { tourneySize: T ? T.size : null });
+      ov.classList.remove('hidden');
+      const cl = $('#cd-fs-close'); if (cl) cl.addEventListener('click', closeCdFullscreen);
+    }
+    try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* fallback CSS */ }
+    tickCountdown();
+  }
+  function closeCdFullscreen() {
+    cdFs = false;
+    const ov = $('#cd-fs-overlay');
+    if (ov) { ov.classList.add('hidden'); ov.innerHTML = ''; }
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) { /* ignorar */ }
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cdFs) closeCdFullscreen(); });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && cdFs) closeCdFullscreen(); });
+  const pillBtn = $('#btn-cd-pill');
+  if (pillBtn) pillBtn.addEventListener('click', () => show('tourney'));
+
+  function renderCountdown() {
+    const host = $('#cd-host'); if (!host || !CDMOD) return;
+    host.innerHTML = CDMOD.bannerHTML(CD, { editing: cdEdit, tourneySize: T ? T.size : null });
+    const sv = $('#cd-save');
+    if (sv) sv.addEventListener('click', () => {
+      const d = $('#cd-date').value, t = $('#cd-time').value, ti = $('#cd-title') ? $('#cd-title').value : '';
+      if (!setCountdown(d, t, ti)) {
+        const er = $('#cd-err'); if (er) { er.textContent = '⚠ Indica una fecha y hora válidas en horario peninsular español.'; er.classList.remove('hidden'); }
+      }
+    });
+    const cn = $('#cd-cancel'); if (cn) cn.addEventListener('click', () => { cdEdit = false; renderCountdown(); });
+    const ed = $('#cd-edit-btn'); if (ed) ed.addEventListener('click', () => { cdEdit = !cdEdit; renderCountdown(); });
+    const dl = $('#cd-del-btn'); if (dl) dl.addEventListener('click', clearCountdown);
+    const fs = $('#cd-fs-btn'); if (fs) fs.addEventListener('click', openCdFullscreen);
+  }
+
+  function tickCountdown() {
+    if (!CDMOD) return;
+    const now = Date.now();
+    const mn = $('#cd-madrid-now'); if (mn) mn.textContent = CDMOD.nowMadridStr(now);
+    const fmn = $('#cdfs-madrid-now'); if (fmn) fmn.textContent = CDMOD.nowMadridStr(now);
+    const pill = $('#btn-cd-pill');
+    if (!CD || !CD.targetTs) {
+      if (pill) pill.classList.add('hidden');
+      return;
+    }
+    const p = CDMOD.parts(CD.targetTs, now);
+    if (pill) {
+      pill.classList.remove('hidden');
+      pill.textContent = CDMOD.miniText(CD.targetTs, now);
+      pill.classList.toggle('is-urgent', p.urgent);
+      pill.classList.toggle('is-live', p.done);
+    }
+    // Transición en directo de >0 a 0: campana de ring una vez
+    if (cdLastDiff != null && cdLastDiff > 0 && p.done) {
+      try { AUD.bell(); } catch (e) { /* sin audio */ }
+    }
+    cdLastDiff = p.diff;
+
+    const upd = (prefix, boxId, kId, lmId) => {
+      const box = $(boxId); if (!box) return;
+      box.classList.toggle('is-urgent', p.urgent);
+      box.classList.toggle('is-live', p.done);
+      ['d', 'h', 'm', 's'].forEach((k) => { const el = $(`#${prefix}-${k}`); if (el && el.textContent !== p[k]) el.textContent = p[k]; });
+      const kt = $(kId); if (kt) kt.textContent = p.done ? '🔔 ¡EVENTO EN DIRECTO!' : p.urgent ? '⚡ ¡ÚLTIMOS SEGUNDOS PARA EL COMBATE!' : (prefix === 'cdfs' ? 'POWER SLAP SIM · CUENTA ATRÁS OFICIAL' : 'PRÓXIMO EVENTO · CUENTA ATRÁS OFICIAL');
+      const lm = $(lmId); if (lm) lm.classList.toggle('hidden', !p.done);
+    };
+    upd('cd', '#cd-banner', '#cd-kicker-txt', '#cd-live-msg');
+    if (cdFs) upd('cdfs', '#cdfs-box', '#cdfs-kicker-txt', '#cdfs-live-msg');
+  }
+  setInterval(tickCountdown, 1000);
+
   /* ---------- Modo torneo (v3.6: cuadro de cualquier tamaño, pases directos, simulación instantánea) ---------- */
   let T = null;
   const saveT = () => { DB.setMeta('tournament', T).catch(() => { /* sin persistencia */ }); };
@@ -1519,7 +1629,7 @@
       const all = tSize === 'all', need = all ? Math.max(2, apt) : tSize;
       const few = all ? apt < 2 : apt < tSize;
       const sizes = [4, 8, 16, 32].map((n) => `<option value="${n}" ${tSize === n ? 'selected' : ''}>${n} luchadores (elegir)</option>`).join('');
-      host.innerHTML = `<div class="panel"><h2>🏆 Nuevo torneo por eliminatorias</h2>
+      host.innerHTML = `<div id="cd-host"></div><div class="panel"><h2>🏆 Nuevo torneo por eliminatorias</h2>
         <p class="muted" style="margin-top:0">Cuadro de cualquier tamaño: si el número no es potencia de 2, algunos pasan directamente a la segunda ronda («Pase directo»). El daño se arrastra durante el torneo. La final es a 5 rondas.</p>
         <div class="opt-grid"><label class="field"><span>Participantes</span><select id="t-size"><option value="all" ${all ? 'selected' : ''}>Todos los aptos (${apt})</option>${sizes}</select></label>
         <label class="field"><span>Cruces</span><select id="t-order"><option value="random">Cruces aleatorios</option><option value="list">Por orden de lista</option></select></label>
@@ -1540,6 +1650,7 @@
         tNotice = '';
         createTourneyFrom(list, order); renderTourney();
       });
+      renderCountdown(); tickCountdown();
       return;
     }
     const nR = T.rounds.length, next = nextMatch(), cr = currentRound();
@@ -1559,7 +1670,7 @@
           <div class="chal-acts">${sel}<button class="btn primary big" id="t-chal-btn" type="button" data-cid="${defP.id}">🔥 Retar al campeón contra 🔒 ${esc(defP.data.name)}</button></div></div>`;
       }
     }
-    host.innerHTML = `${tNotice ? `<div class="errmsg t-notice" id="t-notice" role="status">${esc(tNotice)}</div>` : ''}${T.champion != null ? `<div class="champ" id="t-champ">🏆 Campeón${T.entrants[T.champion].data.sex === 'F' ? 'a' : ''} del torneo: ${esc(T.entrants[T.champion].name)}</div>${HOFM && T.awards ? HOFM.awardsHTML(T.awards) : ''}${chalCard}` : ''}
+    host.innerHTML = `<div id="cd-host"></div>${tNotice ? `<div class="errmsg t-notice" id="t-notice" role="status">${esc(tNotice)}</div>` : ''}${T.champion != null ? `<div class="champ" id="t-champ">🏆 Campeón${T.entrants[T.champion].data.sex === 'F' ? 'a' : ''} del torneo: ${esc(T.entrants[T.champion].name)}</div>${HOFM && T.awards ? HOFM.awardsHTML(T.awards) : ''}${chalCard}` : ''}
       <div class="panel"><div class="car-head"><h2 style="margin:0">🏆 Torneo de ${T.size} luchadores</h2>
         <div class="controls" style="margin:0">${next ? `<button class="btn primary" id="t-play" type="button">▶ Jugar siguiente combate: ${esc(ent(next.m.a).name)} vs ${esc(ent(next.m.b).name)}</button>
           <button class="btn" id="t-simr" type="button">⚡ Simular ronda actual</button><button class="btn" id="t-sima" type="button">⚡ Simular torneo entero</button>` : ''}
@@ -1582,6 +1693,7 @@
     if (csel && cbtn) csel.addEventListener('change', () => { const c = CAR.get(csel.value); if (c) { cbtn.dataset.cid = c.id; cbtn.textContent = `🔥 Retar al campeón contra 🔒 ${c.data.name}`; } });
     if (cbtn) cbtn.addEventListener('click', () => startTitleChallenge(csel ? csel.value : cbtn.dataset.cid));
     $('#t-abort').addEventListener('click', () => { if (T.champion != null || tAbort) { T = null; tAbort = false; tSel.clear(); saveT(); } else tAbort = true; renderTourney(); });
+    renderCountdown(); tickCountdown();
   }
 
   const cp = (o) => JSON.parse(JSON.stringify(o || {}));
@@ -1784,7 +1896,7 @@
     return { id: uid(), data: norm(data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, suspendedUntilTs: 0, history: [], created: 1 };
   }
   async function boot() {
-    let careerState = { day: 1, fighters: [] }, corners = null, tour = null, hofData = null, hofArchData = null, medSuspData = null;
+    let careerState = { day: 1, fighters: [] }, corners = null, tour = null, hofData = null, hofArchData = null, medSuspData = null, cdData = null;
     let migrated = false;
     try {
       migrated = !!(await DB.getMeta('migratedV2'));
@@ -1794,6 +1906,7 @@
       hofData = await DB.getMeta('hof');
       hofArchData = await DB.getMeta('hofArchive');
       medSuspData = await DB.getMeta('medSusp');
+      cdData = await DB.getMeta('tourneyCountdown');
     } catch (e) { console.warn('IndexedDB no disponible; los datos no se conservarán.', e); booted = true; cornersDirty = false; }
     if (!migrated) {
       const oldCar = lsGet('psim.career.v1');
@@ -1832,6 +1945,8 @@
     CAR.touch();
     T = tour && typeof tour === 'object' && Array.isArray(tour.rounds) ? upgradeT(tour) : null;
     HOF = Array.isArray(hofData) ? hofData : [];
+    CD = cdData && typeof cdData === 'object' && isFinite(+cdData.targetTs) ? cdData : null;
+    cdLastDiff = CD ? CD.targetTs - Date.now() : null;
     window.__psim_dedup = dedupeHof();
     if (!cornersDirty && corners && Array.isArray(corners.f) && corners.f.length === 2) {
       fighters = corners.f.map(restoreDraft);
@@ -1841,10 +1956,11 @@
     booted = true;
     if (cornersDirty) save(); // cambios hechos mientras cargaba: guardarlos ya
     refreshAll();
+    tickCountdown();
   }
 
   /* ---------- Inicio ---------- */
   renderForms(); renderCompare(); renderLibrary();
   const ready = boot();
-  window.__psim = { ready, get sim() { return sim; }, get T() { return T; }, get HOF() { return HOF; }, get HOFA() { return HOFA; }, buildTourney, timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
+  window.__psim = { ready, get sim() { return sim; }, get T() { return T; }, get HOF() { return HOF; }, get HOFA() { return HOFA; }, get CD() { return CD; }, setCountdown, tickCountdown, buildTourney, timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
 })();
