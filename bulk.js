@@ -34,23 +34,33 @@
   }
   // Línea «libre» (copiada de una web): separadores · • | — o unidades explícitas de altura y peso
   const FREE_SEP = /[·•|—–]/;
-  const RX_HM = /(\d[.,]\d{1,2})\s*m(?:ts?)?\b/i, RX_HCM = /(\d{2,3}(?:[.,]\d+)?)\s*cm\b/i;
-  const RX_KG = /(\d{2,3}(?:[.,]\d+)?)\s*(?:kgs?|kilos?)\b/i, RX_LB = /(\d{2,3}(?:[.,]\d+)?)\s*lbs?\b/i, RX_AGE = /(\d{2})\s*a(?:ñ|n)os?\b/i;
+  const B = '(?<![0-9.,])';
+  const RX_HM = new RegExp(B + '(\\d[.,]\\d{1,2})\\s*m(?:ts?)?\\b'), RX_HMI = new RegExp(B + '(\\d[.,]\\d{1,2})\\s*m(?:ts?)?\\b', 'i');
+  const RX_HCM = new RegExp(B + '(\\d{2,3}(?:[.,]\\d+)?)\\s*cm\\b', 'i');
+  const RX_KG = new RegExp(B + '(\\d{2,3}(?:[.,]\\d+)?)\\s*(?:kgs?|kilos?)\\b', 'i'), RX_LB = new RegExp(B + '(\\d{2,3}(?:[.,]\\d+)?)\\s*lbs?\\b', 'i');
+  const RX_AGE = new RegExp(B + '(\\d{2})\\s*a(?:ñ|n)os?\\b', 'i');
+  // Altura en metros plausible (1,00–2,50): primero «m» minúscula, luego «M»
+  function metersOf(line) {
+    for (const rx of [RX_HM, RX_HMI]) {
+      for (const m of line.matchAll(new RegExp(rx.source, rx.flags + 'g'))) { const v = parseFloat(m[1].replace(',', '.')); if (v >= 1 && v <= 2.5) return Math.round(v * 1000) / 10; }
+    }
+    return null;
+  }
   function isFree(line) {
     if (line.includes('\t')) return false;
-    return FREE_SEP.test(line) || ((RX_HM.test(line) || RX_HCM.test(line)) && (RX_KG.test(line) || RX_LB.test(line)));
+    return FREE_SEP.test(line) || ((metersOf(line) != null || RX_HCM.test(line)) && (RX_KG.test(line) || RX_LB.test(line)));
   }
   function parseFree(line, defSex) {
     const f = (x) => parseFloat(x.replace(',', '.'));
     const d = {}; const errs = [];
     let m;
-    if ((m = line.match(RX_HCM))) d.height = f(m[1]); else if ((m = line.match(RX_HM))) d.height = Math.round(f(m[1]) * 1000) / 10;
+    if ((m = line.match(RX_HCM))) d.height = f(m[1]); else { const hm = metersOf(line); if (hm != null) d.height = hm; }
     if ((m = line.match(RX_KG))) d.weight = f(m[1]); else if ((m = line.match(RX_LB))) d.weight = Math.round(f(m[1]) * 0.45359237 * 10) / 10;
     if ((m = line.match(RX_AGE))) d.age = parseInt(m[1], 10);
     const segs = line.split(/\s*[·•|—–;\t]\s*|\s+-\s+|,\s+/).map((x) => x.trim()).filter(Boolean);
     const sx = segs.map(sexOf).find(Boolean); d.sex = sx || defSex;
     let name = segs[0] || '';
-    const k = name.search(/\d/); if (k > 0 && (RX_HM.test(name) || RX_HCM.test(name) || RX_KG.test(name))) name = name.slice(0, k);
+    const k = name.search(/\d/); if (k > 0 && (metersOf(name) != null || RX_HCM.test(name) || RX_KG.test(name))) name = name.slice(0, k);
     name = name.replace(/^[\s\-–—•·*#\d.)]+(?=\D)/, '').replace(/[\s,;:\-–—•·|]+$/, '').trim();
     d.name = name;
     if (!name) errs.push('no se encuentra el nombre al principio de la línea');

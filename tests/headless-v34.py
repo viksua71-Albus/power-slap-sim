@@ -1,10 +1,11 @@
-"""Power Slap Sim v3.4 — texto libre, nombres largos (solo escritorio 1440x900). Uso: python3 tests/headless-v34.py [URL]"""
+"""Power Slap Sim v3.4/3.5 — texto libre, nombres largos (solo escritorio 1440x900). Uso: python3 tests/headless-v34.py [URL]"""
 import asyncio, json, sys
 from playwright.async_api import async_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/index.html'
 OUT = '/workspace/power-slap-sim-shots/'
 IDB = """new Promise(r=>{const q=indexedDB.open('power-slap-sim');q.onsuccess=()=>{const db=q.result;const t=db.transaction(['profiles']);const g=t.objectStore('profiles').getAll();t.oncomplete=()=>r(g.result)}})"""
 FREE = 'Alejandro Martínez de la Concepción, 5 P · 1,81 m · 84 kg\nAlejandro Martínez de la Concepción Segundo · 5 P · 1,81 m · 84 kg\nJugador Con Un Nombre De Más De Cuarenta Caracteres · 25 años · 1,92 m · 98,5 kg'
+SHOT = '1. Ismael Pons Ferrer · 39 años · 25,5 P · 1,81 m · 84 kg\n4. Adrián Cortés Fuentes · 58 años · 24,9 M · 1,76 m · 82 kg\n6. Fernando Núñez Pastor · 49 años · 24,5 M · 1,79 m · 81 kg\n11. Samuel Sánchez Gutiérrez · 53 años · 24,0 M · 1,77 m · 83 kg\n13. Raúl Serra Márquez · 51 años · 23,9 M · 1,73 m · 78 kg'
 OLD = 'Carlos; 180; 85\nLuis, 1.90, 102\nPedro\t175\t80\t31\nAna; F; 170; 65\nJuan;Hombre;182;90;30'
 PREV = """()=>({sum:document.querySelector('#bulk-sum').innerText.replace(/\\n/g,' '), errs:[...document.querySelectorAll('#bulk-errs li')].map(l=>l.innerText),
   rows:[...document.querySelectorAll('#bulk-prev tbody tr')].map(r=>[...r.cells].slice(1,9).map(c=>c.innerText).join(' | '))})"""
@@ -22,6 +23,9 @@ async def main():
         await page.click('#btn-bulk'); await page.wait_for_selector('#bulk-dlg[open]')
         await page.fill('#bulk-text', OLD); await page.wait_for_timeout(400)
         rep['old'] = await page.evaluate(PREV)
+        await page.fill('#bulk-text', SHOT); await page.wait_for_timeout(400)
+        rep['shot'] = await page.evaluate(PREV)
+        await page.screenshot(path=OUT + 'v35-desktop-1-screenshot-lines.png')
         await page.fill('#bulk-text', FREE); await page.wait_for_timeout(400)
         rep['free'] = await page.evaluate(PREV)
         await page.screenshot(path=OUT + 'v34-desktop-1-freeform.png')
