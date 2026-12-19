@@ -23,7 +23,7 @@
       let c = id && C.get(id);
       if (c) { c.data = Object.assign({}, data); }
       else {
-        c = { id: uid(), data: Object.assign({}, data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, conc: 0, locs: 0, totalDamage: 0, suspendedUntil: 0, history: [], created: db.day };
+        c = { id: uid(), data: Object.assign({}, data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, history: [], created: db.day };
         db.fighters.push(c);
       }
       save(); return c;
@@ -41,7 +41,8 @@
       const won = result.winner === idx, draw = result.winner === -1 || result.winner == null;
       const stop = result.method === 'KO' || result.method === 'TKO';
       c.fightsN++;
-      if (draw) c.d++; else if (won) { c.w++; if (stop) c.koW++; } else { c.l++; if (stop) c.koL++; }
+      if (draw) { c.d++; c.streak = 0; } else if (won) { c.w++; if (stop) c.koW++; c.streak = (c.streak || 0) + 1; c.maxStreak = Math.max(c.maxStreak || 0, c.streak); } else { c.l++; if (stop) c.koL++; c.streak = 0; }
+      c.maxForce = Math.max(c.maxForce || 0, sum.maxForce || 0); c.maxG = Math.max(c.maxG || 0, sum.maxG || 0);
       c.damage = clamp(sum.damage, 0, 100);
       c.conc += sum.inj.concEvents; if (sum.inj.loc) c.locs++;
       c.totalDamage += Math.max(0, sum.damage - (sum.initDamage || 0));
@@ -60,6 +61,7 @@
     touch: () => save(),
     setProtected(id, v) { const c = C.get(id); if (c) { c.protected = !!v; save(); } return c; },
     protectedList: () => db.fighters.filter((c) => c.protected === true),
+    addTitle(id) { const c = C.get(id); if (c) { c.titles = (c.titles || 0) + 1; save(); } return c; },
     load(state) { db = state && Array.isArray(state.fighters) ? JSON.parse(JSON.stringify(state)) : { day: 1, fighters: [] }; if (!isFinite(db.day) || db.day < 1) db.day = 1; autoProt(); },
     snapshot: () => JSON.parse(JSON.stringify(db)),
     reset() { db = { day: 1, fighters: [] }; save(); }

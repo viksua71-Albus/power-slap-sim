@@ -9,17 +9,18 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <title>Power Slap Sim · Simulador y parte médico</title>
-  <link rel="stylesheet" href="styles.css?v=3.7">
+  <link rel="stylesheet" href="styles.css?v=4.0">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span> <span class="ver">v3.7</span></div></div>
+    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span> <span class="ver">v4.0</span></div></div>
     <nav class="tabs" id="tabs-top" aria-label="Secciones">
       <button class="tab active" data-view="setup">Competidores</button>
       <button class="tab" data-view="fight">Combate</button>
       <button class="tab" data-view="summary">Resumen médico</button>
       <button class="tab" data-view="career">Carrera</button>
       <button class="tab" data-view="tourney">Torneo</button>
+      <button class="tab" data-view="hof">🏅 Salón de la Fama</button>
     </nav>
     <button id="btn-reset" class="btn small ghost btn-reset" type="button" title="Reiniciar el simulador" aria-haspopup="dialog">↺ Reiniciar</button>
     <button id="btn-sound" class="btn small ghost" type="button" aria-pressed="true" title="Sonido y vibración">🔊</button>
@@ -76,7 +77,9 @@
     <section id="view-fight" class="view">
       <div class="fight-layout">
         <div class="fight-left">
+          <div class="title-banner hidden" id="title-banner"></div>
           <div class="scorebar" id="scorebar"></div>
+          <div class="odds-bar hidden" id="odds-bar"></div>
           <div class="huds" id="huds"></div>
           <div class="stage-wrap" id="stage-wrap">
             <svg id="stage" viewBox="100 0 400 300" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Escenario del combate"></svg>
@@ -85,6 +88,7 @@
             <div class="pops" id="pops"></div>
             <div class="banner hidden" id="banner"></div>
           </div>
+          <div class="tactic-bar hidden" id="tactic-bar"></div>
           <div class="narr" id="narr" aria-live="polite">Pulsa «Reproducir» (tiempo real) o «Siguiente cachetada».</div>
           <div class="doc hidden" id="doc" aria-live="polite"></div>
           <div class="controls">
@@ -126,7 +130,10 @@
     <!-- ============ 5. TORNEO ============ -->
     <section id="view-tourney" class="view"><div id="tourney"></div></section>
 
-    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim v3.7</footer>
+    <!-- ============ 6. SALÓN DE LA FAMA ============ -->
+    <section id="view-hof" class="view"><div id="hof"></div></section>
+
+    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim v4.0</footer>
   </main>
 
   <nav class="bottomnav" id="tabs-bottom" aria-label="Secciones">
@@ -142,12 +149,14 @@
   <input type="file" id="bulk-file-in" accept=".csv,.txt,text/csv,text/plain" class="hidden" aria-hidden="true" tabindex="-1">
   <dialog id="reset-dlg" class="dlg" aria-labelledby="reset-title"></dialog>
 
-  <script src="sim.js?v=3.7"></script>
-  <script src="db.js?v=3.7"></script>
-  <script src="faces.js?v=3.7"></script>
-  <script src="audio.js?v=3.7"></script>
-  <script src="career.js?v=3.7"></script>
-  <script src="bulk.js?v=3.7"></script>
-  <script src="app.js?v=3.7"></script>
+  <script src="sim.js?v=4.0"></script>
+  <script src="db.js?v=4.0"></script>
+  <script src="faces.js?v=4.0"></script>
+  <script src="audio.js?v=4.0"></script>
+  <script src="career.js?v=4.0"></script>
+  <script src="bulk.js?v=4.0"></script>
+  <script src="visuals.js?v=4.0"></script>
+  <script src="hof.js?v=4.0"></script>
+  <script src="app.js?v=4.0"></script>
 </body>
 </html>

@@ -416,3 +416,61 @@ select{max-width:100%;text-overflow:ellipsis}
 .prot-badge{font-size:.9em}
 .btn.prot-on{background:#3a2a08;border-color:#8a6d12}
 .btn[disabled][data-a=del]{opacity:.35;cursor:not-allowed}
+
+/* ======================= v4.0: probabilidades en vivo, tácticas, premios, HOF, mapas SVG ======================= */
+.title-banner{background:linear-gradient(135deg,#4b2e05,#231503);border:1px solid #d4a11e;color:#ffd86b;border-radius:var(--r);padding:10px 14px;text-align:center;font-size:.98rem;letter-spacing:.03em;margin-bottom:10px;box-shadow:0 4px 18px rgba(212,161,30,.18)}
+.odds-bar{display:grid;grid-template-columns:1fr 190px 1fr;gap:12px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;margin-bottom:10px}
+.odds-side{display:flex;flex-direction:column;gap:2px;min-width:0}
+.odds-side.b{text-align:right;align-items:flex-end}
+.odds-nm{font-weight:700;font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.odds-stat{font-size:.82rem;color:var(--muted)}.odds-stat b{color:var(--fg);font-size:.92rem}
+.odds-mid{text-align:center;font-size:.72rem}
+.odds-track{display:flex;height:8px;border-radius:99px;overflow:hidden;background:#111722;margin-bottom:4px;border:1px solid rgba(255,255,255,.08)}
+.odds-track .oa{background:linear-gradient(90deg,#d93838,#ff5c5c);transition:width .35s ease}
+.odds-track .ob{background:linear-gradient(90deg,#3b82f6,#60a5fa);transition:width .35s ease}
+
+.tactic-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0 6px}
+.tac-pill,.crowd-pill,.tac-inline{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:.8rem;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05)}
+.tac-ko{border-color:#e74c3c;background:rgba(231,76,60,.16);color:#ffb3ab}
+.tac-safe{border-color:#2ecc71;background:rgba(46,204,113,.15);color:#a9f5c7}
+.tac-balanced{border-color:#60a5fa;background:rgba(96,165,250,.14);color:#bfdfff}
+.tac-inline{padding:1px 7px;font-size:.74rem}
+.crowd-pill{border-color:#8a6d12;background:rgba(212,161,30,.12);color:#ffd86b}
+.comm-txt{color:#ffd86b;font-style:italic;display:inline-block;margin-top:3px}
+.comm-log{color:#e6c670 !important;font-style:italic;margin-top:2px}
+
+.imap-box{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:6px}
+.imap-svg{max-width:100%;height:auto;display:block}
+.imap-tags{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.imap-tag{display:inline-flex;align-items:center;gap:5px;font-size:.75rem;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.imap-tag i{width:8px;height:8px;border-radius:50%;background:var(--hc);display:inline-block}
+
+.cchart-wrap{margin-top:6px}
+.cchart-leg{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;margin-bottom:6px;align-items:center}
+.cchart-leg span{display:inline-flex;align-items:center;gap:6px}
+.cchart-leg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.cchart-svg{width:100%;height:auto;display:block}
+
+.awards-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.aw-card{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.aw-h{font-size:.74rem;text-transform:uppercase;letter-spacing:.06em;color:#ffd86b;font-weight:800;margin-bottom:4px}
+.aw-m{font-weight:800;font-size:.98rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aw-s{font-size:.8rem;color:var(--muted);margin-top:3px}
+
+.chal-card{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 16px;margin:0 0 14px;border-radius:var(--r);background:linear-gradient(135deg,rgba(230,81,0,.22),rgba(138,109,18,.18));border:1px solid #d4a11e}
+.chal-kicker{font-size:.76rem;font-weight:800;letter-spacing:.08em;color:#ffd86b;margin-bottom:3px}
+.chal-desc{font-size:.92rem}
+.chal-acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chal-res{margin-top:6px;padding:6px 10px;border-radius:8px;font-size:.86rem;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12)}
+.chal-res.newc{border-color:#2ecc71;color:#a9f5c7}
+
+.hof-sort{cursor:pointer;user-select:none;white-space:nowrap}.hof-sort:hover,.hof-sort.on{color:#ffd86b}
+.title-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(212,161,30,.18);border:1px solid #8a6d12;color:#ffd86b;font-weight:700;font-size:.82rem}
+.hof-list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.hof-card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.hof-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.hof-aw{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:.82rem;color:var(--muted)}
+.hof-aw b{color:var(--fg)}
+.hof-chal{margin-top:8px;padding:7px 10px;border-radius:8px;font-size:.84rem;background:rgba(230,81,0,.14);border:1px solid rgba(212,161,30,.45)}
+.hof-chal.newc{background:rgba(46,204,113,.13);border-color:rgba(46,204,113,.45)}
+.prot-keep-box{padding:10px 12px;border-radius:8px;background:rgba(138,109,18,.16);border:1px solid #8a6d12;margin:8px 0;font-size:.9rem}

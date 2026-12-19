@@ -1,0 +1,165 @@
+/* Power Slap Sim v4.0 — Premios de torneo y Salón de la Fama (ranking global + historial de campeones y desafíos). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.PHof = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n, d = 0) => Number(n).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+  // Extrae estadísticas compactas de una simulación para guardarlas en cada combate del torneo
+  function matchStats(s, ev) {
+    const slaps = s.events.filter((e) => e.type === 'slap');
+    let best = null;
+    slaps.forEach((e) => {
+      if (!best || e.report.force > best.force) best = { by: e.striker, force: Math.round(e.report.force), aLin: Math.round(e.report.aLin * 10) / 10, round: e.round };
+    });
+    const dmgTaken = ev.summary.map((x) => Math.round(Math.max(0, x.damage - (x.initDamage || 0)) * 10) / 10);
+    const dmgEnd = ev.summary.map((x) => Math.round(x.damage * 10) / 10);
+    return {
+      bestSlap: best,
+      dmgTaken,
+      dmgEnd,
+      totalDmg: Math.round((dmgTaken[0] + dmgTaken[1]) * 10) / 10,
+      slaps: slaps.length,
+      round: ev.result.round || 1,
+      method: ev.result.method,
+      detail: ev.result.detail || '',
+      winnerIdx: ev.result.winner === 1 ? 1 : 0
+    };
+  }
+
+  // Calcula los 4 premios de un torneo terminado a partir de T.rounds
+  function computeAwards(T) {
+    if (!T || !T.rounds) return null;
+    const ent = (k) => (k != null && T.entrants[k] ? T.entrants[k].name : '—');
+    let bestKO = null, hardestHit = null, hardestFight = null, ironChin = null;
+
+    T.rounds.forEach((rd, r) => {
+      rd.forEach((m) => {
+        if (m.bye || m.winner == null || !m.stats) return;
+        const st = m.stats, ids = [m.a, m.b];
+        const aName = ent(m.a), bName = ent(m.b), wName = ent(m.winner);
+        const lName = ent(m.winner === m.a ? m.b : m.a);
+
+        // 1) Mejor KO: el KO más rápido (o TKO si no hubo KO), desempatando por fuerza
+        const isKO = st.method === 'KO', isStop = isKO || st.method === 'TKO';
+        if (isStop) {
+          const score = (isKO ? 100000 : 50000) - st.slaps * 1000 + (st.bestSlap ? st.bestSlap.force / 10 : 0);
+          if (!bestKO || score > bestKO.score) {
+            bestKO = { score, winner: wName, loser: lName, method: st.method, round: st.round, slaps: st.slaps, force: st.bestSlap ? st.bestSlap.force : 0 };
+          }
+        }
+        // 2) Golpe más fuerte
+        if (st.bestSlap) {
+          const bs = st.bestSlap, striker = ent(ids[bs.by]);
+          if (!hardestHit || bs.force > hardestHit.force) {
+            hardestHit = { fighter: striker, opp: ent(ids[1 - bs.by]), force: bs.force, aLin: bs.aLin, round: bs.round };
+          }
+        }
+        // 3) Combate más duro (mayor daño combinado)
+        if (!hardestFight || st.totalDmg > hardestFight.totalDmg) {
+          hardestFight = { a: aName, b: bName, winner: wName, totalDmg: st.totalDmg, method: st.method, round: r + 1 };
+        }
+        // 4) Mayor resistencia (más daño absorbido sobreviviendo/ganando)
+        const wIdx = st.winnerIdx;
+        const wDmg = st.dmgTaken[wIdx];
+        if (!ironChin || wDmg > ironChin.dmg) {
+          ironChin = { fighter: wName, opp: lName, dmg: wDmg, dmgEnd: st.dmgEnd[wIdx], method: st.method };
+        }
+      });
+    });
+    return { bestKO, hardestHit, hardestFight, ironChin };
+  }
+
+  function awardsHTML(aw) {
+    if (!aw) return '';
+    const card = (ico, title, main, sub) => `<div class="aw-card"><div class="aw-h">${ico} ${title}</div><div class="aw-m">${main}</div><div class="aw-s">${sub}</div></div>`;
+    return `<div class="awards-strip" id="t-awards">
+      ${aw.bestKO ? card('🏆', 'Mejor KO', esc(aw.bestKO.winner), `${esc(aw.bestKO.method)} a ${esc(aw.bestKO.loser)} · R${aw.bestKO.round} (${aw.bestKO.slaps} ${aw.bestKO.slaps === 1 ? 'golpe' : 'golpes'})`) : card('🏆', 'Mejor KO', 'Sin KO', 'Todos por decisión')}
+      ${aw.hardestHit ? card('💥', 'Golpe más fuerte', esc(aw.hardestHit.fighter), `<b>${fmt(aw.hardestHit.force)} N</b> · ${fmt(aw.hardestHit.aLin, 1)} g (vs ${esc(aw.hardestHit.opp)})`) : ''}
+      ${aw.hardestFight ? card('🥊', 'Combate más duro', `${esc(aw.hardestFight.a)} vs ${esc(aw.hardestFight.b)}`, `Daño combinado: <b>${fmt(aw.hardestFight.totalDmg, 1)}</b> · ${esc(aw.hardestFight.method)}`) : ''}
+      ${aw.ironChin ? card('🛡️', 'Mayor resistencia', esc(aw.ironChin.fighter), `Absorbió <b>${fmt(aw.ironChin.dmg, 1)}</b> de daño y ganó (vs ${esc(aw.ironChin.opp)})`) : ''}
+    </div>`;
+  }
+
+  function fmtDate(ts) {
+    if (!ts) return '—';
+    try { return new Date(ts).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return '—'; }
+  }
+
+  // Renderiza la pestaña «🏅 Salón de la Fama»
+  function renderHofHTML(fighters, hofList, sortKey, sortDir) {
+    sortKey = sortKey || 'titles'; sortDir = sortDir || 'desc';
+    const dir = sortDir === 'asc' ? 1 : -1;
+    const rows = (fighters || []).map((c) => {
+      const f = c.fightsN || 0, koPct = c.w > 0 ? Math.round((100 * (c.koW || 0)) / c.w) : 0;
+      return {
+        id: c.id, name: c.data.name, prot: c.protected === true,
+        w: c.w || 0, l: c.l || 0, d: c.d || 0, fights: f, koW: c.koW || 0, koPct,
+        maxForce: Math.round(c.maxForce || 0), maxG: Math.round((c.maxG || 0) * 10) / 10,
+        maxStreak: c.maxStreak || 0, titles: c.titles || 0
+      };
+    });
+
+    const val = (r, k) => {
+      if (k === 'name') return r.name;
+      if (k === 'rec') return r.w * 1000 - r.l * 10 + r.d;
+      if (k === 'koPct') return r.koPct;
+      if (k === 'maxForce') return r.maxForce;
+      if (k === 'maxStreak') return r.maxStreak;
+      return r.titles * 10000 + r.w * 100 - r.l;
+    };
+    rows.sort((a, b) => {
+      const va = val(a, sortKey), vb = val(b, sortKey);
+      if (typeof va === 'string') return dir * va.localeCompare(vb, 'es');
+      if (va !== vb) return dir * (va - vb);
+      return b.w - a.w || a.name.localeCompare(b.name, 'es');
+    });
+
+    const th = (k, lbl) => {
+      const on = sortKey === k;
+      return `<th class="hof-sort ${on ? 'on' : ''}" data-sort="${k}" title="Ordenar por ${lbl}">${lbl}${on ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
+    };
+
+    const hist = (hofList || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+    return `<div class="panel">
+        <div class="car-head"><h2 style="margin:0">🏅 Salón de la Fama · Ranking global</h2><span class="muted">${rows.length} luchador${rows.length === 1 ? '' : 'es'} · pulsa cualquier columna para ordenar</span></div>
+        ${rows.length ? `<div class="lib-table-wrap" style="margin-top:10px"><table class="lib-table hof-table"><thead><tr>
+          <th>#</th>${th('name', 'Nombre')}${th('rec', 'Récord V-D-E')}${th('koPct', '% KO')}${th('maxForce', 'Golpe máx. (N / g)')}${th('maxStreak', 'Racha máx.')}${th('titles', 'Títulos')}
+        </tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.prot ? 'is-prot' : ''}">
+          <td class="muted">${i + 1}</td>
+          <td class="nm">${r.prot ? '<span class="prot-badge" title="Perfil protegido">🔒</span> ' : ''}<b>${esc(r.name)}</b></td>
+          <td><b>${r.w}</b>-${r.l}-${r.d} <span class="muted">(${r.fights})</span></td>
+          <td>${r.koPct} % <span class="muted">(${r.koW} KO)</span></td>
+          <td>${r.maxForce ? `<b>${fmt(r.maxForce)} N</b> · ${fmt(r.maxG, 1)} g` : '<span class="muted">—</span>'}</td>
+          <td>${r.maxStreak ? `🔥 ${r.maxStreak}` : '0'}</td>
+          <td>${r.titles ? `<span class="title-pill">🏆 ${r.titles}</span>` : '<span class="muted">0</span>'}</td>
+        </tr>`).join('')}</tbody></table></div>` : '<p class="muted" style="margin-top:10px">Todavía no hay luchadores en la biblioteca. Juega combates o importa participantes para llenar el ranking.</p>'}
+      </div>
+      <div class="panel">
+        <h2>🏆 Historial de torneos y desafíos por el título</h2>
+        ${hist.length ? `<div class="hof-list">${hist.map((t) => `<div class="hof-card">
+          <div class="hof-top">
+            <div><span class="title-pill">🏆 ${esc(t.champion)}</span> <span class="muted">Subcampeón: ${esc(t.runnerUp || '—')}</span></div>
+            <div class="muted">${t.size} participantes · ${fmtDate(t.ts)}</div>
+          </div>
+          ${t.awards ? `<div class="hof-aw">
+            ${t.awards.bestKO ? `<span>🏆 Mejor KO: <b>${esc(t.awards.bestKO.winner)}</b> (${esc(t.awards.bestKO.method)} R${t.awards.bestKO.round})</span>` : ''}
+            ${t.awards.hardestHit ? `<span>💥 Golpe más fuerte: <b>${esc(t.awards.hardestHit.fighter)}</b> (${fmt(t.awards.hardestHit.force)} N · ${fmt(t.awards.hardestHit.aLin, 1)} g)</span>` : ''}
+            ${t.awards.hardestFight ? `<span>🥊 Combate más duro: <b>${esc(t.awards.hardestFight.a)} vs ${esc(t.awards.hardestFight.b)}</b> (${fmt(t.awards.hardestFight.totalDmg, 1)})</span>` : ''}
+            ${t.awards.ironChin ? `<span>🛡️ Mayor resistencia: <b>${esc(t.awards.ironChin.fighter)}</b> (${fmt(t.awards.ironChin.dmg, 1)})</span>` : ''}
+          </div>` : ''}
+          ${t.challenge ? `<div class="hof-chal ${t.challenge.defended ? 'def' : 'newc'}">
+            🔥 <b>Desafío por el título:</b> ${esc(t.champion)} vs 🔒 ${esc(t.challenge.challenger)} →
+            ${t.challenge.defended ? `<b>${esc(t.champion)} defendió la corona</b>` : `<b>¡🔒 ${esc(t.challenge.challenger)} arrebató el título!</b>`}
+            (${esc(t.challenge.method)}, R${t.challenge.round})
+          </div>` : ''}
+        </div>`).join('')}</div>` : '<p class="muted">Cuando completes un torneo aparecerán aquí sus campeones, premios y desafíos por el título.</p>'}
+      </div>`;
+  }
+
+  return { matchStats, computeAwards, awardsHTML, renderHofHTML };
+});

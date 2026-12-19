@@ -119,8 +119,8 @@
     { id: 'oido', label: 'oído / sien', r: 0.080, jaw: 0.9, ear: 1.0, lac: 0.4 },
     { id: 'boca', label: 'boca / labios', r: 0.075, jaw: 1.15, ear: 0.05, lac: 2.2 }
   ];
-  function pickLoc(rng, striker) {
-    const pc = 0.45 + 0.05 * striker.f.exp;
+  function pickLoc(rng, striker, accBonus) {
+    const pc = clamp(0.45 + 0.05 * striker.f.exp + (accBonus || 0), 0.35, 0.90);
     const rest = 1 - pc;
     const w = [pc, rest * 0.30, rest * 0.38, rest * 0.32];
     let u = rng(), acc = 0;
@@ -255,6 +255,142 @@
   const ao = (f) => f.sex === 'F' ? 'a' : 'o';
   const fmt = (n, d = 0) => Number(n).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
 
+  /* ---------- v4.0: Táctica automática por turno, probabilidades en vivo y comentarios ---------- */
+  const TACTICS = {
+    safe:     { id: 'safe',     icon: '🛡️', label: 'Golpe seguro', speedF: 0.92, foulF: 0.30, accBonus: 0.14 },
+    balanced: { id: 'balanced', icon: '⚖️', label: 'Equilibrado',  speedF: 1.00, foulF: 1.00, accBonus: 0.00 },
+    ko:       { id: 'ko',       icon: '💥', label: 'A por el KO',  speedF: 1.11, foulF: 2.10, accBonus: -0.06 }
+  };
+
+  function chooseTactic(S, R, ctx, rng) {
+    const { r, rounds, scoreDiff, myFouls } = ctx; // scoreDiff > 0 => S va ganando en tarjetas
+    const lastRound = r === rounds;
+    const oppHurt = R.damage >= 42 || (100 * (1 - R.noConc)) >= 55;
+    const myTired = S.damage >= 50;
+    const u = rng();
+
+    // Si acumula 2 faltas (a 1 de DQ), prioriza seguridad salvo desesperación en última ronda
+    if (myFouls >= 2 && !(lastRound && scoreDiff < -1)) {
+      return Object.assign({}, TACTICS.safe, { reason: 'roza la descalificación por faltas' });
+    }
+    // Última ronda perdiendo en tarjetas -> a por el KO
+    if (lastRound && scoreDiff < 0) {
+      return Object.assign({}, TACTICS.ko, { reason: 'última ronda por detrás en tarjetas' });
+    }
+    // Rival muy tocado -> oler sangre (con leve varianza según experiencia)
+    if (oppHurt && u < 0.72 + (S.f.exp - 3) * 0.04) {
+      return Object.assign({}, TACTICS.ko, { reason: 'huele el KO ante un rival tocado' });
+    }
+    // Va claramente por detrás -> arriesgar
+    if (scoreDiff <= -2 && u < 0.78) {
+      return Object.assign({}, TACTICS.ko, { reason: 'va por detrás en tarjetas' });
+    }
+    // Va ganando con ventaja o en la última ronda -> proteger
+    if ((scoreDiff >= 2 || (lastRound && scoreDiff > 0)) && u < 0.76) {
+      return Object.assign({}, TACTICS.safe, { reason: 'protege su ventaja en las tarjetas' });
+    }
+    // Golpeador muy desgastado con poca experiencia -> asegurar o quemar naves
+    if (myTired && S.f.chin <= 5 && u < 0.55) {
+      return Object.assign({}, TACTICS.safe, { reason: 'dosifica energía tras el castigo' });
+    }
+    // Varianza de personalidad (pegadores fuertes o novatos agresivos buscan KO a veces)
+    const agg = clamp(0.18 + (S.f.hand - 5) * 0.035 + (R.f.weight - S.f.weight >= 12 ? 0.12 : 0) - (S.f.exp - 3) * 0.02, 0.08, 0.45);
+    if (u < agg) return Object.assign({}, TACTICS.ko, { reason: R.f.weight - S.f.weight >= 12 ? 'busca compensar la diferencia de peso' : 'busca un golpe definitivo' });
+    if (u > 1 - 0.18 - (S.f.exp - 3) * 0.02) return Object.assign({}, TACTICS.safe, { reason: 'prioriza precisión y evitar faltas' });
+    return Object.assign({}, TACTICS.balanced, { reason: 'mantiene ritmo y control' });
+  }
+
+  // Estimación determinista ultrarrápida (<0,1 ms) de probabilidad de victoria, KO y cuota decimal
+  function estimateOdds(P, ctx) {
+    ctx = ctx || {};
+    const rem = ctx.rem || [3, 3]; // golpes restantes para cada luchador [rem0, rem1]
+    const scoreDiff = ctx.scoreDiff || 0; // puntos acumulados de P[0] - P[1] (suma de 3 jueces)
+    const fouls = ctx.fouls || [P[0].fouls || 0, P[1].fouls || 0];
+
+    // Capacidad de daño y probabilidad de parada por golpe para cada uno
+    const ceff = [0, 0], stopPerSlap = [0, 0];
+    for (let i = 0; i < 2; i++) {
+      const S = P[i], R = P[1 - i];
+      const ph = physics(S, R, { speedF: 1, brace: R.d.brace, dtN: 1, loc: LOCS[0], dmgS: S.damage, dmgR: R.damage });
+      ceff[i] = ph.ceff;
+      const conc = logistic(5 * (ph.ceff - 1.0));
+      const locP = logistic(7 * (ph.ceff - 1.32));
+      const tkoP = clamp((conc * 0.42 + locP * 0.75) * (1 + R.damage / 160), 0.02, 0.82);
+      stopPerSlap[i] = tkoP;
+    }
+
+    // Probabilidad acumulada de acabar por KO/TKO en los golpes que le quedan
+    const rawKo0 = 1 - Math.pow(1 - stopPerSlap[0], Math.max(0, rem[0]));
+    const rawKo1 = 1 - Math.pow(1 - stopPerSlap[1], Math.max(0, rem[1]));
+    const noStop = (1 - rawKo0) * (1 - rawKo1);
+
+    // Peso relativo de quién acaba primero si ambos tienen amenaza de KO
+    const koSum = rawKo0 + rawKo1;
+    const stopTotal = 1 - noStop;
+    const pKo0 = koSum > 0 ? stopTotal * (rawKo0 / koSum) : 0;
+    const pKo1 = koSum > 0 ? stopTotal * (rawKo1 / koSum) : 0;
+
+    // Si llega a decisión: ventaja por tarjetas + diferencial de pegada + daño + faltas
+    const foulPen = (fouls[1] - fouls[0]) * 0.65 + (fouls[1] >= 2 ? 0.55 : 0) - (fouls[0] >= 2 ? 0.55 : 0);
+    const dmgAdv = (P[1].damage - P[0].damage) * 0.022;
+    const effAdv = (ceff[0] - ceff[1]) * (0.9 + 0.35 * Math.max(rem[0], rem[1]));
+    const cardAdv = scoreDiff * 0.28;
+    const pDec0 = logistic(effAdv + cardAdv + dmgAdv + foulPen);
+
+    let p0 = pKo0 + noStop * pDec0;
+    p0 = clamp(p0, 0.03, 0.97);
+    const w0 = Math.round(p0 * 100), w1 = 100 - w0;
+    const ko0 = clamp(Math.round(pKo0 * 100), 1, Math.max(1, w0));
+    const ko1 = clamp(Math.round(pKo1 * 100), 1, Math.max(1, w1));
+    const odd = (p) => Math.round(clamp(100 / Math.max(2, p), 1.02, 50) * 100) / 100;
+    return { win: [w0, w1], ko: [ko0, ko1], odds: [odd(w0), odd(w1)] };
+  }
+
+  // Comentarios deportivos y ambiente del público en español (España)
+  function buildCommentary(S, R, o, rng) {
+    const { rep, fouls, tactic, outcome, dmgBeforeS, weightDiff, heightDiff } = o;
+    const s = rep.symptoms;
+    const upset = (weightDiff >= 10 || heightDiff >= 10) && (s.loc || s.balance || rep.concRisk >= 45);
+    const comeback = dmgBeforeS >= 45 && (s.loc || rep.concRisk >= 50 || rep.force >= 4500);
+    let crowd = { icon: '📢', label: 'Ambiente encendido' };
+    const bits = [];
+
+    if (fouls.length) {
+      crowd = { icon: '👎', label: 'Abucheos del público' };
+      bits.push(rng.pick(['¡Abucheo sonoro en la grada por la falta!', 'El público protesta la acción ilegal.', 'Silbidos en el pabellón tras la penalización.']));
+    }
+    if (outcome.kind === 'KO') {
+      crowd = { icon: '🔥', label: 'Pabellón en pie' };
+      if (upset) bits.push(`¡Campanada histórica! ${S.f.name} tumba a un rival mucho más grande (${fmt(R.f.weight, 0)} kg) con un impacto demoledor.`);
+      else if (comeback) bits.push(`¡Remontada épica! Cuando parecía al límite, ${S.f.name} conecta un guantazo fulminante.`);
+      else bits.push(rng.pick([`¡BRUTAL! El pabellón estalla mientras ${R.f.name} se desploma.`, `¡Silencio helado primero y rugido después! Qué KO de ${S.f.name}.`, `¡Tremendo impacto de ${fmt(rep.force)} N! Se acabó el combate.`]));
+    } else if (outcome.kind === 'TKO_DOC' || outcome.kind === 'TKO_REC') {
+      crowd = { icon: '🤫', label: 'Silencio tenso' };
+      bits.push(rng.pick([`Silencio respetuoso en la arena: el equipo médico prioriza la salud de ${R.f.name}.`, `El público aplaude el esfuerzo de ${R.f.name} tras la parada.`]));
+    } else if (upset) {
+      crowd = { icon: '😮', label: 'Asombro en la grada' };
+      bits.push(`¡Sorpresa de tamaño! ${S.f.name} (${fmt(S.f.weight, 0)} kg) hace tambalear a ${R.f.name} (${fmt(R.f.weight, 0)} kg).`);
+    } else if (comeback) {
+      crowd = { icon: '👏', label: 'Ovación' };
+      bits.push(`¡Reacción de carácter! ${S.f.name} aguanta el castigo y responde con un golpe de ${fmt(rep.force)} N.`);
+    } else if (s.balance || rep.concRisk >= 50) {
+      crowd = { icon: '😮', label: 'Murmullo tenso' };
+      bits.push(rng.pick([`¡Las piernas de ${R.f.name} flaquean! El público se lleva las manos a la cabeza.`, `¡Qué sacudida de ${fmt(rep.aLin, 1)} g! ${R.f.name} lucha por mantenerse en pie.`]));
+    } else if (rep.force >= 4200 && !s.disorient && !s.balance) {
+      crowd = { icon: '👏', label: 'Ovación' };
+      bits.push(rng.pick([`¡Mentón de granito! ${R.f.name} encaja ${fmt(rep.force)} N sin pestañear y el público aplaude.`, `¡Impresionante encaje de ${R.f.name}! Ni un paso atrás.`]));
+    } else if (tactic.id === 'ko' && !fouls.length) {
+      crowd = { icon: '🔥', label: 'Tensión máxima' };
+      bits.push(`${S.f.name} carga con todo buscando terminar por la vía rápida.`);
+    } else if (tactic.id === 'safe' && !fouls.length) {
+      crowd = { icon: '👏', label: 'Aplauso técnico' };
+      bits.push(`Ejecución limpia y medida de ${S.f.name} para sumar sin arriesgar.`);
+    } else {
+      bits.push(rng.pick(['Intercambio sólido en el centro del escenario.', 'El público contiene la respiración antes del siguiente turno.', 'Buena conexión; ambos mantienen la compostura.']));
+    }
+    return { commentary: bits.join(' '), crowd };
+  }
+
   // Simulación completa
   function simulateFight(rawA, rawB, opts) {
     opts = opts || {};
@@ -269,8 +405,9 @@
     // Sorteo
     const winToss = rng() < 0.5 ? 0 : 1;
     const heads = rng() < 0.5;
+    const preOdds = estimateOdds(P, { rem: [rounds, rounds], scoreDiff: 0, fouls: [0, 0] });
     ev.push({
-      type: 'toss', winner: winToss, heads, rounds,
+      type: 'toss', winner: winToss, heads, rounds, odds: preOdds,
       text: `Sorteo con moneda: sale ${heads ? 'cara' : 'cruz'}. ${P[winToss].f.name} gana el sorteo y golpeará primero.`,
       state: snap()
     });
@@ -278,25 +415,30 @@
 
     const roundEffects = []; // por ronda: efecto recibido por cada luchador
     const foulPts = [];      // deducciones por ronda
-    let n = 0, ended = null;
+    let n = 0, ended = null, scoreDiff0 = 0; // P[0] - P[1] acumulado en tarjetas
+    const remSlaps = [rounds, rounds];
     for (let r = 1; r <= rounds && !ended; r++) {
       const eff = [0, 0], effSym = [0, 0]; const ded = [0, 0];
       for (let k = 0; k < 2 && !ended; k++) {
         n++;
         const si = order[k], ri = 1 - si, S = P[si], R = P[ri];
+        const sScoreDiff = si === 0 ? scoreDiff0 : -scoreDiff0;
+        const tactic = chooseTactic(S, R, { r, rounds, scoreDiff: sScoreDiff, myFouls: S.fouls }, rng);
         const fouls = [];
         const e = S.f.exp;
-        const club = rng.chance(0.012 + (6 - e) * 0.008);
-        const step = rng.chance(0.010 + (6 - e) * 0.006);
+        const club = rng.chance(clamp((0.012 + (6 - e) * 0.008) * tactic.foulF, 0.002, 0.28));
+        const step = rng.chance(clamp((0.010 + (6 - e) * 0.006) * tactic.foulF, 0.002, 0.24));
         const flinch = rng.chance(clamp(0.010 + (6 - e) * 0.007 + 0.03 * clamp(S.d.baseSpeed / 10, 0, 1.5) + R.damage * 0.0006, 0, 0.25));
         if (club) { S.fouls++; ded[si]++; fouls.push({ by: si, kind: 'clubbing', text: `Falta de ${S.f.name}: «clubbing» (golpe con el antebrazo/puño cerrado). −1 punto.` }); }
         if (step) { S.fouls++; ded[si]++; fouls.push({ by: si, kind: 'paso', text: `Falta de ${S.f.name}: paso ilegal al golpear. −1 punto.` }); }
         if (flinch) { R.fouls++; ded[ri]++; fouls.push({ by: ri, kind: 'flinch', text: `Falta de ${R.f.name}: se encoge/retira la cara («flinching») al recibir. −1 punto.` }); }
 
-        const loc = pickLoc(rng, S);
+        const loc = pickLoc(rng, S, tactic.accBonus);
         const windQ = clamp(1 + 0.06 * rng.normal(), 0.85, 1.15);
         const brace = clamp(R.d.brace + 0.1 * rng.normal(), 0.5, 1.2) * (flinch ? 0.6 : 1);
-        const ph = physics(S, R, { speedF: windQ, brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage });
+        const dmgBeforeS = S.damage;
+        const ph = physics(S, R, { speedF: windQ * tactic.speedF, brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage });
+        remSlaps[si] = Math.max(0, remSlaps[si] - 1);
         const dmgBefore = R.damage;
         const side = S.f.dom === 'D' ? 'izquierda' : 'derecha'; // mano derecha golpea la mejilla izquierda del rival
         const rep = medical(S, R, ph, { loc, brace, side }, rng);
@@ -364,9 +506,14 @@
         else if (sym.disorient) line = `${nm(R)} queda desorientad${ao(R.f)} unos segundos (≈${rep.ringRec} s)`;
         else line = `${nm(R)} aguanta bien el golpe`;
 
+        const comm = buildCommentary(S, R, { rep, fouls, tactic, outcome, dmgBeforeS, weightDiff: R.f.weight - S.f.weight, heightDiff: R.f.height - S.f.height }, rng);
+        const postOdds = outcome.kind !== 'continue'
+          ? { win: outcome.winner === 0 ? [100, 0] : [0, 100], ko: outcome.winner === 0 ? [outcome.kind === 'KO' || outcome.kind.startsWith('TKO') ? 100 : 0, 0] : [0, outcome.kind === 'KO' || outcome.kind.startsWith('TKO') ? 100 : 0], odds: outcome.winner === 0 ? [1.0, 99] : [99, 1.0] }
+          : estimateOdds(P, { rem: remSlaps, scoreDiff: scoreDiff0 + (ded[1] - ded[0]) * 3, fouls: [P[0].fouls, P[1].fouls] });
         ev.push({
           type: 'slap', n, round: r, k, totalSlaps: rounds * 2, striker: si, receiver: ri, loc: loc.label, locId: loc.id,
-          side, windQ, windTxt, brace, club, step, flinch, fouls, report: rep, setup, check, recov,
+          side, windQ, windTxt, brace, club, step, flinch, fouls, tactic, report: rep, setup, check, recov,
+          odds: postOdds, commentary: comm.commentary, crowd: comm.crowd,
           headline: `${fmt(rep.force)} N · ${fmt(rep.aLin)} g · conmoción ${fmt(rep.concRisk)} %`,
           text: `${nm(S)} golpea a ${nm(R)} en ${loc.label} (${side}) tras ${windTxt}: ${line}.`,
           outcome, dmgBefore, state: snap()
@@ -387,6 +534,7 @@
           a -= ded[0]; b -= ded[1];
           cards.push([a, b]);
         }
+        cards.forEach((c) => { scoreDiff0 += c[0] - c[1]; });
         ev.push({ type: 'round', round: r, cards, ded, text: roundText(P, cards, r, ded), state: snap() });
       }
     }
@@ -484,5 +632,5 @@
     };
   }
 
-  return { simulateFight, faceOf, nominalSlap, normalize, derive, anthro, DERIVED, makeRng, LIMITS, EXP_LABELS, fmt, newState, physics, LOCS };
+  return { simulateFight, faceOf, nominalSlap, estimateOdds, TACTICS, normalize, derive, anthro, DERIVED, makeRng, LIMITS, EXP_LABELS, fmt, newState, physics, LOCS };
 });
