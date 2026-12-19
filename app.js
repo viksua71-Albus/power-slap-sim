@@ -986,6 +986,11 @@
         </div>
       </div>
       <div class="bulk-foot">
+        <div class="bulk-tour" id="bulk-tour">
+          <label><input type="checkbox" id="bulk-auto-t" checked> <b>🏆 Crear torneo por eliminatorias automáticamente al guardar</b></label>
+          <select id="bulk-t-order" aria-label="Cruces"><option value="random">Cruces aleatorios</option><option value="list">Por orden de lista</option></select>
+          <span class="muted" id="bulk-t-note"></span>
+        </div>
         <div class="bulk-mode" role="radiogroup" aria-label="Modo de guardado">
           <label><input type="radio" name="bulk-mode" value="append" checked> Añadir a la biblioteca actual</label>
           <label><input type="radio" name="bulk-mode" value="replace"> Reemplazar toda la biblioteca</label>
@@ -1001,7 +1006,7 @@
     const ta = $('#bulk-text');
     let tmr = null;
     ta.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(runBulk, 150); });
-    $$('#bulk-dlg input[name=bulk-mode], #bulk-dlg input[name=bulk-sex]').forEach((r) => r.addEventListener('change', runBulk));
+    $$('#bulk-dlg input[name=bulk-mode], #bulk-dlg input[name=bulk-sex], #bulk-auto-t, #bulk-t-order').forEach((r) => r.addEventListener('change', runBulk));
     runBulk();
     ta.focus();
   }
@@ -1034,19 +1039,25 @@
     const btn = $('#bulk-save');
     btn.disabled = !n;
     btn.classList.toggle('danger', mode === 'replace');
-    btn.textContent = n ? `💾 Guardar ${n === 1 ? 'el perfil' : `los ${n} perfiles`}${mode === 'replace' ? ' (reemplazar)' : ''}` : '💾 Guardar';
+    const at = $('#bulk-auto-t'), canT = n >= 2;
+    at.disabled = !canT; $('#bulk-t-order').disabled = !canT || !at.checked;
+    const autoT = canT && at.checked;
+    if (autoT) { const P = Math.pow(2, Math.ceil(Math.log2(n))), B = P - n; $('#bulk-t-note').textContent = `Cuadro de ${P}: ${n - B} en primera ronda${B ? `, ${B} pase${B === 1 ? '' : 's'} directo${B === 1 ? '' : 's'}` : ''} · ${n - 1} combates${T ? ' · sustituye al torneo actual' : ''}`; }
+    else $('#bulk-t-note').textContent = canT ? '' : 'Necesitas al menos 2 perfiles válidos para un torneo.';
+    btn.textContent = !n ? '💾 Guardar' : autoT ? `🏆 Guardar ${n} perfiles y crear torneo` : `💾 Guardar ${n === 1 ? 'el perfil' : `los ${n} perfiles`}${mode === 'replace' ? ' (reemplazar)' : ''}`;
   }
   async function saveBulk() {
     if (!bulkRes || !bulkRes.rows.length) return;
     const mode = bulkMode(), rows = bulkRes.rows;
+    const at = $('#bulk-auto-t'), autoT = rows.length >= 2 && at && at.checked, tOrder = $('#bulk-t-order') ? $('#bulk-t-order').value : 'random';
     const st = CAR.snapshot();
     let fightersList = mode === 'replace' ? [] : st.fighters;
     const byName = new Map(fightersList.map((c) => [c.data.name.trim().toLowerCase(), c]));
-    let added = 0, updated = 0;
+    let added = 0, updated = 0; const imported = [];
     rows.forEach((r) => {
       const k = r.data.name.trim().toLowerCase(), ex = byName.get(k);
-      if (ex) { ex.data = norm(r.data); updated++; }
-      else { const c = newProfile(r.data); c.created = st.day || 1; fightersList.push(c); byName.set(k, c); added++; }
+      if (ex) { ex.data = norm(r.data); updated++; imported.push(ex.id); }
+      else { const c = newProfile(r.data); c.created = st.day || 1; fightersList.push(c); byName.set(k, c); added++; imported.push(c.id); }
     });
     const t0 = performance.now();
     CAR.load({ day: mode === 'replace' ? 1 : st.day, fighters: fightersList });
@@ -1059,6 +1070,14 @@
       ? `✅ Biblioteca reemplazada: ${plural(added, 'perfil guardado', 'perfiles guardados')}.`
       : `✅ Carga masiva completada: ${plural(added, 'perfil nuevo', 'perfiles nuevos')}${updated ? ` y ${plural(updated, 'perfil actualizado', 'perfiles actualizados')}` : ''}.`;
     closeBulk();
+    if (autoT) {
+      const list = imported.map((id) => CAR.get(id)).filter(Boolean).map((c) => ({ name: c.data.name, data: norm(c.data), careerId: c.id }));
+      createTourneyFrom(list, tOrder);
+      try { await DB.setMeta('tournament', T); } catch (e) { /* ignorar */ }
+      libMsg(msg + ` 🏆 Torneo de ${list.length} creado.`);
+      show('tourney');
+      return;
+    }
     libMsg(msg);
     const lib = $('#library'); if (lib) lib.scrollIntoView({ block: 'start' });
   }
@@ -1162,7 +1181,7 @@
         fighters = obj.corners.f.map(restoreDraft);
         links = (obj.corners.l || [null, null]).slice(0, 2);
       }
-      T = obj.tournament && typeof obj.tournament === 'object' ? obj.tournament : null;
+      T = obj.tournament && typeof obj.tournament === 'object' ? upgradeT(obj.tournament) : null;
     } else {
       const byId = new Map(cur.fighters.map((c) => [c.id, c]));
       incoming.forEach((c) => { if (byId.has(c.id)) { byId.set(c.id, c); updated++; } else { byId.set(c.id, c); added++; } });
@@ -1225,98 +1244,186 @@
   }
   $('#import-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; handleImportFile(f); });
 
-  /* ---------- Modo torneo ---------- */
+  /* ---------- Modo torneo (v3.6: cuadro de cualquier tamaño, pases directos, simulación instantánea) ---------- */
   let T = null;
   const saveT = () => { DB.setMeta('tournament', T).catch(() => { /* sin persistencia */ }); };
-  let tSel = new Set(), tSize = 4, tAbort = false;
+  let tSel = new Set(), tSize = 'all', tAbort = false;
   function candidates() {
     return CAR.list().map((c) => ({ key: 'c:' + c.id, name: c.data.name, data: norm(c.data), careerId: c.id, susp: CAR.suspendedDays(c), sub: `Carrera ${c.w}-${c.l}-${c.d} · daño ${fmt(c.damage)} %` }));
   }
-  const roundName = (n, r) => { const left = n - r; return left === 1 ? 'Final' : left === 2 ? 'Semifinales' : left === 3 ? 'Cuartos de final' : 'Ronda ' + (r + 1); };
+  // Nombre de la ronda según las plazas que quedan en ella
+  const slotName = (s) => (s === 2 ? 'Final' : s === 4 ? 'Semifinales' : s === 8 ? 'Cuartos' : s === 16 ? 'Octavos' : s === 32 ? 'Dieciseisavos' : 'Ronda de ' + s);
+  const roundName = (r) => (T ? slotName(T.P / Math.pow(2, r)) : '');
+  const realOf = (rd) => rd.filter((m) => !m.bye);
+  // Migra torneos guardados por versiones anteriores (4/8 sin pases directos)
+  function upgradeT(t) {
+    if (!t || !t.rounds) return null;
+    if (!t.P) { t.P = t.rounds[0].length * 2; t.total = t.entrants.length - 1; }
+    return t;
+  }
   function tooFewMsg(n, apt) {
     const total = CAR.list().length, susp = total - apt, falta = n - total;
     const perfil = (k) => `${k} perfil${k === 1 ? '' : 'es'}`;
-    let t = `⚠️ Para un torneo de ${n} luchadores necesitas ${n} perfiles guardados. Ahora tienes ${perfil(total)} en tu biblioteca`;
+    let t = `⚠️ Para un torneo de ${n} luchadores necesitas ${n} perfiles aptos. Ahora tienes ${perfil(total)} en tu biblioteca`;
     if (susp > 0) t += `, pero ${susp === 1 ? '1 está suspendido' : susp + ' están suspendidos'} por el médico (${apt} apto${apt === 1 ? '' : 's'})`;
     t += '. ';
-    if (falta > 0) t += `Crea ${perfil(falta)} más: rellena la ficha en la pestaña «Competidores» y pulsa «🥊 ¡Empezar combate!» (los perfiles se guardan solos en tu biblioteca). `;
+    if (falta > 0) t += `Añade ${perfil(falta)} más con «📥 Carga masiva» o rellenando la ficha en «Competidores». `;
     if (susp > 0) t += `${falta > 0 ? 'Además, d' : 'D'}escansa en «Carrera» para que ${susp === 1 ? 'el suspendido pueda' : 'los suspendidos puedan'} competir.`;
     return t.trim();
   }
+  // Crea el cuadro con cualquier N >= 2. P = 2^ceil(log2 N); P-N pases directos repartidos por la primera ronda.
+  function buildTourney(list, order) {
+    const picked = list.slice();
+    if (order !== 'list') for (let i = picked.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [picked[i], picked[j]] = [picked[j], picked[i]]; }
+    const N = picked.length; if (N < 2) return null;
+    const P = Math.pow(2, Math.ceil(Math.log2(N))), half = P / 2, B = P - N;
+    const entrants = picked.map((p) => ({ name: p.name, data: p.data, careerId: p.careerId, carry: { damage: p.careerId && CAR.get(p.careerId) ? CAR.get(p.careerId).damage : 0 } }));
+    const byeAt = new Set(); for (let k = 0; k < B; k++) byeAt.add(Math.floor((k * half) / B));
+    const rounds = []; let e = 0;
+    rounds.push(Array.from({ length: half }, (_, i) => {
+      if (byeAt.has(i)) { const a = e++; return { a, b: null, bye: true, winner: a, method: 'Pase directo' }; }
+      const a = e++, b = e++; return { a, b, winner: null, method: null };
+    }));
+    for (let n = half / 2; n >= 1; n /= 2) rounds.push(Array.from({ length: n }, () => ({ a: null, b: null, winner: null, method: null })));
+    const t = { v: 2, size: N, P, entrants, rounds, champion: null, total: N - 1, created: Date.now() };
+    if (rounds.length === 1 && false) return t;
+    rounds[0].forEach((m, mi) => { if (m.bye) advance(t, 0, mi, m.winner); });
+    return t;
+  }
+  function advance(t, r, mi, w) {
+    if (r + 1 < t.rounds.length) { const nx = t.rounds[r + 1][Math.floor(mi / 2)]; if (mi % 2 === 0) nx.a = w; else nx.b = w; }
+    else t.champion = w;
+  }
+  function createTourneyFrom(list, order) { T = buildTourney(list, order); tAbort = false; saveT(); return T; }
+  function playedCount() { return T ? T.rounds.reduce((s, rd) => s + rd.filter((m) => !m.bye && m.winner != null).length, 0) : 0; }
+  function readyMatches() {
+    const out = []; if (!T) return out;
+    T.rounds.forEach((rd, r) => rd.forEach((m, mi) => { if (m.winner == null && m.a != null && m.b != null) out.push({ r, mi, m }); }));
+    return out;
+  }
+  function nextMatch() { const x = readyMatches(); return x.length ? x[0] : null; }
+  function currentRound() { const n = nextMatch(); return n ? n.r : null; }
+
   function renderTourney() {
     const host = $('#tourney');
     if (!T) {
-      const cs = candidates();
+      const cs = candidates(), aptList = cs.filter((c) => !c.susp), apt = aptList.length;
       const ids = new Set(cs.map((c) => c.key)); [...tSel].forEach((k) => { if (!ids.has(k)) tSel.delete(k); });
-      const apt = cs.filter((c) => !c.susp).length;
-      const few = apt < tSize;
-      host.innerHTML = `<div class="panel"><h2>🏆 Nuevo torneo</h2>
-        <p class="muted" style="margin-top:0">Elige ${tSize} luchadores de tu biblioteca de perfiles. Los combates se disputan uno a uno con la misma reproducción en tiempo real; el daño se arrastra durante el torneo. La final es a 5 rondas.</p>
-        <div class="opt-grid"><label class="field"><span>Tamaño del cuadro</span><select id="t-size"><option value="4" ${tSize === 4 ? 'selected' : ''}>4 luchadores</option><option value="8" ${tSize === 8 ? 'selected' : ''}>8 luchadores</option></select></label>
-        <div class="field"><span>Seleccionados</span><div style="min-height:44px;display:flex;align-items:center;font-size:1.2rem;font-weight:800" id="t-count">${tSel.size} / ${tSize}</div></div></div>
-        ${few ? `<div class="errmsg" id="t-few" role="alert">${tooFewMsg(tSize, apt)}</div>` : ''}
-        ${cs.length ? `<div class="cand">${cs.map((c) => `<label class="${c.susp ? 'dis' : ''}"><input type="checkbox" value="${esc(c.key)}" ${tSel.has(c.key) ? 'checked' : ''} ${c.susp ? 'disabled' : ''}><span><b>${esc(c.name)}</b><small>${esc(c.sub)}${c.susp ? ' · ⛔ suspendido ' + c.susp + ' días' : ''}</small></span></label>`).join('')}</div>` : ''}
-        <div class="controls">${few ? '<button class="btn" id="t-goto" type="button">✏️ Ir a crear perfiles</button>' : ''}<button class="btn primary" id="t-create" type="button" ${tSel.size === tSize && !few ? '' : 'disabled'}>🏁 Crear torneo</button></div></div>`;
-      $('#t-size').addEventListener('change', (e) => { tSize = +e.target.value; while (tSel.size > tSize) tSel.delete([...tSel].pop()); renderTourney(); });
+      const all = tSize === 'all', need = all ? Math.max(2, apt) : tSize;
+      const few = all ? apt < 2 : apt < tSize;
+      const sizes = [4, 8, 16, 32].map((n) => `<option value="${n}" ${tSize === n ? 'selected' : ''}>${n} luchadores (elegir)</option>`).join('');
+      host.innerHTML = `<div class="panel"><h2>🏆 Nuevo torneo por eliminatorias</h2>
+        <p class="muted" style="margin-top:0">Cuadro de cualquier tamaño: si el número no es potencia de 2, algunos pasan directamente a la segunda ronda («Pase directo»). El daño se arrastra durante el torneo. La final es a 5 rondas.</p>
+        <div class="opt-grid"><label class="field"><span>Participantes</span><select id="t-size"><option value="all" ${all ? 'selected' : ''}>Todos los aptos (${apt})</option>${sizes}</select></label>
+        <label class="field"><span>Cruces</span><select id="t-order"><option value="random">Cruces aleatorios</option><option value="list">Por orden de lista</option></select></label>
+        ${all ? '' : `<div class="field"><span>Seleccionados</span><div style="min-height:44px;display:flex;align-items:center;font-size:1.2rem;font-weight:800" id="t-count">${tSel.size} / ${tSize}</div></div>`}</div>
+        ${few ? `<div class="errmsg" id="t-few" role="alert">${tooFewMsg(need, apt)}</div>` : ''}
+        ${!all && cs.length ? `<div class="cand">${cs.map((c) => `<label class="${c.susp ? 'dis' : ''}"><input type="checkbox" value="${esc(c.key)}" ${tSel.has(c.key) ? 'checked' : ''} ${c.susp ? 'disabled' : ''}><span><b>${esc(c.name)}</b><small>${esc(c.sub)}${c.susp ? ' · ⛔ suspendido ' + c.susp + ' días' : ''}</small></span></label>`).join('')}</div>` : ''}
+        <div class="controls">${few ? '<button class="btn" id="t-goto" type="button">✏️ Ir a crear perfiles</button>' : ''}<button class="btn primary" id="t-create" type="button" ${few || (!all && tSel.size !== tSize) ? 'disabled' : ''}>🏁 Crear torneo${all && !few ? ` de ${apt}` : ''}</button></div></div>`;
+      $('#t-size').addEventListener('change', (e) => { tSize = e.target.value === 'all' ? 'all' : +e.target.value; if (tSize !== 'all') while (tSel.size > tSize) tSel.delete([...tSel].pop()); renderTourney(); });
       $$('#tourney .cand input').forEach((inp) => inp.addEventListener('change', () => {
         if (inp.checked) { if (tSel.size >= tSize) { inp.checked = false; return; } tSel.add(inp.value); } else tSel.delete(inp.value);
         $('#t-count').textContent = `${tSel.size} / ${tSize}`; $('#t-create').disabled = tSel.size !== tSize;
       }));
       const go = $('#t-goto'); if (go) go.addEventListener('click', () => show('setup'));
-      $('#t-create').addEventListener('click', createTourney);
+      $('#t-create').addEventListener('click', () => {
+        const order = $('#t-order').value;
+        const list = tSize === 'all' ? aptList : [...tSel].map((k) => cs.find((c) => c.key === k)).filter(Boolean);
+        if (list.length < 2 || (tSize !== 'all' && list.length !== tSize)) return;
+        createTourneyFrom(list, order); renderTourney();
+      });
       return;
     }
-    const nR = T.rounds.length;
-    const next = nextMatch();
+    const nR = T.rounds.length, next = nextMatch(), cr = currentRound();
     const ent = (k) => (k == null ? null : T.entrants[k]);
-    host.innerHTML = `${T.champion != null ? `<div class="champ">🏆 Campeón${T.entrants[T.champion].data.sex === 'F' ? 'a' : ''} del torneo: ${esc(T.entrants[T.champion].name)}</div>` : ''}
+    const done = playedCount(), pct = T.total ? Math.round((100 * done) / T.total) : 100;
+    const byes = T.rounds[0].filter((m) => m.bye).length;
+    host.innerHTML = `${T.champion != null ? `<div class="champ" id="t-champ">🏆 Campeón${T.entrants[T.champion].data.sex === 'F' ? 'a' : ''} del torneo: ${esc(T.entrants[T.champion].name)}</div>` : ''}
       <div class="panel"><div class="car-head"><h2 style="margin:0">🏆 Torneo de ${T.size} luchadores</h2>
-        <div class="controls" style="margin:0">${next ? `<button class="btn primary" id="t-play" type="button">▶ Jugar ${esc(roundName(nR, next.r).toLowerCase())}: ${esc(ent(next.m.a).name)} vs ${esc(ent(next.m.b).name)}</button>` : ''}
+        <div class="controls" style="margin:0">${next ? `<button class="btn primary" id="t-play" type="button">▶ Jugar siguiente combate: ${esc(ent(next.m.a).name)} vs ${esc(ent(next.m.b).name)}</button>
+          <button class="btn" id="t-simr" type="button">⚡ Simular ronda actual</button><button class="btn" id="t-sima" type="button">⚡ Simular torneo entero</button>` : ''}
         <button class="btn ghost" id="t-abort" type="button">${tAbort ? '⚠ Confirmar: abandonar' : (T.champion != null ? '🆕 Nuevo torneo' : '✖ Abandonar torneo')}</button></div></div>
-        <div class="bracket" style="margin-top:12px">${T.rounds.map((rd, r) => `<div class="bcol"><h3>${roundName(nR, r)}</h3><div class="ms">${rd.map((m) => {
-          const isNext = next && next.m === m;
-          const row = (k) => { const e = ent(k); if (!e) return `<div class="p"><span class="muted">Por decidir</span></div>`; const st = m.winner == null ? '' : m.winner === k ? 'w' : 'l'; return `<div class="p ${st}"><span>${esc(e.name)}</span><span class="dm">${fmt(e.carry.damage || 0)} %</span></div>`; };
-          return `<div class="match ${isNext ? 'next' : ''}">${row(m.a)}${row(m.b)}${m.method ? `<div class="mm">${esc(m.method)}</div>` : ''}</div>`;
+        <div class="t-prog"><div class="t-prog-txt" id="t-prog-txt">Combates: ${done} / ${T.total} · ${T.champion != null ? 'Torneo terminado' : 'Ronda actual: ' + roundName(cr)}${byes ? ` · ${byes} pase${byes === 1 ? '' : 's'} directo${byes === 1 ? '' : 's'} a ${roundName(1)}` : ''}</div><div class="mini"><i style="width:${pct}%;background:var(--accent)"></i></div></div>
+        <div class="bracket big-bracket" style="margin-top:12px">${T.rounds.map((rd, r) => `<div class="bcol ${r === cr ? 'cur' : ''}"><h3>${roundName(r)} <small>(${realOf(rd).length})</small></h3><div class="ms">${rd.map((m, mi) => {
+          const isNext = next && next.m === m, ready = m.winner == null && m.a != null && m.b != null;
+          const row = (k) => { const e = ent(k); if (!e) return `<div class="p"><span class="muted">${m.bye ? 'Pase directo' : 'Por decidir'}</span></div>`; const st = m.winner == null ? '' : m.winner === k ? 'w' : 'l'; return `<div class="p ${st}"><span class="pn" title="${esc(e.name)}">${esc(e.name)}</span><span class="dm">${fmt(e.carry.damage || 0)} %</span></div>`; };
+          if (m.bye) return `<div class="match bye">${row(m.a)}<div class="mm bye-tag">⏭ Pase directo</div></div>`;
+          const insp = m.winner != null && m.seed != null;
+          return `<div class="match ${isNext ? 'next' : ''} ${insp ? 'insp' : ''}" ${insp ? `data-insp="${r}:${mi}" title="Ver resumen médico"` : ''}>${row(m.a)}${row(m.b)}${m.method ? `<div class="mm">${esc(m.method)}${insp ? ' · 🔍 ver' : ''}</div>` : ''}${ready ? `<button class="btn small t-mplay" data-play="${r}:${mi}" type="button">▶ Jugar</button>` : ''}</div>`;
         }).join('')}</div></div>`).join('')}</div>
-        <p class="muted" style="font-size:.78rem;margin:8px 0 0">El % junto a cada nombre es el daño acumulado que arrastra en el torneo.</p></div>`;
-    const play = $('#t-play'); if (play) play.addEventListener('click', playTourneyMatch);
+        <p class="muted" style="font-size:.78rem;margin:8px 0 0">El % junto a cada nombre es el daño acumulado que arrastra en el torneo. Pulsa un combate terminado para ver su resumen médico.</p></div>`;
+    const play = $('#t-play'); if (play) play.addEventListener('click', () => playTourneyMatch());
+    const sr = $('#t-simr'); if (sr) sr.addEventListener('click', () => simulateRest(true));
+    const sa = $('#t-sima'); if (sa) sa.addEventListener('click', () => simulateRest(false));
+    $$('#tourney [data-play]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const [r, mi] = b.dataset.play.split(':').map(Number); playTourneyMatch(r, mi); }));
+    $$('#tourney [data-insp]').forEach((b) => b.addEventListener('click', () => { const [r, mi] = b.dataset.insp.split(':').map(Number); inspectMatch(r, mi); }));
     $('#t-abort').addEventListener('click', () => { if (T.champion != null || tAbort) { T = null; tAbort = false; tSel.clear(); saveT(); } else tAbort = true; renderTourney(); });
   }
-  function createTourney() {
-    const cs = candidates(), picked = [...tSel].map((k) => cs.find((c) => c.key === k)).filter(Boolean);
-    if (picked.length !== tSize) return;
-    for (let i = picked.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [picked[i], picked[j]] = [picked[j], picked[i]]; }
-    const entrants = picked.map((p) => ({ name: p.name, data: p.data, careerId: p.careerId, carry: { damage: p.careerId && CAR.get(p.careerId) ? CAR.get(p.careerId).damage : 0 } }));
-    const rounds = []; let n = tSize / 2;
-    rounds.push(Array.from({ length: n }, (_, i) => ({ a: 2 * i, b: 2 * i + 1, winner: null, method: null })));
-    while (n > 1) { n /= 2; rounds.push(Array.from({ length: n }, () => ({ a: null, b: null, winner: null, method: null }))); }
-    T = { size: tSize, entrants, rounds, champion: null }; tAbort = false; saveT(); renderTourney();
-  }
 
-  function nextMatch() {
-    if (!T) return null;
-    for (let r = 0; r < T.rounds.length; r++) for (let m = 0; m < T.rounds[r].length; m++) { const x = T.rounds[r][m]; if (x.winner == null && x.a != null && x.b != null) return { r, mi: m, m: x }; }
-    return null;
+  const cp = (o) => JSON.parse(JSON.stringify(o || {}));
+  function matchOpts(r, mi) {
+    const m = T.rounds[r][mi], A = T.entrants[m.a], B = T.entrants[m.b];
+    return { m, A, B, rounds: r === T.rounds.length - 1 ? 5 : 3, init: [cp(A.carry), cp(B.carry)] };
   }
-  function playTourneyMatch() {
-    const nm = nextMatch(); if (!nm) return; AUD.unlock();
-    const A = T.entrants[nm.m.a], B = T.entrants[nm.m.b];
-    const final = nm.r === T.rounds.length - 1;
-    beginFight({ a: A.data, b: B.data, rounds: final ? 5 : 3, init: [A.carry, B.carry], mustWin: true,
-      ctx: { mode: 'tourney', r: nm.r, mi: nm.mi, label: `Torneo · ${roundName(T.rounds.length, nm.r)}`, careerIds: [A.careerId, B.careerId] } });
+  function playTourneyMatch(r, mi) {
+    if (!T) return;
+    if (r == null) { const nm = nextMatch(); if (!nm) return; r = nm.r; mi = nm.mi; }
+    const m = T.rounds[r] && T.rounds[r][mi]; if (!m || m.winner != null || m.a == null || m.b == null) return;
+    AUD.unlock();
+    const o = matchOpts(r, mi);
+    beginFight({ a: o.A.data, b: o.B.data, rounds: o.rounds, init: o.init, mustWin: true,
+      ctx: { mode: 'tourney', r, mi, label: `Torneo · ${roundName(r)}`, careerIds: [o.A.careerId, o.B.careerId], tInit: cp(o.init), tRounds: o.rounds } });
+  }
+  // Registra el resultado de un combate del torneo (en vivo o simulado)
+  function recordMatch(r, mi, ev, meta) {
+    const m = T.rounds[r] && T.rounds[r][mi]; if (!m || m.winner != null) return false;
+    const ids = [m.a, m.b], wIdx = ev.result.winner === 1 ? 1 : 0, label = `Torneo · ${roundName(r)}`;
+    m.winner = ids[wIdx]; m.method = ev.result.method; m.seed = meta.seed; m.init = meta.init; m.rounds = meta.rounds;
+    ids.forEach((k, i) => {
+      T.entrants[k].carry = ev.summary[i].carry;
+      const cid = T.entrants[k].careerId; if (cid && CAR.get(cid)) CAR.applyFight(cid, ev.summary[i], ev.result, i, T.entrants[ids[1 - i]].name, label);
+    });
+    advance(T, r, mi, m.winner);
+    return true;
   }
   function tourneyResult(ev) {
     if (!T) return;
-    const m = T.rounds[fightCtx.r] && T.rounds[fightCtx.r][fightCtx.mi]; if (!m || m.winner != null) return;
-    const ids = [m.a, m.b], wIdx = ev.result.winner === 1 ? 1 : 0;
-    m.winner = ids[wIdx]; m.method = ev.result.method;
-    ids.forEach((k, i) => {
-      T.entrants[k].carry = ev.summary[i].carry;
-      const cid = T.entrants[k].careerId; if (cid) CAR.applyFight(cid, ev.summary[i], ev.result, i, T.entrants[ids[1 - i]].name, fightCtx.label);
-    });
-    if (fightCtx.r + 1 < T.rounds.length) { const nx = T.rounds[fightCtx.r + 1][Math.floor(fightCtx.mi / 2)]; if (fightCtx.mi % 2 === 0) nx.a = m.winner; else nx.b = m.winner; }
-    else T.champion = m.winner;
+    recordMatch(fightCtx.r, fightCtx.mi, ev, { seed: sim.seed, init: fightCtx.tInit || cp(sim.init), rounds: fightCtx.tRounds || (fightCtx.r === T.rounds.length - 1 ? 5 : 3) });
     saveT();
+  }
+  // ⚡ Simula al instante la ronda actual (onlyRound) o todo lo que queda
+  function simulateRest(onlyRound) {
+    if (!T) return 0;
+    const cr = currentRound(); if (cr == null) return 0;
+    const t0 = performance.now(); let n = 0; const logs = [];
+    const sinkOff = CAR.setSink ? null : null; void sinkOff;
+    for (;;) {
+      const nm = nextMatch(); if (!nm || (onlyRound && nm.r !== cr)) break;
+      const o = matchOpts(nm.r, nm.mi), seed = (Math.random() * 2 ** 31) >>> 0;
+      const s = SIM.simulateFight(o.A.data, o.B.data, { rounds: o.rounds, seed, init: cp(o.init), mustWin: true });
+      const ev = s.events[s.events.length - 1];
+      recordMatch(nm.r, nm.mi, ev, { seed: s.seed != null ? s.seed : seed, init: o.init, rounds: o.rounds });
+      logs.push({ id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + n, ts: Date.now(), day: CAR.day, mode: 'tourney', ctx: `Torneo · ${roundName(nm.r)} (simulado)`, seed,
+        fighters: [o.A, o.B].map((x) => ({ id: x.careerId || null, name: x.name })), result: { winner: ev.result.winner, method: ev.result.method, text: ev.result.text },
+        damage: ev.summary.map((x) => Math.round(x.damage)), suspension: ev.summary.map((x) => x.suspensionDays) });
+      n++;
+    }
+    logs.forEach((f) => DB.addFight(f));
+    saveT();
+    window.__psim.lastSimMs = Math.round(performance.now() - t0);
+    renderTourney(); renderLibrary(); renderCareer();
+    return n;
+  }
+  // 🔍 Reabre el resumen médico de un combate terminado (se reproduce con la misma semilla)
+  function inspectMatch(r, mi) {
+    const m = T.rounds[r][mi]; if (!m || m.seed == null) return;
+    const A = T.entrants[m.a], B = T.entrants[m.b];
+    runId++;
+    sim = SIM.simulateFight(A.data, B.data, { rounds: m.rounds || 3, seed: m.seed, init: cp(m.init), mustWin: true });
+    sim.init = m.init || []; sim.applied = true; finished = true;
+    fightCtx = { mode: 'tourney', r, mi, label: `Torneo · ${roundName(r)}`, careerIds: [A.careerId, B.careerId], inspect: true };
+    const ev = sim.events[sim.events.length - 1];
+    renderSummary(ev); show('summary');
   }
 
 
@@ -1472,7 +1579,7 @@
     CAR.load(careerState);
     CAR.setSink((st) => DB.saveCareer(st));
     CAR.touch();
-    T = tour && typeof tour === 'object' && Array.isArray(tour.rounds) ? tour : null;
+    T = tour && typeof tour === 'object' && Array.isArray(tour.rounds) ? upgradeT(tour) : null;
     if (!cornersDirty && corners && Array.isArray(corners.f) && corners.f.length === 2) {
       fighters = corners.f.map(restoreDraft);
       links = (corners.l || [null, null]).slice(0, 2).map((id) => (id && CAR.get(id) ? id : null));
@@ -1486,5 +1593,5 @@
   /* ---------- Inicio ---------- */
   renderForms(); renderCompare(); renderLibrary();
   const ready = boot();
-  window.__psim = { ready, get sim() { return sim; }, timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
+  window.__psim = { ready, get sim() { return sim; }, get T() { return T; }, buildTourney, timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
 })();

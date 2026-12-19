@@ -1,6 +1,6 @@
 /* Service worker sencillo: caché offline de la app (rutas relativas, válido para GitHub Pages) */
-const CACHE = 'power-slap-sim-v3.5';
-const ASSETS = ['./', './index.html', './styles.css?v=3.5', './sim.js?v=3.5', './faces.js?v=3.5', './audio.js?v=3.5', './db.js?v=3.5', './career.js?v=3.5', './bulk.js?v=3.5', './app.js?v=3.5', './manifest.json',
+const CACHE = 'power-slap-sim-v3.6';
+const ASSETS = ['./', './index.html', './styles.css?v=3.6', './sim.js?v=3.6', './faces.js?v=3.6', './audio.js?v=3.6', './db.js?v=3.6', './career.js?v=3.6', './bulk.js?v=3.6', './app.js?v=3.6', './manifest.json',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,7 +15,9 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   // Red primero para HTML (para recibir actualizaciones), caché primero para el resto
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put('./index.html', cp)); return r; })
+    // cache: 'no-cache' → el navegador revalida el HTML con GitHub Pages en cada recarga (sin esperar su caché de 10 min).
+    // Se usa la URL porque una petición «navigate» no admite opciones extra.
+    e.respondWith(fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put('./index.html', cp)); return r; })
       .catch(() => caches.match('./index.html')));
     return;
   }

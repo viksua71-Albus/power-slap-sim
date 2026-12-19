@@ -394,3 +394,19 @@ dialog.bulk-dlg[open]{display:flex}
 #huds{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#huds>.hud{min-width:0}
 .lib-table td.nm,.bulk-table td.nm{display:table-cell}
 select{max-width:100%;text-overflow:ellipsis}
+
+/* v3.6 — torneos grandes */
+.bulk-tour{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 12px;border:1px solid #8a6d12;background:rgba(138,109,18,.12);border-radius:8px;margin-bottom:8px;width:100%}
+.bulk-tour label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.bulk-tour select{min-height:34px}
+.t-prog{margin-top:10px}.t-prog-txt{font-weight:700;margin-bottom:4px}
+.big-bracket{grid-auto-columns:230px;max-height:68vh;overflow:auto;align-items:stretch}
+.big-bracket .bcol h3{position:sticky;top:0;background:var(--bg1,#141a26);z-index:1;padding:4px 0;margin:0 0 6px}
+.big-bracket .bcol.cur h3{color:var(--accent)}
+.big-bracket .match{position:relative}
+.big-bracket .match .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px;display:inline-block}
+.match.bye{opacity:.75;border-style:dashed}
+.match .bye-tag{color:#6fb3ff}
+.match.insp{cursor:pointer}.match.insp:hover{outline:1px solid var(--accent)}
+.t-mplay{margin-top:6px;width:100%}
+#t-champ{font-size:1.6rem}
