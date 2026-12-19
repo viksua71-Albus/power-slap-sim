@@ -877,7 +877,9 @@
       const id = el.dataset.id;
       el.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
         const a = b.dataset.a, c = CAR.get(id); if (!c) return;
+        if (a === 'lock') { CAR.setProtected(id, !c.protected); delArm = null; libMsg(c.protected ? `🔒 «${c.data.name}» protegido: no se borrará al reemplazar la biblioteca.` : `🔓 «${c.data.name}» desprotegido.`); renderLibrary(); renderCareer(); return; }
         if (a === 'del') {
+          if (c.protected) { libMsg(`🔒 «${c.data.name}» está protegido. Desbloquea 🔒 para eliminar.`, true); return; }
           if (delArm === id) { delArm = null; deleteProfile(id); libMsg(`🗑 Perfil «${c.data.name}» eliminado.`); }
           else { delArm = id; renderLibrary(); renderCareer(); }
           return;
@@ -896,18 +898,21 @@
   const fold = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function libRow(c) {
     const d = c.data, sd = CAR.suspendedDays(c);
-    return `<tr class="lrow ${sd ? 'is-susp' : ''}" data-id="${c.id}" data-q="${esc(fold(d.name + ' ' + (d.sex === 'F' ? 'femenino mujer' : 'masculino hombre')))}">
-      <td class="nm"><b>${esc(d.name)}</b></td><td>${d.sex === 'F' ? 'F' : 'M'}</td><td>${d.age}</td><td>${fmt(d.height)}</td><td>${fmt(d.weight, 1)}</td>
+    const pr = c.protected === true;
+    return `<tr class="lrow ${sd ? 'is-susp' : ''} ${pr ? 'is-prot' : ''}" data-id="${c.id}" data-q="${esc(fold(d.name + ' ' + (d.sex === 'F' ? 'femenino mujer' : 'masculino hombre')))}">
+      <td class="nm">${pr ? '<span class="prot-badge" title="Perfil protegido">🔒</span> ' : ''}<b>${esc(d.name)}</b></td><td>${d.sex === 'F' ? 'F' : 'M'}</td><td>${d.age}</td><td>${fmt(d.height)}</td><td>${fmt(d.weight, 1)}</td>
       <td class="calc-td">${fmt(d.neck, 1)}</td><td class="calc-td">${fmt(d.reach, 1)}</td><td class="calc-td">${fmt(d.handLen, 1)}</td>
       <td>${c.w}-${c.l}-${c.d}</td><td>${sd ? `<span class="lv3">⛔ ${sd} d</span>` : '<span class="lv0">✅ Apt' + ao(d) + '</span>'}</td>
       <td class="acts-td"><button class="btn small" data-a="red" type="button" title="Poner en la esquina roja">🔴 Roja</button>
         <button class="btn small" data-a="blue" type="button" title="Poner en la esquina azul">🔵 Azul</button>
-        <button class="btn small ghost" data-a="del" type="button">${delArm === c.id ? '⚠ Confirmar' : '🗑'}</button></td></tr>`;
+        <button class="btn small ${pr ? 'prot-on' : 'ghost'}" data-a="lock" type="button" title="${pr ? 'Protegido: no se borra al reemplazar. Pulsa para desbloquear' : 'Proteger este perfil'}" aria-pressed="${pr}">${pr ? '🔒' : '🔓'}</button>
+        <button class="btn small ghost" data-a="del" type="button" ${pr ? 'disabled title="Desbloquea 🔒 para eliminar"' : 'title="Eliminar perfil"'}>${delArm === c.id ? '⚠ Confirmar' : '🗑'}</button></td></tr>`;
   }
   function libraryPanelHTML() {
-    const list = CAR.list().slice().sort((x, y) => x.data.name.localeCompare(y.data.name, 'es'));
+    const list = CAR.list().slice().sort((x, y) => (y.protected === true) - (x.protected === true) || x.data.name.localeCompare(y.data.name, 'es'));
+    const np = list.filter((c) => c.protected === true).length;
     return `<div class="panel lib" id="library">
-      <div class="car-head"><h2 style="margin:0">💾 Biblioteca de perfiles <span class="muted" style="font-size:.85rem;font-weight:600">(${list.length})</span></h2>
+      <div class="car-head"><h2 style="margin:0">💾 Biblioteca de perfiles <span class="muted" style="font-size:.85rem;font-weight:600">(${list.length}${np ? ` · ${np} protegido${np === 1 ? '' : 's'} 🔒` : ''})</span></h2>
         <div class="controls" style="margin:0">
           <button class="btn primary" id="btn-bulk" type="button">📥 Carga masiva</button>
           <button class="btn" data-io="export" type="button">⬇ Exportar JSON</button>
@@ -928,7 +933,8 @@
   function applyLibFilter() {
     const q = fold(libFilter.trim()); let n = 0, t = 0;
     $$('#library .lrow').forEach((r) => { t++; const ok = !q || r.dataset.q.includes(q); r.classList.toggle('hidden', !ok); if (ok) n++; });
-    const c = $('#lib-count'); if (c) c.textContent = q ? `${n} de ${t} perfiles` : `${t} perfiles`;
+    const np = CAR.protectedList().length, ps = np ? ` · ${np} protegido${np === 1 ? '' : 's'} 🔒` : '';
+    const c = $('#lib-count'); if (c) c.textContent = (q ? `${n} de ${t} perfiles` : `${t} perfiles`) + ps;
   }
   function renderLibrary() {
     const host = $('#library-host'); if (!host) return;
@@ -1018,7 +1024,7 @@
     const { rows, errors } = bulkRes, mode = bulkMode();
     const existing = new Map(CAR.list().map((c) => [c.data.name.trim().toLowerCase(), c]));
     let upd = 0;
-    rows.forEach((r) => { r.existing = mode === 'append' ? existing.get(r.data.name.trim().toLowerCase()) || null : null; if (r.existing) upd++; });
+    rows.forEach((r) => { const ex = existing.get(r.data.name.trim().toLowerCase()) || null; r.existing = mode === 'append' ? ex : (ex && ex.protected === true ? ex : null); if (r.existing) upd++; });
     const n = rows.length;
     $('#bulk-sum').innerHTML = !n && !errors.length
       ? '<span class="badge">Pega una lista o sube un CSV para ver la vista previa</span>'
@@ -1034,8 +1040,10 @@
         <td>${d.age}</td><td>${fmt(d.bodyFat, 1)} %</td><td>${d.hand}</td><td>${d.chin}</td><td>${d.exp}</td><td>${d.dom === 'I' ? 'Izquierda' : 'Derecha'}</td><td>${esc(sk(d.skin))}</td>
         <td>${r.existing ? '<span class="lv1">actualiza</span>' : '<span class="lv0">nuevo</span>'}</td></tr>`; }).join('')}</tbody></table>` : '';
     $('#bulk-errs').innerHTML = errors.length ? `<h3>⚠ Líneas con errores (no se guardarán)</h3><ul>${errors.map((e) => `<li><b>Línea ${e.line}:</b> ${esc(e.error)}<br><code>${esc(e.text.slice(0, 120))}</code></li>`).join('')}</ul>` : '';
-    const cur = CAR.list().length;
-    $('#bulk-mode-note').textContent = mode === 'replace' ? `⚠ Se borrarán los ${cur} perfiles actuales (con su carrera e historial médico).` : '';
+    const cur = CAR.list().length, prot = CAR.protectedList(), unp = cur - prot.length;
+    $('#bulk-mode-note').textContent = mode !== 'replace' ? '' : prot.length
+      ? `⚠ Se borrarán los ${unp} perfiles no protegidos. Se conservan protegidos: ${prot.map((c) => '🔒 ' + c.data.name).join(', ')}.`
+      : `⚠ Se borrarán los ${cur} perfiles actuales (con su carrera e historial médico).`;
     const btn = $('#bulk-save');
     btn.disabled = !n;
     btn.classList.toggle('danger', mode === 'replace');
@@ -1051,23 +1059,31 @@
     const mode = bulkMode(), rows = bulkRes.rows;
     const at = $('#bulk-auto-t'), autoT = rows.length >= 2 && at && at.checked, tOrder = $('#bulk-t-order') ? $('#bulk-t-order').value : 'random';
     const st = CAR.snapshot();
-    let fightersList = mode === 'replace' ? [] : st.fighters;
+    const keep = st.fighters.filter((c) => c.protected === true);
+    let fightersList = mode === 'replace' ? keep : st.fighters;
     const byName = new Map(fightersList.map((c) => [c.data.name.trim().toLowerCase(), c]));
     let added = 0, updated = 0; const imported = [];
     rows.forEach((r) => {
       const k = r.data.name.trim().toLowerCase(), ex = byName.get(k);
-      if (ex) { ex.data = norm(r.data); updated++; imported.push(ex.id); }
+      if (ex) { ex.data = norm(r.data); updated++; imported.push(ex.id); } // si está protegido conserva protected, carrera e historial
       else { const c = newProfile(r.data); c.created = st.day || 1; fightersList.push(c); byName.set(k, c); added++; imported.push(c.id); }
     });
     const t0 = performance.now();
-    CAR.load({ day: mode === 'replace' ? 1 : st.day, fighters: fightersList });
-    if (mode === 'replace') { links = [null, null]; fighters = [emptyDraft(), emptyDraft()]; T = null; tSel.clear(); saveT(); await DB.clearFights().catch(() => {}); }
-    else links = links.map((id) => (id && CAR.get(id) ? id : null));
+    CAR.load({ day: mode === 'replace' && !keep.length ? 1 : st.day, fighters: fightersList });
+    if (mode === 'replace') {
+      const keptIds = new Set(keep.map((c) => c.id));
+      links = links.map((id) => (id && keptIds.has(id) ? id : null)); fighters = fighters.map((f, i) => (links[i] ? dataToDraft(CAR.get(links[i]).data) : emptyDraft()));
+      T = null; tSel.clear(); saveT();
+      // historial de combates: se conserva el de los perfiles protegidos
+      const oldF = keptIds.size ? await DB.getAll('fights').catch(() => []) : [];
+      await DB.clearFights().catch(() => {});
+      for (const f of oldF || []) if (f && f.fighters && f.fighters.some((x) => x && keptIds.has(x.id))) await Promise.resolve(DB.addFight(f)).catch(() => {});
+    } else links = links.map((id) => (id && CAR.get(id) ? id : null));
     await DB.saveCareer(CAR.snapshot()); // una sola transacción para todos los perfiles
     window.__psim.lastBulkMs = Math.round(performance.now() - t0);
     save(); libFilter = ''; refreshAll();
     const msg = mode === 'replace'
-      ? `✅ Biblioteca reemplazada: ${plural(added, 'perfil guardado', 'perfiles guardados')}.`
+      ? `✅ Biblioteca reemplazada: ${plural(added, 'perfil guardado', 'perfiles guardados')}.${keep.length ? ` Se conservan protegidos: ${keep.map((c) => '🔒 ' + c.data.name).join(', ')}.` : ''}`
       : `✅ Carga masiva completada: ${plural(added, 'perfil nuevo', 'perfiles nuevos')}${updated ? ` y ${plural(updated, 'perfil actualizado', 'perfiles actualizados')}` : ''}.`;
     closeBulk();
     if (autoT) {
@@ -1164,6 +1180,7 @@
   function cleanProfile(c) {
     const o = { id: String(c.id).slice(0, 40), data: norm(c.data), history: Array.isArray(c.history) ? c.history.filter((h) => h && typeof h === 'object').slice(0, 50).map((h) => Object.assign({}, h, { inj: Array.isArray(h.inj) ? h.inj : [] })) : [] };
     NUM_FIELDS.forEach((k) => { o[k] = isFinite(+c[k]) ? +c[k] : 0; });
+    if (typeof c.protected === 'boolean') o.protected = c.protected;
     return o;
   }
   function cleanFight(f) { return f && typeof f === 'object' && typeof f.id === 'string' ? f : null; }

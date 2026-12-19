@@ -5,7 +5,9 @@
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   let db = { day: 1, fighters: [] };
   let sink = null; // función que persiste el estado (IndexedDB)
-  const save = () => { if (sink) { try { sink(JSON.parse(JSON.stringify(db))); } catch (e) { /* ignorar */ } } };
+  // v3.7: el perfil de Alba se protege solo (salvo que el usuario lo haya desbloqueado: protected === false)
+  const autoProt = () => { let ch = false; db.fighters.forEach((c) => { if (c && c.protected === undefined && /\balba\b/i.test(String((c.data && c.data.name) || ''))) { c.protected = true; ch = true; } }); return ch; };
+  const save = () => { autoProt(); if (sink) { try { sink(JSON.parse(JSON.stringify(db))); } catch (e) { /* ignorar */ } } };
   const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   function brainRisk(c) {
@@ -56,7 +58,9 @@
     },
     setSink(fn) { sink = fn; },
     touch: () => save(),
-    load(state) { db = state && Array.isArray(state.fighters) ? JSON.parse(JSON.stringify(state)) : { day: 1, fighters: [] }; if (!isFinite(db.day) || db.day < 1) db.day = 1; },
+    setProtected(id, v) { const c = C.get(id); if (c) { c.protected = !!v; save(); } return c; },
+    protectedList: () => db.fighters.filter((c) => c.protected === true),
+    load(state) { db = state && Array.isArray(state.fighters) ? JSON.parse(JSON.stringify(state)) : { day: 1, fighters: [] }; if (!isFinite(db.day) || db.day < 1) db.day = 1; autoProt(); },
     snapshot: () => JSON.parse(JSON.stringify(db)),
     reset() { db = { day: 1, fighters: [] }; save(); }
   };

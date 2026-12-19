@@ -410,3 +410,9 @@ select{max-width:100%;text-overflow:ellipsis}
 .match.insp{cursor:pointer}.match.insp:hover{outline:1px solid var(--accent)}
 .t-mplay{margin-top:6px;width:100%}
 #t-champ{font-size:1.6rem}
+
+/* v3.7 — perfiles protegidos */
+.lrow.is-prot td{background:rgba(138,109,18,.10)}
+.prot-badge{font-size:.9em}
+.btn.prot-on{background:#3a2a08;border-color:#8a6d12}
+.btn[disabled][data-a=del]{opacity:.35;cursor:not-allowed}
