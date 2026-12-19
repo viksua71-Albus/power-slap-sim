@@ -90,13 +90,26 @@
   }
 
   // Renderiza la pestaña «🏅 Salón de la Fama»
-  function renderHofHTML(fighters, hofList, sortKey, sortDir) {
-    sortKey = sortKey || 'titles'; sortDir = sortDir || 'desc';
+  // Ficha compacta para el archivo histórico (sólo quien ha combatido o tiene títulos)
+  function snapshotFighter(c) {
+    if (!c || !c.data) return null;
+    if (!((c.fightsN || 0) > 0 || (c.titles || 0) > 0)) return null;
+    return { id: c.id, name: c.data.name, w: c.w || 0, l: c.l || 0, d: c.d || 0, fightsN: c.fightsN || 0, koW: c.koW || 0,
+      maxForce: c.maxForce || 0, maxG: c.maxG || 0, maxStreak: c.maxStreak || 0, titles: c.titles || 0, ts: Date.now() };
+  }
+  function renderHofHTML(fighters, hofList, sortKey, sortDir, archive, filter, clearArm) {
+    sortKey = sortKey || 'titles'; sortDir = sortDir || 'desc'; filter = filter || 'all';
     const dir = sortDir === 'asc' ? 1 : -1;
-    const rows = (fighters || []).map((c) => {
+    const activeIds = new Set((fighters || []).map((c) => c.id));
+    const arch = Object.values(archive || {}).filter((a) => a && !activeIds.has(a.id))
+      .map((a) => ({ id: a.id, data: { name: a.name }, w: a.w, l: a.l, d: a.d, fightsN: a.fightsN, koW: a.koW, maxForce: a.maxForce, maxG: a.maxG, maxStreak: a.maxStreak, titles: a.titles, _hist: true }));
+    let all = (fighters || []).concat(arch);
+    if (filter === 'lib') all = all.filter((c) => !c._hist);
+    else if (filter === 'champs') all = all.filter((c) => (c.titles || 0) > 0);
+    const rows = all.map((c) => {
       const f = c.fightsN || 0, koPct = c.w > 0 ? Math.round((100 * (c.koW || 0)) / c.w) : 0;
       return {
-        id: c.id, name: c.data.name, prot: c.protected === true,
+        id: c.id, name: c.data.name, prot: c.protected === true, hist: !!c._hist,
         w: c.w || 0, l: c.l || 0, d: c.d || 0, fights: f, koW: c.koW || 0, koPct,
         maxForce: Math.round(c.maxForce || 0), maxG: Math.round((c.maxG || 0) * 10) / 10,
         maxStreak: c.maxStreak || 0, titles: c.titles || 0
@@ -127,11 +140,17 @@
 
     return `<div class="panel">
         <div class="car-head"><h2 style="margin:0">🏅 Salón de la Fama · Ranking global</h2><span class="muted">${rows.length} luchador${rows.length === 1 ? '' : 'es'} · pulsa cualquier columna para ordenar</span></div>
+        <div class="hof-filters" role="group" aria-label="Filtro del ranking">
+          <button class="btn small ${filter === 'all' ? 'on' : 'ghost'}" data-hf="all" type="button">Todos</button>
+          <button class="btn small ${filter === 'lib' ? 'on' : 'ghost'}" data-hf="lib" type="button">En biblioteca</button>
+          <button class="btn small ${filter === 'champs' ? 'on' : 'ghost'}" data-hf="champs" type="button">🏆 Solo campeones</button>
+          <span class="muted" style="font-size:.78rem">📜 Histórico = ya no está en la biblioteca; sus estadísticas se conservan.</span>
+        </div>
         ${rows.length ? `<div class="lib-table-wrap" style="margin-top:10px"><table class="lib-table hof-table"><thead><tr>
           <th>#</th>${th('name', 'Nombre')}${th('rec', 'Récord V-D-E')}${th('koPct', '% KO')}${th('maxForce', 'Golpe máx. (N / g)')}${th('maxStreak', 'Racha máx.')}${th('titles', 'Títulos')}
-        </tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.prot ? 'is-prot' : ''}">
+        </tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.prot ? 'is-prot' : ''} ${r.hist ? 'is-hist' : ''}" data-hid="${esc(r.id)}">
           <td class="muted">${i + 1}</td>
-          <td class="nm">${r.prot ? '<span class="prot-badge" title="Perfil protegido">🔒</span> ' : ''}<b>${esc(r.name)}</b></td>
+          <td class="nm">${r.prot ? '<span class="prot-badge" title="Perfil protegido">🔒</span> ' : ''}<b>${esc(r.name)}</b>${r.hist ? ' <span class="hist-badge" title="Ya no está en la biblioteca">📜 Histórico</span>' : ''}</td>
           <td><b>${r.w}</b>-${r.l}-${r.d} <span class="muted">(${r.fights})</span></td>
           <td>${r.koPct} % <span class="muted">(${r.koW} KO)</span></td>
           <td>${r.maxForce ? `<b>${fmt(r.maxForce)} N</b> · ${fmt(r.maxG, 1)} g` : '<span class="muted">—</span>'}</td>
@@ -158,8 +177,9 @@
             (${esc(t.challenge.method)}, R${t.challenge.round})
           </div>` : ''}
         </div>`).join('')}</div>` : '<p class="muted">Cuando completes un torneo aparecerán aquí sus campeones, premios y desafíos por el título.</p>'}
+        <div class="controls" style="justify-content:flex-end;margin-top:12px"><button class="btn small ${clearArm ? 'danger' : 'ghost'}" id="hof-clear" type="button">${clearArm ? '⚠ Confirmar: vaciar todo el Salón de la Fama' : '🗑 Vaciar Salón de la Fama'}</button></div>
       </div>`;
   }
 
-  return { matchStats, computeAwards, awardsHTML, renderHofHTML };
+  return { matchStats, computeAwards, awardsHTML, renderHofHTML, snapshotFighter };
 });

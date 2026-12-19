@@ -883,6 +883,7 @@
   function riskLevel(p) { return p < 15 ? ['Bajo', 0] : p < 35 ? ['Moderado', 1] : p < 60 ? ['Alto', 2] : ['Muy alto', 3]; }
   function refreshAll() { renderForms(); renderCompare(); renderLibrary(); renderCareer(); renderTourney(); renderHof(); }
   function deleteProfile(id) {
+    const c0 = CAR.get(id); if (c0) archiveFighters([c0]);
     CAR.remove(id);
     links = links.map((l) => (l === id ? null : l));
     tSel.delete('c:' + id);
@@ -1095,6 +1096,7 @@
     const at = $('#bulk-auto-t'), autoT = rows.length >= 2 && at && at.checked, tOrder = $('#bulk-t-order') ? $('#bulk-t-order').value : 'random';
     const st = CAR.snapshot();
     const keep = st.fighters.filter((c) => c.protected === true);
+    if (mode === 'replace') archiveFighters(st.fighters.filter((c) => c.protected !== true));
     let fightersList = mode === 'replace' ? keep : st.fighters;
     const byName = new Map(fightersList.map((c) => [c.data.name.trim().toLowerCase(), c]));
     let added = 0, updated = 0; const imported = [];
@@ -1187,7 +1189,8 @@
       fights: fights || [],
       corners: { f: fighters.map((f) => { const o = {}; CORNER_KEYS.forEach((k) => { o[k] = f[k]; }); o._r = f._r; return o; }), l: links.slice() },
       tournament: T,
-      hof: HOF
+      hof: HOF,
+      hofArchive: HOFA
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const d = new Date(), pad = (n) => String(n).padStart(2, '0');
@@ -1235,7 +1238,8 @@
         links = (obj.corners.l || [null, null]).slice(0, 2);
       }
       T = obj.tournament && typeof obj.tournament === 'object' ? upgradeT(obj.tournament) : null;
-      if (Array.isArray(obj.hof)) HOF = obj.hof.slice(0, 100);
+      if (Array.isArray(obj.hof)) HOF = obj.hof.slice(0, 500);
+      if (obj.hofArchive && typeof obj.hofArchive === 'object') HOFA = Object.assign({}, obj.hofArchive);
     } else {
       const byId = new Map(cur.fighters.map((c) => [c.id, c]));
       incoming.forEach((c) => { if (byId.has(c.id)) { byId.set(c.id, c); updated++; } else { byId.set(c.id, c); added++; } });
@@ -1249,8 +1253,9 @@
     CAR.touch();
     links = links.map((id) => (id && CAR.get(id) ? id : null));
     links.forEach((id, i) => { if (id) fighters[i] = dataToDraft(CAR.get(id).data); });
+    if (mode !== 'replace' && obj.hofArchive && typeof obj.hofArchive === 'object') Object.keys(obj.hofArchive).forEach((k) => { const a = obj.hofArchive[k]; if (a && (!HOFA[k] || (a.fightsN || 0) > (HOFA[k].fightsN || 0))) HOFA[k] = a; });
     if (mode !== 'replace' && Array.isArray(obj.hof)) { const haveH = new Set(HOF.map((x) => x.id)); obj.hof.forEach((x) => { if (x && x.id && !haveH.has(x.id)) HOF.push(x); }); }
-    saveHof(); saveT(); save();
+    saveHof(); saveHofA(); saveT(); save();
     refreshAll();
     return { added, updated, total: incoming.length };
   }
@@ -1301,11 +1306,29 @@
 
   /* ---------- Salón de la Fama (v4.0) ---------- */
   let HOF = [];
-  let hofSort = { key: 'titles', dir: 'desc' };
+  let HOFA = {}; // archivo permanente de estadísticas por luchador (id → ficha)
+  let hofSort = { key: 'titles', dir: 'desc' }, hofFilter = 'all', hofClearArm = false;
   const saveHof = () => { DB.setMeta('hof', HOF).catch(() => {}); };
+  const saveHofA = () => { DB.setMeta('hofArchive', HOFA).catch(() => {}); };
+  // Archiva (o actualiza) las fichas de quienes han combatido o tienen títulos
+  function archiveFighters(list, persist) {
+    let ch = false;
+    (list || []).forEach((c) => { const snap = HOFM && HOFM.snapshotFighter(c); if (snap) { HOFA[snap.id] = snap; ch = true; } });
+    if (ch && persist !== false) saveHofA();
+    return ch;
+  }
   function renderHof() {
     const host = $('#hof'); if (!host || !HOFM) return;
-    host.innerHTML = HOFM.renderHofHTML(CAR.list(), HOF, hofSort.key, hofSort.dir);
+    archiveFighters(CAR.list());
+    host.innerHTML = HOFM.renderHofHTML(CAR.list(), HOF, hofSort.key, hofSort.dir, HOFA, hofFilter, hofClearArm);
+    $$('#hof [data-hf]').forEach((b) => b.addEventListener('click', () => { hofFilter = b.dataset.hf; hofClearArm = false; renderHof(); }));
+    const hc = $('#hof-clear');
+    if (hc) hc.addEventListener('click', () => {
+      if (!hofClearArm) { hofClearArm = true; renderHof(); return; }
+      hofClearArm = false; HOF = []; HOFA = {}; saveHof(); saveHofA();
+      if (T) { T.hofId = T.hofId || 'cleared'; saveT(); }
+      renderHof();
+    });
     $$('#hof .hof-sort').forEach((th) => th.addEventListener('click', () => {
       const k = th.dataset.sort;
       if (hofSort.key === k) hofSort.dir = hofSort.dir === 'desc' ? 'asc' : 'desc';
@@ -1595,8 +1618,9 @@
       const prot = CAR.protectedList(), unp = CAR.list().length - prot.length;
       const body = prot.length
         ? `<p>Se borrarán los <b>${unp} perfiles no protegidos</b>, el combate actual, las esquinas, el torneo en curso y el resto del historial. Esta acción <b>no se puede deshacer</b>.</p>
-           <div class="prot-keep-box">🔒 <b>Se conservarán protegidos:</b> ${prot.map((c) => '🔒 ' + esc(c.data.name)).join(', ')} (con su carrera, récord e historial médico).</div>`
-        : `<p>Se borrarán <b>todos los perfiles guardados</b>, sus carreras (récord, daño, historial médico), el historial de combates, el torneo en curso y los datos antiguos de versiones anteriores. Esta acción <b>no se puede deshacer</b>.</p>`;
+           <div class="prot-keep-box">🔒 <b>Se conservan:</b> ${prot.map((c) => '🔒 ' + esc(c.data.name)).join(', ')} (con su carrera, récord e historial médico) <b>y el historial del Salón de la Fama</b> 🏅.</div>`
+        : `<p>Se borrarán <b>todos los perfiles guardados</b>, sus carreras (récord, daño, historial médico), el historial de combates, el torneo en curso y los datos antiguos de versiones anteriores. Esta acción <b>no se puede deshacer</b>.</p>
+           <div class="prot-keep-box">🏅 <b>Se conserva el historial del Salón de la Fama</b> (campeones, premios y estadísticas de cada luchador).</div>`;
       return `<h2 id="reset-title">⚠ Borrar todo</h2>${body}
         <p class="muted">Recomendado: descarga antes una copia de seguridad.</p>
         <div class="dlg-actions">
@@ -1613,7 +1637,7 @@
       </div>
       <div class="dlg-opt">
         <button class="btn big danger" data-r="wipe" type="button">🗑 Borrar todo</button>
-        <p class="muted">Borra también todos los perfiles guardados, carreras, historial y torneo. Podrás exportar una copia JSON antes, y se pedirá confirmación.</p>
+        <p class="muted">Borra también los perfiles no protegidos, carreras, historial y torneo. Se conservan los perfiles 🔒 protegidos y el Salón de la Fama. Podrás exportar una copia JSON antes, y se pedirá confirmación.</p>
       </div>
       <div class="dlg-actions"><button class="btn ghost" data-r="cancel" type="button">Cancelar</button></div>`;
   }
@@ -1641,7 +1665,8 @@
       const keptIds = new Set(prot.map((c) => c.id));
       const oldFights = keptIds.size ? await DB.getAll('fights').catch(() => []) : [];
       const keptFights = (oldFights || []).filter((f) => f && f.fighters && f.fighters.some((x) => x && keptIds.has(x.id)));
-      const keptHof = keptIds.size ? HOF.filter((h) => keptIds.has(h.championId) || (h.challenge && keptIds.has(h.challenge.challengerId))) : [];
+      archiveFighters(CAR.list(), false);
+      const keptHof = HOF.slice(), keptArch = Object.assign({}, HOFA);
       CAR.setSink(null); // que ningún guardado pendiente vuelva a escribir datos
       try { localStorage.clear(); } catch (e2) { /* ignorar */ }
       try {
@@ -1649,8 +1674,9 @@
         if (prot.length) {
           await DB.saveCareer({ day: keepDay, fighters: prot });
           if (keptFights.length) await DB.putFights(keptFights);
-          if (keptHof.length) await DB.setMeta('hof', keptHof);
         }
+        await DB.setMeta('hof', keptHof);
+        await DB.setMeta('hofArchive', keptArch);
       } catch (e2) { console.warn(e2); }
       try { localStorage.clear(); } catch (e2) { /* ignorar */ }
       location.reload();
@@ -1686,7 +1712,7 @@
     return { id: uid(), data: norm(data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, history: [], created: 1 };
   }
   async function boot() {
-    let careerState = { day: 1, fighters: [] }, corners = null, tour = null, hofData = null;
+    let careerState = { day: 1, fighters: [] }, corners = null, tour = null, hofData = null, hofArchData = null;
     let migrated = false;
     try {
       migrated = !!(await DB.getMeta('migratedV2'));
@@ -1694,6 +1720,7 @@
       corners = await DB.getMeta('corners');
       tour = await DB.getMeta('tournament');
       hofData = await DB.getMeta('hof');
+      hofArchData = await DB.getMeta('hofArchive');
     } catch (e) { console.warn('IndexedDB no disponible; los datos no se conservarán.', e); booted = true; cornersDirty = false; }
     if (!migrated) {
       const oldCar = lsGet('psim.career.v1');
@@ -1725,7 +1752,8 @@
     // Recalcular siempre los campos derivados de los perfiles guardados
     careerState.fighters.forEach((c) => { c.data = norm(c.data); });
     CAR.load(careerState);
-    CAR.setSink((st) => DB.saveCareer(st));
+    HOFA = hofArchData && typeof hofArchData === 'object' ? hofArchData : {};
+    CAR.setSink((st) => { DB.saveCareer(st); if (archiveFighters(st.fighters, false)) saveHofA(); });
     CAR.touch();
     T = tour && typeof tour === 'object' && Array.isArray(tour.rounds) ? upgradeT(tour) : null;
     HOF = Array.isArray(hofData) ? hofData : [];
@@ -1742,5 +1770,5 @@
   /* ---------- Inicio ---------- */
   renderForms(); renderCompare(); renderLibrary();
   const ready = boot();
-  window.__psim = { ready, get sim() { return sim; }, get T() { return T; }, get HOF() { return HOF; }, buildTourney, timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
+  window.__psim = { ready, get sim() { return sim; }, get T() { return T; }, get HOF() { return HOF; }, get HOFA() { return HOFA; }, buildTourney, timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
 })();
