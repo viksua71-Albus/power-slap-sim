@@ -97,7 +97,9 @@
     return { id: c.id, name: c.data.name, w: c.w || 0, l: c.l || 0, d: c.d || 0, fightsN: c.fightsN || 0, koW: c.koW || 0,
       maxForce: c.maxForce || 0, maxG: c.maxG || 0, maxStreak: c.maxStreak || 0, titles: c.titles || 0, ts: Date.now() };
   }
-  function renderHofHTML(fighters, hofList, sortKey, sortDir, archive, filter, clearArm) {
+  const normN = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  function renderHofHTML(fighters, hofList, sortKey, sortDir, archive, filter, clearArm, activeMed, medClearArm) {
+    const medMap = new Map((activeMed || []).map((m) => [m.key || normN(m.name), m]));
     sortKey = sortKey || 'titles'; sortDir = sortDir || 'desc'; filter = filter || 'all';
     const dir = sortDir === 'asc' ? 1 : -1;
     const activeIds = new Set((fighters || []).map((c) => c.id));
@@ -109,7 +111,7 @@
     const rows = all.map((c) => {
       const f = c.fightsN || 0, koPct = c.w > 0 ? Math.round((100 * (c.koW || 0)) / c.w) : 0;
       return {
-        id: c.id, name: c.data.name, prot: c.protected === true, hist: !!c._hist,
+        id: c.id, name: c.data.name, prot: c.protected === true, hist: !!c._hist, med: medMap.get(normN(c.data.name)) || null,
         w: c.w || 0, l: c.l || 0, d: c.d || 0, fights: f, koW: c.koW || 0, koPct,
         maxForce: Math.round(c.maxForce || 0), maxG: Math.round((c.maxG || 0) * 10) / 10,
         maxStreak: c.maxStreak || 0, titles: c.titles || 0
@@ -150,7 +152,7 @@
           <th>#</th>${th('name', 'Nombre')}${th('rec', 'Récord V-D-E')}${th('koPct', '% KO')}${th('maxForce', 'Golpe máx. (N / g)')}${th('maxStreak', 'Racha máx.')}${th('titles', 'Títulos')}
         </tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.prot ? 'is-prot' : ''} ${r.hist ? 'is-hist' : ''}" data-hid="${esc(r.id)}">
           <td class="muted">${i + 1}</td>
-          <td class="nm">${r.prot ? '<span class="prot-badge" title="Perfil protegido">🔒</span> ' : ''}<b>${esc(r.name)}</b>${r.hist ? ' <span class="hist-badge" title="Ya no está en la biblioteca">📜 Histórico</span>' : ''}</td>
+          <td class="nm">${r.prot ? '<span class="prot-badge" title="Perfil protegido">🔒</span> ' : ''}<b>${esc(r.name)}</b>${r.hist ? ' <span class="hist-badge" title="Ya no está en la biblioteca">📜 Histórico</span>' : ''}${r.med ? ` <span class="med-badge" title="Baja médica en tiempo real hasta ${esc(r.med.untilStr)}">⛔ Baja ${r.med.daysLeft} d</span>` : ''}</td>
           <td><b>${r.w}</b>-${r.l}-${r.d} <span class="muted">(${r.fights})</span></td>
           <td>${r.koPct} % <span class="muted">(${r.koW} KO)</span></td>
           <td>${r.maxForce ? `<b>${fmt(r.maxForce)} N</b> · ${fmt(r.maxG, 1)} g` : '<span class="muted">—</span>'}</td>
@@ -178,6 +180,14 @@
           </div>` : ''}
         </div>`).join('')}</div>` : '<p class="muted">Cuando completes un torneo aparecerán aquí sus campeones, premios y desafíos por el título.</p>'}
         <div class="controls" style="justify-content:flex-end;margin-top:12px"><button class="btn small ${clearArm ? 'danger' : 'ghost'}" id="hof-clear" type="button">${clearArm ? '⚠ Confirmar: vaciar todo el Salón de la Fama' : '🗑 Vaciar Salón de la Fama'}</button></div>
+      </div>
+      <div class="panel" id="hof-med-panel">
+        <div class="car-head"><h2 style="margin:0">🏥 Bajas médicas activas (tiempo real)</h2><span class="muted">${(activeMed || []).length ? `${activeMed.length} en baja médica · cuentan por días reales de calendario` : 'Ningún luchador de baja médica'}</span></div>
+        ${(activeMed || []).length ? `<div class="lib-table-wrap" style="margin-top:10px"><table class="lib-table med-table"><thead><tr><th>Luchador</th><th>Días restantes</th><th>Alta médica</th><th>Motivo</th></tr></thead><tbody>
+          ${activeMed.map((m) => `<tr><td class="nm"><b>${esc(m.name)}</b></td><td><span class="lv3">⛔ ${m.daysLeft} ${m.daysLeft === 1 ? 'día' : 'días'}</span></td><td>hasta <b>${esc(m.untilStr)}</b></td><td class="muted">${esc(m.reason || 'Baja médica')}</td></tr>`).join('')}
+        </tbody></table></div>
+        <div class="controls" style="justify-content:flex-end;margin-top:10px"><button class="btn small ${medClearArm ? 'danger' : 'ghost'}" id="hof-med-clear" type="button">${medClearArm ? '⚠ Confirmar: limpiar todas las bajas médicas' : '🗑 Limpiar bajas médicas'}</button></div>`
+        : '<p class="muted" style="margin:8px 0 0">Las bajas médicas se guardan de forma permanente y se descuentan día a día en tiempo real, incluso si borras los perfiles de la biblioteca.</p>'}
       </div>`;
   }
 

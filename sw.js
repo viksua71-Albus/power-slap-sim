@@ -1,6 +1,6 @@
 /* Service worker sencillo: caché offline de la app (rutas relativas, válido para GitHub Pages) */
-const CACHE = 'power-slap-sim-v4.2';
-const ASSETS = ['./', './index.html', './styles.css?v=4.2', './sim.js?v=4.2', './faces.js?v=4.2', './audio.js?v=4.2', './db.js?v=4.2', './career.js?v=4.2', './bulk.js?v=4.2', './visuals.js?v=4.2', './hof.js?v=4.2', './app.js?v=4.2', './manifest.json',
+const CACHE = 'power-slap-sim-v4.3';
+const ASSETS = ['./', './index.html', './styles.css?v=4.3', './sim.js?v=4.3', './faces.js?v=4.3', './audio.js?v=4.3', './db.js?v=4.3', './career.js?v=4.3', './bulk.js?v=4.3', './visuals.js?v=4.3', './hof.js?v=4.3', './app.js?v=4.3', './manifest.json',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {

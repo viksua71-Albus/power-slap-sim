@@ -480,3 +480,7 @@ select{max-width:100%;text-overflow:ellipsis}
 .hof-filters .btn.on{background:rgba(212,161,30,.2);border-color:#d4a11e;color:#ffd86b}
 .hist-badge{display:inline-block;font-size:.72rem;padding:1px 7px;border-radius:999px;background:rgba(141,152,173,.14);border:1px solid rgba(141,152,173,.35);color:#b8c1d1;margin-left:4px}
 .hof-table tr.is-hist td{opacity:.85}
+
+/* v4.3 — bajas médicas en tiempo real */
+.med-badge{display:inline-block;font-size:.72rem;padding:1px 7px;border-radius:999px;background:rgba(231,76,60,.16);border:1px solid rgba(231,76,60,.45);color:#ffb3ab;margin-left:4px}
+.t-notice{margin-bottom:12px}

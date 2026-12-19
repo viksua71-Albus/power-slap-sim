@@ -1,21 +1,73 @@
-/* Power Slap Sim v3 — biblioteca de perfiles + modo carrera. Persistencia en IndexedDB (db.js). */
+/* Power Slap Sim v4.3 — biblioteca de perfiles + modo carrera + bajas médicas en tiempo real. Persistencia en IndexedDB (db.js). */
 (function (root) {
   'use strict';
-  const KEY = 'psim.career.v1';
+  const DAY_MS = 86400000;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const normName = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const fmtDate = (ts) => {
+    if (!ts || !isFinite(ts)) return '—';
+    try { return new Date(ts).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }); }
+    catch (e) { return '—'; }
+  };
+
   let db = { day: 1, fighters: [] };
-  let sink = null; // función que persiste el estado (IndexedDB)
-  // v3.7: el perfil de Alba se protege solo (salvo que el usuario lo haya desbloqueado: protected === false)
-  const autoProt = () => { let ch = false; db.fighters.forEach((c) => { if (c && c.protected === undefined && /\balba\b/i.test(String((c.data && c.data.name) || ''))) { c.protected = true; ch = true; } }); return ch; };
+  let medSusp = {}; // normName -> { key, name, suspendedUntilTs, daysIssued, reason, updatedAt }
+  let sink = null, medSink = null;
+
+  const autoProt = () => {
+    let ch = false;
+    db.fighters.forEach((c) => {
+      if (c && c.protected === undefined && /\balba\b/i.test(String((c.data && c.data.name) || ''))) { c.protected = true; ch = true; }
+    });
+    return ch;
+  };
+  const saveMed = () => { if (medSink) { try { medSink(JSON.parse(JSON.stringify(medSusp))); } catch (e) { /* ignorar */ } } };
   const save = () => { autoProt(); if (sink) { try { sink(JSON.parse(JSON.stringify(db))); } catch (e) { /* ignorar */ } } };
   const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // Sincroniza bajas médicas en tiempo real y migra bajas antiguas (suspendedUntil > db.day)
+  function syncSuspOne(c, now) {
+    if (!c || !c.data) return false;
+    now = now || Date.now();
+    const name = String(c.data.name || '').trim(), k = normName(name);
+    let medChanged = false;
+    // Migración automática de bajas antiguas basadas en db.day
+    if ((!c.suspendedUntilTs || c.suspendedUntilTs <= 0) && (c.suspendedUntil || 0) > db.day) {
+      const rem = c.suspendedUntil - db.day;
+      c.suspendedUntilTs = now + rem * DAY_MS;
+      c.suspendedUntil = 0;
+      const prev = medSusp[k] && medSusp[k].suspendedUntilTs ? medSusp[k].suspendedUntilTs : 0;
+      if (c.suspendedUntilTs > prev) {
+        medSusp[k] = { key: k, name, suspendedUntilTs: c.suspendedUntilTs, daysIssued: rem, reason: 'Migración baja médica', updatedAt: now };
+        medChanged = true;
+      }
+    }
+    const entry = k ? medSusp[k] : null;
+    if (entry && entry.suspendedUntilTs > now) {
+      if ((c.suspendedUntilTs || 0) < entry.suspendedUntilTs) c.suspendedUntilTs = entry.suspendedUntilTs;
+    } else if (entry && entry.suspendedUntilTs <= now) {
+      delete medSusp[k]; medChanged = true;
+    }
+    if ((c.suspendedUntilTs || 0) > now && k) {
+      const prev = medSusp[k] && medSusp[k].suspendedUntilTs ? medSusp[k].suspendedUntilTs : 0;
+      if (c.suspendedUntilTs > prev) {
+        medSusp[k] = { key: k, name, suspendedUntilTs: c.suspendedUntilTs, daysIssued: Math.ceil((c.suspendedUntilTs - now) / DAY_MS), reason: 'Baja médica', updatedAt: now };
+        medChanged = true;
+      }
+    } else if (c.suspendedUntilTs && c.suspendedUntilTs <= now) {
+      c.suspendedUntilTs = 0; c.suspendedUntil = 0;
+    }
+    return medChanged;
+  }
 
   function brainRisk(c) {
     const ageF = 1 + Math.max(0, (c.data.age || 28) - 30) * 0.02;
     return clamp(100 * (1 - Math.exp(-(0.05 * c.conc + 0.16 * c.locs + 0.003 * c.totalDamage + 0.01 * c.fightsN) * ageF)), 0, 99);
   }
   function chronic(c) { return clamp(1.5 * c.locs + 0.5 * c.conc, 0, 30); }
+
   const C = {
+    DAY_MS, normName, fmtDate,
     get day() { return db.day; },
     list: () => db.fighters,
     get: (id) => db.fighters.find((f) => f.id === id) || null,
@@ -23,14 +75,35 @@
       let c = id && C.get(id);
       if (c) { c.data = Object.assign({}, data); }
       else {
-        c = { id: uid(), data: Object.assign({}, data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, history: [], created: db.day };
+        c = { id: uid(), data: Object.assign({}, data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, suspendedUntilTs: 0, history: [], created: db.day };
         db.fighters.push(c);
       }
+      if (syncSuspOne(c)) saveMed();
       save(); return c;
     },
     remove(id) { db.fighters = db.fighters.filter((f) => f.id !== id); save(); },
-    suspendedDays: (c) => Math.max(0, (c.suspendedUntil || 0) - db.day),
+    suspendedUntilByName(name) {
+      const k = normName(name), e = k && medSusp[k];
+      return e && e.suspendedUntilTs > Date.now() ? e.suspendedUntilTs : 0;
+    },
+    suspendedDaysByName(name) {
+      const ts = C.suspendedUntilByName(name);
+      return ts > Date.now() ? Math.max(1, Math.ceil((ts - Date.now()) / DAY_MS)) : 0;
+    },
+    suspendedUntilTs(c) {
+      if (!c) return 0;
+      const now = Date.now();
+      const own = c.suspendedUntilTs || 0;
+      const byN = c.data && c.data.name ? C.suspendedUntilByName(c.data.name) : 0;
+      const ts = Math.max(own, byN);
+      return ts > now ? ts : 0;
+    },
+    suspendedDays(c) {
+      const ts = C.suspendedUntilTs(c);
+      return ts > Date.now() ? Math.max(1, Math.ceil((ts - Date.now()) / DAY_MS)) : 0;
+    },
     brainRisk, chronic,
+    // Descansar cura daño residual/fatiga, pero NO altera las bajas médicas en tiempo real
     rest(days) {
       db.day += days;
       db.fighters.forEach((c) => { const ch = chronic(c); c.damage = ch + Math.max(0, c.damage - ch) * Math.exp(-days / 21); });
@@ -46,23 +119,70 @@
       c.damage = clamp(sum.damage, 0, 100);
       c.conc += sum.inj.concEvents; if (sum.inj.loc) c.locs++;
       c.totalDamage += Math.max(0, sum.damage - (sum.initDamage || 0));
-      c.suspendedUntil = Math.max(c.suspendedUntil || 0, db.day + sum.suspensionDays);
+      if (sum.suspensionDays > 0) {
+        const now = Date.now(), until = now + sum.suspensionDays * DAY_MS;
+        c.suspendedUntilTs = Math.max(c.suspendedUntilTs || 0, until);
+        c.suspendedUntil = 0;
+        const k = normName(c.data.name);
+        if (k) {
+          const prev = medSusp[k] && medSusp[k].suspendedUntilTs ? medSusp[k].suspendedUntilTs : 0;
+          medSusp[k] = { key: k, name: c.data.name, suspendedUntilTs: Math.max(prev, until), daysIssued: sum.suspensionDays, reason: ctxLabel || 'Combate', updatedAt: now };
+          saveMed();
+        }
+      }
       c.history.unshift({
         day: db.day, opp: oppName, res: draw ? 'Empate' : won ? 'Victoria' : 'Derrota', method: result.method, ctx: ctxLabel || '',
         dmg: Math.round(sum.damage), susp: sum.suspensionDays,
         inj: [sum.inj.loc ? 'pérdida de conciencia' : null, sum.inj.concEvents ? sum.inj.concEvents + ' episodio(s) de conmoción' : null,
-          sum.inj.lacMax >= 2 ? 'laceración' : null, sum.inj.eardrum ? 'tímpano' : null, sum.inj.fracture ? 'posible fractura mandibular' : sum.inj.tmj >= 2 ? 'ATM' : null,
+          sum.inj.lacMax >= 2 ? 'laceración' : null, sum.inj.eardrum ? 'tímpano' : null, sum.inj.fracture ? 'posible fractura mandibular' : null, sum.inj.tmj >= 2 ? 'ATM' : null,
           sum.inj.dental ? 'dental' : null, sum.inj.cervMax >= 2 ? 'cervical' : null].filter(Boolean)
       });
       c.history = c.history.slice(0, 50);
       save();
     },
     setSink(fn) { sink = fn; },
+    setMedSink(fn) { medSink = fn; },
     touch: () => save(),
     setProtected(id, v) { const c = C.get(id); if (c) { c.protected = !!v; save(); } return c; },
     protectedList: () => db.fighters.filter((c) => c.protected === true),
     addTitle(id) { const c = C.get(id); if (c) { c.titles = (c.titles || 0) + 1; save(); } return c; },
-    load(state) { db = state && Array.isArray(state.fighters) ? JSON.parse(JSON.stringify(state)) : { day: 1, fighters: [] }; if (!isFinite(db.day) || db.day < 1) db.day = 1; autoProt(); },
+    loadMedSusp(obj) {
+      medSusp = {};
+      const now = Date.now();
+      if (obj && typeof obj === 'object') {
+        Object.keys(obj).forEach((k) => {
+          const e = obj[k];
+          if (e && isFinite(+e.suspendedUntilTs) && +e.suspendedUntilTs > now) {
+            const nk = normName(e.name || k);
+            if (nk) medSusp[nk] = { key: nk, name: String(e.name || k), suspendedUntilTs: +e.suspendedUntilTs, daysIssued: +e.daysIssued || 0, reason: String(e.reason || 'Baja médica'), updatedAt: +e.updatedAt || now };
+          }
+        });
+      }
+    },
+    medSuspSnapshot() {
+      const now = Date.now(), out = {};
+      Object.keys(medSusp).forEach((k) => { if (medSusp[k] && medSusp[k].suspendedUntilTs > now) out[k] = Object.assign({}, medSusp[k]); });
+      return out;
+    },
+    activeMedSusp() {
+      const now = Date.now();
+      return Object.values(medSusp).filter((e) => e && e.suspendedUntilTs > now)
+        .map((e) => Object.assign({}, e, { daysLeft: Math.max(1, Math.ceil((e.suspendedUntilTs - now) / DAY_MS)), untilStr: fmtDate(e.suspendedUntilTs) }))
+        .sort((a, b) => b.suspendedUntilTs - a.suspendedUntilTs);
+    },
+    clearMedSusp() {
+      medSusp = {};
+      db.fighters.forEach((c) => { c.suspendedUntilTs = 0; c.suspendedUntil = 0; });
+      saveMed(); save();
+    },
+    load(state) {
+      db = state && Array.isArray(state.fighters) ? JSON.parse(JSON.stringify(state)) : { day: 1, fighters: [] };
+      if (!isFinite(db.day) || db.day < 1) db.day = 1;
+      autoProt();
+      const now = Date.now(); let medCh = false;
+      db.fighters.forEach((c) => { if (syncSuspOne(c, now)) medCh = true; });
+      if (medCh) saveMed();
+    },
     snapshot: () => JSON.parse(JSON.stringify(db)),
     reset() { db = { day: 1, fighters: [] }; save(); }
   };

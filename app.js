@@ -155,7 +155,7 @@
     }
     const sd = CAR.suspendedDays(c);
     slot.innerHTML = `<div class="link-badge">💾 <b>Perfil guardado</b> · ${c.w}-${c.l}-${c.d} (${c.koW} KO) · daño residual ${fmt(c.damage)} % · riesgo cerebral ${fmt(CAR.brainRisk(c))} % ·
-      ${sd ? `<span class="sus">⛔ Suspendid${ao(c.data)} ${sd} días</span>` : '<span class="ok">✅ Apt' + ao(c.data) + '</span>'}<br><small class="muted">Los cambios en la ficha actualizan este perfil automáticamente.</small></div>`;
+      ${sd ? `<span class="sus" title="Baja médica en tiempo real hasta ${CAR.fmtDate(CAR.suspendedUntilTs(c))}">⛔ Baja médica: ${sd} d (hasta ${CAR.fmtDate(CAR.suspendedUntilTs(c))})</span>` : '<span class="ok">✅ Apt' + ao(c.data) + '</span>'}<br><small class="muted">Los cambios en la ficha actualizan este perfil automáticamente.</small></div>`;
   }
   function fillForm(i) {
     const f = fighters[i];
@@ -487,7 +487,10 @@
     }
     for (let i = 0; i < 2; i++) {
       const c = links[i] && CAR.get(links[i]);
-      if (c && CAR.suspendedDays(c) > 0) { flashMsg(`⛔ ${c.data.name} está suspendid${ao(c.data)} por el médico ${CAR.suspendedDays(c)} días más (hasta el día ${c.suspendedUntil}). Descansa en «Carrera» o elige otro luchador.`, true); return; }
+      const nm = c ? c.data.name : String(fighters[i].name || '').trim();
+      const sd = c ? CAR.suspendedDays(c) : CAR.suspendedDaysByName(nm);
+      const until = c ? CAR.suspendedUntilTs(c) : CAR.suspendedUntilByName(nm);
+      if (sd > 0) { flashMsg(`⛔ ${nm} está de baja médica ${sd} ${sd === 1 ? 'día' : 'días'} más (hasta ${CAR.fmtDate(until)}). Las bajas médicas cuentan en tiempo real de calendario.`, true); return; }
     }
     // Guardado automático: cada ficha completa se guarda (o actualiza) en la biblioteca de perfiles
     const data = fighters.map(draftToData);
@@ -777,7 +780,7 @@
         ${facesHTML(s, i)}
         ${VIS ? `<div class="sec"><h3>🎯 Mapa de impacto acumulado</h3>${VIS.impactMapSVG(VIS.zonesFromFight(sim, i).z, { title: 'Mapa de impacto de ' + f.name })}</div>` : ''}
         <div class="susp"><div class="big">${s.suspensionDays}</div><div><b>días de suspensión médica recomendada</b><div class="lvl">Carga lesional: <span class="lv${lvlc}">${s.suspensionLevel}</span></div></div></div>
-        ${c ? `<div class="link-badge">📁 Carrera actualizada: ${c.w}-${c.l}-${c.d} · suspendid${ao(c.data)} hasta el día ${c.suspendedUntil} · riesgo cerebral a largo plazo ${fmt(CAR.brainRisk(c))} %</div>` : ''}
+        ${c ? `<div class="link-badge">📁 Carrera actualizada: ${c.w}-${c.l}-${c.d} · ${CAR.suspendedDays(c) ? `baja médica ${CAR.suspendedDays(c)} d (hasta ${CAR.fmtDate(CAR.suspendedUntilTs(c))})` : 'sin baja médica'} · riesgo cerebral a largo plazo ${fmt(CAR.brainRisk(c))} %</div>` : ''}
         <div class="blabel"><span>Daño acumulado</span><b>${fmt(s.damage)} / 100</b></div><div class="mini"><i style="width:${s.damage}%;background:${colFor(s.damage)}"></i></div>
         <div class="blabel" style="margin-top:6px"><span>Riesgo de conmoción acumulado</span><b>${fmt(s.burden)} %</b></div><div class="mini"><i style="width:${s.burden}%;background:${colFor(s.burden)}"></i></div>
         <div class="sec"><h3>Golpes</h3><div class="kv">
@@ -897,7 +900,7 @@
         <h3>${esc(d.name)}</h3><div class="muted" style="font-size:.8rem">${phys}</div>
         ${calc}
         <div class="rec">${c.w}-${c.l}-${c.d} <span class="muted" style="font-size:.8rem;font-weight:600">(V-D-E) · ${c.koW} KO/TKO a favor · ${c.koL} en contra</span></div>
-        <div class="st ${sd ? 'lv3' : 'lv0'}">${sd ? `⛔ Suspendid${ao(d)}: ${sd} días (hasta el día ${c.suspendedUntil})` : `✅ Apt${ao(d)} para combatir`}</div>
+        <div class="st ${sd ? 'lv3' : 'lv0'}">${sd ? `⛔ Baja médica: ${sd} ${sd === 1 ? 'día' : 'días'} (hasta ${CAR.fmtDate(CAR.suspendedUntilTs(c))})` : `✅ Apt${ao(d)} para combatir`}</div>
         ${withCareer ? `<div class="blabel" style="margin-top:8px"><span>Daño residual (se cura con descanso)</span><b>${fmt(c.damage)} %</b></div><div class="mini"><i style="width:${clamp(c.damage, 0, 100)}%;background:${colFor(c.damage)}"></i></div>
         <div class="blabel" style="margin-top:6px"><span>Riesgo de lesión cerebral a largo plazo</span><b class="lv${rlv}">${fmt(br)} % · ${rl}</b></div><div class="mini"><i style="width:${br}%;background:${colFor(br)}"></i></div>
         <div class="muted" style="font-size:.75rem;margin-top:4px">${c.conc} episodios de conmoción · ${c.locs} pérdidas de conciencia · ${c.fightsN} combates</div>` : ''}
@@ -938,7 +941,7 @@
     return `<tr class="lrow ${sd ? 'is-susp' : ''} ${pr ? 'is-prot' : ''}" data-id="${c.id}" data-q="${esc(fold(d.name + ' ' + (d.sex === 'F' ? 'femenino mujer' : 'masculino hombre')))}">
       <td class="nm">${pr ? '<span class="prot-badge" title="Perfil protegido">🔒</span> ' : ''}<b>${esc(d.name)}</b></td><td>${d.sex === 'F' ? 'F' : 'M'}</td><td>${d.age}</td><td>${fmt(d.height)}</td><td>${fmt(d.weight, 1)}</td>
       <td class="calc-td">${fmt(d.neck, 1)}</td><td class="calc-td">${fmt(d.reach, 1)}</td><td class="calc-td">${fmt(d.handLen, 1)}</td>
-      <td>${c.w}-${c.l}-${c.d}</td><td>${sd ? `<span class="lv3">⛔ ${sd} d</span>` : '<span class="lv0">✅ Apt' + ao(d) + '</span>'}</td>
+      <td>${c.w}-${c.l}-${c.d}</td><td>${sd ? `<span class="lv3" title="Baja médica en tiempo real hasta ${CAR.fmtDate(CAR.suspendedUntilTs(c))}">⛔ ${sd} d <small class="muted">(${CAR.fmtDate(CAR.suspendedUntilTs(c))})</small></span>` : '<span class="lv0">✅ Apt' + ao(d) + '</span>'}</td>
       <td class="acts-td"><button class="btn small" data-a="red" type="button" title="Poner en la esquina roja">🔴 Roja</button>
         <button class="btn small" data-a="blue" type="button" title="Poner en la esquina azul">🔵 Azul</button>
         <button class="btn small ${pr ? 'prot-on' : 'ghost'}" data-a="lock" type="button" title="${pr ? 'Protegido: no se borra al reemplazar. Pulsa para desbloquear' : 'Proteger este perfil'}" aria-pressed="${pr}">${pr ? '🔒' : '🔓'}</button>
@@ -1124,10 +1127,22 @@
       : `✅ Carga masiva completada: ${plural(added, 'perfil nuevo', 'perfiles nuevos')}${updated ? ` y ${plural(updated, 'perfil actualizado', 'perfiles actualizados')}` : ''}.`;
     closeBulk();
     if (autoT) {
-      const list = imported.map((id) => CAR.get(id)).filter(Boolean).map((c) => ({ name: c.data.name, data: norm(c.data), careerId: c.id }));
-      createTourneyFrom(list, tOrder);
+      const allImp = imported.map((id) => CAR.get(id)).filter(Boolean);
+      const excluded = allImp.filter((c) => CAR.suspendedDays(c) > 0);
+      const eligible = allImp.filter((c) => CAR.suspendedDays(c) === 0).map((c) => ({ name: c.data.name, data: norm(c.data), careerId: c.id }));
+      const exclTxt = excluded.length
+        ? `⛔ Excluidos del torneo por baja médica: ${excluded.map((c) => `${c.data.name} (${CAR.suspendedDays(c)} d, hasta ${CAR.fmtDate(CAR.suspendedUntilTs(c))})`).join(', ')}.`
+        : '';
+      if (eligible.length < 2) {
+        tNotice = exclTxt;
+        libMsg(`${msg} ⚠ No se pudo crear el torneo: quedan menos de 2 luchadores aptos. ${exclTxt}`, true);
+        const lib = $('#library'); if (lib) lib.scrollIntoView({ block: 'start' });
+        return;
+      }
+      tNotice = exclTxt;
+      createTourneyFrom(eligible, tOrder);
       try { await DB.setMeta('tournament', T); } catch (e) { /* ignorar */ }
-      libMsg(msg + ` 🏆 Torneo de ${list.length} creado.`);
+      libMsg(msg + ` 🏆 Torneo de ${eligible.length} creado.` + (exclTxt ? ' ' + exclTxt : ''));
       show('tourney');
       return;
     }
@@ -1171,7 +1186,7 @@
           <button class="btn" data-io="export" type="button">⬇ Exportar JSON</button><button class="btn" data-io="import" type="button">⬆ Importar JSON</button></div></div>
       <div class="lib-msg hidden" role="status"></div><div class="io-choice hidden"></div>
       <div class="panel"><p class="muted" style="margin:0">Cada perfil de tu biblioteca tiene su carrera: récord, daño residual y historial médico. El daño residual pasa de un combate a otro y se cura descansando;
-        una parte crónica depende de las conmociones y KO sufridos. Un luchador suspendido por el médico no puede ser programado hasta cumplir la suspensión.</p></div>
+        una parte crónica depende de las conmociones y KO sufridos. Las <b>bajas médicas cuentan en tiempo real de calendario</b> (descansar aquí cura el daño residual/fatiga, pero no acorta la baja médica). Puedes ver todas las bajas activas en «🏅 Salón de la Fama».</p></div>
       ${list.length ? `<div class="car-grid">${list.map((c) => profileCard(c, true)).join('')}</div>` : '<div class="panel empty">Todavía no hay perfiles guardados. Créalos rellenando las fichas en la pestaña Competidores.</div>'}`;
     $('#rest7').addEventListener('click', () => { CAR.rest(7); renderCareer(); renderForms(); });
     $('#rest30').addEventListener('click', () => { CAR.rest(30); renderCareer(); renderForms(); });
@@ -1190,7 +1205,8 @@
       corners: { f: fighters.map((f) => { const o = {}; CORNER_KEYS.forEach((k) => { o[k] = f[k]; }); o._r = f._r; return o; }), l: links.slice() },
       tournament: T,
       hof: HOF,
-      hofArchive: HOFA
+      hofArchive: HOFA,
+      medSusp: CAR.medSuspSnapshot()
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const d = new Date(), pad = (n) => String(n).padStart(2, '0');
@@ -1215,7 +1231,7 @@
     if (obj.fights != null && !Array.isArray(obj.fights)) return 'El historial de combates de la copia no es válido.';
     return null;
   }
-  const NUM_FIELDS = ['w', 'l', 'd', 'koW', 'koL', 'fightsN', 'damage', 'conc', 'locs', 'totalDamage', 'maxForce', 'maxG', 'streak', 'maxStreak', 'titles', 'suspendedUntil', 'created'];
+  const NUM_FIELDS = ['w', 'l', 'd', 'koW', 'koL', 'fightsN', 'damage', 'conc', 'locs', 'totalDamage', 'maxForce', 'maxG', 'streak', 'maxStreak', 'titles', 'suspendedUntil', 'suspendedUntilTs', 'created'];
   function cleanProfile(c) {
     const o = { id: String(c.id).slice(0, 40), data: norm(c.data), history: Array.isArray(c.history) ? c.history.filter((h) => h && typeof h === 'object').slice(0, 50).map((h) => Object.assign({}, h, { inj: Array.isArray(h.inj) ? h.inj : [] })) : [] };
     NUM_FIELDS.forEach((k) => { o[k] = isFinite(+c[k]) ? +c[k] : 0; });
@@ -1240,6 +1256,7 @@
       T = obj.tournament && typeof obj.tournament === 'object' ? upgradeT(obj.tournament) : null;
       if (Array.isArray(obj.hof)) HOF = obj.hof.slice(0, 500);
       if (obj.hofArchive && typeof obj.hofArchive === 'object') HOFA = Object.assign({}, obj.hofArchive);
+      if (obj.medSusp && typeof obj.medSusp === 'object') CAR.loadMedSusp(obj.medSusp);
     } else {
       const byId = new Map(cur.fighters.map((c) => [c.id, c]));
       incoming.forEach((c) => { if (byId.has(c.id)) { byId.set(c.id, c); updated++; } else { byId.set(c.id, c); added++; } });
@@ -1253,8 +1270,10 @@
     CAR.touch();
     links = links.map((id) => (id && CAR.get(id) ? id : null));
     links.forEach((id, i) => { if (id) fighters[i] = dataToDraft(CAR.get(id).data); });
+    if (mode !== 'replace' && obj.medSusp && typeof obj.medSusp === 'object') { const curM = CAR.medSuspSnapshot(); Object.keys(obj.medSusp).forEach((k) => { const e = obj.medSusp[k]; if (e && (!curM[k] || (+e.suspendedUntilTs || 0) > (+curM[k].suspendedUntilTs || 0))) curM[k] = e; }); CAR.loadMedSusp(curM); }
     if (mode !== 'replace' && obj.hofArchive && typeof obj.hofArchive === 'object') Object.keys(obj.hofArchive).forEach((k) => { const a = obj.hofArchive[k]; if (a && (!HOFA[k] || (a.fightsN || 0) > (HOFA[k].fightsN || 0))) HOFA[k] = a; });
     if (mode !== 'replace' && Array.isArray(obj.hof)) { const haveH = new Set(HOF.map((x) => x.id)); obj.hof.forEach((x) => { if (x && x.id && !haveH.has(x.id)) HOF.push(x); }); }
+    DB.setMeta('medSusp', CAR.medSuspSnapshot()).catch(() => {});
     saveHof(); saveHofA(); saveT(); save();
     refreshAll();
     return { added, updated, total: incoming.length };
@@ -1307,7 +1326,7 @@
   /* ---------- Salón de la Fama (v4.0) ---------- */
   let HOF = [];
   let HOFA = {}; // archivo permanente de estadísticas por luchador (id → ficha)
-  let hofSort = { key: 'titles', dir: 'desc' }, hofFilter = 'all', hofClearArm = false;
+  let hofSort = { key: 'titles', dir: 'desc' }, hofFilter = 'all', hofClearArm = false, medClearArm = false;
   const saveHof = () => { DB.setMeta('hof', HOF).catch(() => {}); };
   const saveHofA = () => { DB.setMeta('hofArchive', HOFA).catch(() => {}); };
   // Archiva (o actualiza) las fichas de quienes han combatido o tienen títulos
@@ -1320,14 +1339,19 @@
   function renderHof() {
     const host = $('#hof'); if (!host || !HOFM) return;
     archiveFighters(CAR.list());
-    host.innerHTML = HOFM.renderHofHTML(CAR.list(), HOF, hofSort.key, hofSort.dir, HOFA, hofFilter, hofClearArm);
+    host.innerHTML = HOFM.renderHofHTML(CAR.list(), HOF, hofSort.key, hofSort.dir, HOFA, hofFilter, hofClearArm, CAR.activeMedSusp(), medClearArm);
     $$('#hof [data-hf]').forEach((b) => b.addEventListener('click', () => { hofFilter = b.dataset.hf; hofClearArm = false; renderHof(); }));
     const hc = $('#hof-clear');
     if (hc) hc.addEventListener('click', () => {
-      if (!hofClearArm) { hofClearArm = true; renderHof(); return; }
+      if (!hofClearArm) { hofClearArm = true; medClearArm = false; renderHof(); return; }
       hofClearArm = false; HOF = []; HOFA = {}; saveHof(); saveHofA();
       if (T) { T.hofId = T.hofId || 'cleared'; saveT(); }
       renderHof();
+    });
+    const mc = $('#hof-med-clear');
+    if (mc) mc.addEventListener('click', () => {
+      if (!medClearArm) { medClearArm = true; hofClearArm = false; renderHof(); return; }
+      medClearArm = false; CAR.clearMedSusp(); refreshAll();
     });
     $$('#hof .hof-sort').forEach((th) => th.addEventListener('click', () => {
       const k = th.dataset.sort;
@@ -1430,9 +1454,9 @@
   /* ---------- Modo torneo (v3.6: cuadro de cualquier tamaño, pases directos, simulación instantánea) ---------- */
   let T = null;
   const saveT = () => { DB.setMeta('tournament', T).catch(() => { /* sin persistencia */ }); };
-  let tSel = new Set(), tSize = 'all', tAbort = false;
+  let tSel = new Set(), tSize = 'all', tAbort = false, tNotice = '';
   function candidates() {
-    return CAR.list().map((c) => ({ key: 'c:' + c.id, name: c.data.name, data: norm(c.data), careerId: c.id, susp: CAR.suspendedDays(c), sub: `Carrera ${c.w}-${c.l}-${c.d} · daño ${fmt(c.damage)} %` }));
+    return CAR.list().map((c) => ({ key: 'c:' + c.id, name: c.data.name, data: norm(c.data), careerId: c.id, susp: CAR.suspendedDays(c), suspUntil: CAR.suspendedUntilTs(c), sub: `Carrera ${c.w}-${c.l}-${c.d} · daño ${fmt(c.damage)} %` }));
   }
   // Nombre de la ronda según las plazas que quedan en ella
   const slotName = (s) => (s === 2 ? 'Final' : s === 4 ? 'Semifinales' : s === 8 ? 'Cuartos' : s === 16 ? 'Octavos' : s === 32 ? 'Dieciseisavos' : 'Ronda de ' + s);
@@ -1451,7 +1475,7 @@
     if (susp > 0) t += `, pero ${susp === 1 ? '1 está suspendido' : susp + ' están suspendidos'} por el médico (${apt} apto${apt === 1 ? '' : 's'})`;
     t += '. ';
     if (falta > 0) t += `Añade ${perfil(falta)} más con «📥 Carga masiva» o rellenando la ficha en «Competidores». `;
-    if (susp > 0) t += `${falta > 0 ? 'Además, d' : 'D'}escansa en «Carrera» para que ${susp === 1 ? 'el suspendido pueda' : 'los suspendidos puedan'} competir.`;
+    if (susp > 0) t += 'Las bajas médicas cuentan en tiempo real de calendario hasta la fecha de alta.';
     return t.trim();
   }
   // Crea el cuadro con cualquier N >= 2. P = 2^ceil(log2 N); P-N pases directos repartidos por la primera ronda.
@@ -1501,7 +1525,7 @@
         <label class="field"><span>Cruces</span><select id="t-order"><option value="random">Cruces aleatorios</option><option value="list">Por orden de lista</option></select></label>
         ${all ? '' : `<div class="field"><span>Seleccionados</span><div style="min-height:44px;display:flex;align-items:center;font-size:1.2rem;font-weight:800" id="t-count">${tSel.size} / ${tSize}</div></div>`}</div>
         ${few ? `<div class="errmsg" id="t-few" role="alert">${tooFewMsg(need, apt)}</div>` : ''}
-        ${!all && cs.length ? `<div class="cand">${cs.map((c) => `<label class="${c.susp ? 'dis' : ''}"><input type="checkbox" value="${esc(c.key)}" ${tSel.has(c.key) ? 'checked' : ''} ${c.susp ? 'disabled' : ''}><span><b>${esc(c.name)}</b><small>${esc(c.sub)}${c.susp ? ' · ⛔ suspendido ' + c.susp + ' días' : ''}</small></span></label>`).join('')}</div>` : ''}
+        ${!all && cs.length ? `<div class="cand">${cs.map((c) => `<label class="${c.susp ? 'dis' : ''}"><input type="checkbox" value="${esc(c.key)}" ${tSel.has(c.key) ? 'checked' : ''} ${c.susp ? 'disabled' : ''}><span><b>${esc(c.name)}</b><small>${esc(c.sub)}${c.susp ? ` · ⛔ Baja médica: ${c.susp} d (hasta ${CAR.fmtDate(c.suspUntil)})` : ''}</small></span></label>`).join('')}</div>` : ''}
         <div class="controls">${few ? '<button class="btn" id="t-goto" type="button">✏️ Ir a crear perfiles</button>' : ''}<button class="btn primary" id="t-create" type="button" ${few || (!all && tSel.size !== tSize) ? 'disabled' : ''}>🏁 Crear torneo${all && !few ? ` de ${apt}` : ''}</button></div></div>`;
       $('#t-size').addEventListener('change', (e) => { tSize = e.target.value === 'all' ? 'all' : +e.target.value; if (tSize !== 'all') while (tSel.size > tSize) tSel.delete([...tSel].pop()); renderTourney(); });
       $$('#tourney .cand input').forEach((inp) => inp.addEventListener('change', () => {
@@ -1511,8 +1535,9 @@
       const go = $('#t-goto'); if (go) go.addEventListener('click', () => show('setup'));
       $('#t-create').addEventListener('click', () => {
         const order = $('#t-order').value;
-        const list = tSize === 'all' ? aptList : [...tSel].map((k) => cs.find((c) => c.key === k)).filter(Boolean);
+        const list = tSize === 'all' ? aptList : [...tSel].map((k) => cs.find((c) => c.key === k && !c.susp)).filter(Boolean);
         if (list.length < 2 || (tSize !== 'all' && list.length !== tSize)) return;
+        tNotice = '';
         createTourneyFrom(list, order); renderTourney();
       });
       return;
@@ -1534,7 +1559,7 @@
           <div class="chal-acts">${sel}<button class="btn primary big" id="t-chal-btn" type="button" data-cid="${defP.id}">🔥 Retar al campeón contra 🔒 ${esc(defP.data.name)}</button></div></div>`;
       }
     }
-    host.innerHTML = `${T.champion != null ? `<div class="champ" id="t-champ">🏆 Campeón${T.entrants[T.champion].data.sex === 'F' ? 'a' : ''} del torneo: ${esc(T.entrants[T.champion].name)}</div>${HOFM && T.awards ? HOFM.awardsHTML(T.awards) : ''}${chalCard}` : ''}
+    host.innerHTML = `${tNotice ? `<div class="errmsg t-notice" id="t-notice" role="status">${esc(tNotice)}</div>` : ''}${T.champion != null ? `<div class="champ" id="t-champ">🏆 Campeón${T.entrants[T.champion].data.sex === 'F' ? 'a' : ''} del torneo: ${esc(T.entrants[T.champion].name)}</div>${HOFM && T.awards ? HOFM.awardsHTML(T.awards) : ''}${chalCard}` : ''}
       <div class="panel"><div class="car-head"><h2 style="margin:0">🏆 Torneo de ${T.size} luchadores</h2>
         <div class="controls" style="margin:0">${next ? `<button class="btn primary" id="t-play" type="button">▶ Jugar siguiente combate: ${esc(ent(next.m.a).name)} vs ${esc(ent(next.m.b).name)}</button>
           <button class="btn" id="t-simr" type="button">⚡ Simular ronda actual</button><button class="btn" id="t-sima" type="button">⚡ Simular torneo entero</button>` : ''}
@@ -1664,9 +1689,9 @@
       const prot = CAR.protectedList(), unp = CAR.list().length - prot.length;
       const body = prot.length
         ? `<p>Se borrarán los <b>${unp} perfiles no protegidos</b>, el combate actual, las esquinas, el torneo en curso y el resto del historial. Esta acción <b>no se puede deshacer</b>.</p>
-           <div class="prot-keep-box">🔒 <b>Se conservan:</b> ${prot.map((c) => '🔒 ' + esc(c.data.name)).join(', ')} (con su carrera, récord e historial médico) <b>y el historial del Salón de la Fama</b> 🏅.</div>`
+           <div class="prot-keep-box">🔒 <b>Se conservan:</b> ${prot.map((c) => '🔒 ' + esc(c.data.name)).join(', ')} (con su carrera, récord e historial médico), <b>el historial del Salón de la Fama 🏅 y las bajas médicas activas 🏥</b>.</div>`
         : `<p>Se borrarán <b>todos los perfiles guardados</b>, sus carreras (récord, daño, historial médico), el historial de combates, el torneo en curso y los datos antiguos de versiones anteriores. Esta acción <b>no se puede deshacer</b>.</p>
-           <div class="prot-keep-box">🏅 <b>Se conserva el historial del Salón de la Fama</b> (campeones, premios y estadísticas de cada luchador).</div>`;
+           <div class="prot-keep-box">🏅 <b>Se conservan el historial del Salón de la Fama y las bajas médicas activas</b> (campeones, estadísticas y días de baja en tiempo real).</div>`;
       return `<h2 id="reset-title">⚠ Borrar todo</h2>${body}
         <p class="muted">Recomendado: descarga antes una copia de seguridad.</p>
         <div class="dlg-actions">
@@ -1712,7 +1737,7 @@
       const oldFights = keptIds.size ? await DB.getAll('fights').catch(() => []) : [];
       const keptFights = (oldFights || []).filter((f) => f && f.fighters && f.fighters.some((x) => x && keptIds.has(x.id)));
       archiveFighters(CAR.list(), false);
-      const keptHof = HOF.slice(), keptArch = Object.assign({}, HOFA);
+      const keptHof = HOF.slice(), keptArch = Object.assign({}, HOFA), keptMed = CAR.medSuspSnapshot();
       CAR.setSink(null); // que ningún guardado pendiente vuelva a escribir datos
       try { localStorage.clear(); } catch (e2) { /* ignorar */ }
       try {
@@ -1723,6 +1748,7 @@
         }
         await DB.setMeta('hof', keptHof);
         await DB.setMeta('hofArchive', keptArch);
+        await DB.setMeta('medSusp', keptMed);
       } catch (e2) { console.warn(e2); }
       try { localStorage.clear(); } catch (e2) { /* ignorar */ }
       location.reload();
@@ -1755,10 +1781,10 @@
   const isOldPreset = (d) => !!d && OLD_PRESETS.some((p) => p.name === d.name && p.sex === (d.sex === 'F' ? 'F' : 'M') && +p.height === +d.height && +p.weight === +d.weight && +p.age === +d.age);
   const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   function newProfile(data) {
-    return { id: uid(), data: norm(data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, history: [], created: 1 };
+    return { id: uid(), data: norm(data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, suspendedUntilTs: 0, history: [], created: 1 };
   }
   async function boot() {
-    let careerState = { day: 1, fighters: [] }, corners = null, tour = null, hofData = null, hofArchData = null;
+    let careerState = { day: 1, fighters: [] }, corners = null, tour = null, hofData = null, hofArchData = null, medSuspData = null;
     let migrated = false;
     try {
       migrated = !!(await DB.getMeta('migratedV2'));
@@ -1767,6 +1793,7 @@
       tour = await DB.getMeta('tournament');
       hofData = await DB.getMeta('hof');
       hofArchData = await DB.getMeta('hofArchive');
+      medSuspData = await DB.getMeta('medSusp');
     } catch (e) { console.warn('IndexedDB no disponible; los datos no se conservarán.', e); booted = true; cornersDirty = false; }
     if (!migrated) {
       const oldCar = lsGet('psim.career.v1');
@@ -1797,6 +1824,8 @@
     }
     // Recalcular siempre los campos derivados de los perfiles guardados
     careerState.fighters.forEach((c) => { c.data = norm(c.data); });
+    CAR.loadMedSusp(medSuspData);
+    CAR.setMedSink((m) => DB.setMeta('medSusp', m).catch(() => {}));
     CAR.load(careerState);
     HOFA = hofArchData && typeof hofArchData === 'object' ? hofArchData : {};
     CAR.setSink((st) => { DB.saveCareer(st); if (archiveFighters(st.fighters, false)) saveHofA(); });
