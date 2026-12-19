@@ -946,26 +946,30 @@
   const SKIN_NAMES = FACES.SKINS.map((x) => x[0]);
   function bulkGuideHTML() {
     return `<details class="bulk-guide" open><summary>📋 Formato: una línea por luchador</summary>
-      <p><b>Obligatorias (4):</b> <code>Nombre, Sexo, Altura, Peso</code> · <b>Opcionales (en este orden):</b> <code>Edad, Grasa, Fuerza, Menton, Experiencia, Mano, Piel</code></p>
+      <p><b>Obligatorias (3):</b> <code>Nombre, Altura, Peso</code> · <b>Opcionales (en este orden):</b> <code>Edad, Grasa, Fuerza, Menton, Experiencia, Mano, Piel</code></p>
       <ul>
         <li><b>Separador:</b> tabulador (copiar y pegar desde Excel / Google Sheets), punto y coma <code>;</code> (Excel en español) o coma <code>,</code>. Se detecta solo; la fila de cabecera es opcional y se ignora.</li>
-        <li><b>Sexo:</b> <code>M</code> = Masculino, <code>F</code> = Femenino (también vale Masculino/Femenino, Hombre/Mujer).</li>
+        <li><b>Sexo: no hace falta.</b> Se aplica el <b>sexo por defecto</b> elegido arriba (Masculino). Si alguna línea lleva sexo en la 2.ª columna (<code>M</code>/<code>F</code>, Masculino/Femenino, Hombre/Mujer) se respeta.</li>
         <li><b>Altura:</b> en cm (<code>180</code>) o en metros (<code>1,80</code> / <code>1.80</code>). <b>Peso</b> en kg (<code>70,5</code> o <code>70.5</code>). Con coma como separador usa punto decimal.</li>
         <li><b>Fuerza</b> y <b>Menton</b> 1–10 · <b>Experiencia</b> 1–5 · <b>Mano</b> D/I (derecha/izquierda) · <b>Piel</b> 1–6 o ${SKIN_NAMES.join(', ')}.</li>
         <li>Opcionales vacías → valores por defecto: edad 28, grasa 18 %, fuerza 5, mentón 5, experiencia 3, mano derecha, piel media.</li>
-        <li><b>Cuello, brazo y mano se calculan automáticamente</b> a partir de sexo, altura y peso.</li>
+        <li><b>Cuello, brazo y mano se calculan automáticamente</b> a partir de altura, peso y sexo.</li>
       </ul>
-      <p class="muted">Ejemplos: <code>Lucía Pérez;F;1,80;70</code> · <code>Iván Soto	M	190	110	33	22	8	8	5	D	Morena</code></p></details>`;
+      <p class="muted">Ejemplos: <code>Carlos Ruiz;180;85</code> · <code>Luis Martín;1,90;102;30</code> · <code>Iván Soto	190	110	33	22	8	8	5	D	Morena</code> · con sexo: <code>Ana López;F;170;65</code></p></details>`;
   }
   function openBulk() {
     const dlg = $('#bulk-dlg');
     dlg.innerHTML = `<div class="bulk-head"><h2 id="bulk-title">📥 Carga masiva de perfiles</h2><button class="btn ghost small" data-b="close" type="button" aria-label="Cerrar">✖</button></div>
       <div class="bulk-body">
         <div class="bulk-left">
+          <div class="bulk-defsex" role="radiogroup" aria-label="Sexo por defecto"><b>Sexo por defecto:</b>
+            <label><input type="radio" name="bulk-sex" value="M" checked> ♂ Masculino</label>
+            <label><input type="radio" name="bulk-sex" value="F"> ♀ Femenino</label>
+            <span class="muted">(para las líneas sin columna Sexo)</span></div>
           ${bulkGuideHTML()}
           <div class="bulk-src">
             <label class="field wide"><span>Pegar lista (texto)</span>
-              <textarea id="bulk-text" spellcheck="false" placeholder="Nombre;Sexo;Altura;Peso;Edad;Grasa;Fuerza;Menton;Experiencia;Mano;Piel&#10;Lucía Pérez;F;1,80;70&#10;Carlos Ruiz;M;175;80;30;15;7;6;4;D;Media"></textarea></label>
+              <textarea id="bulk-text" spellcheck="false" placeholder="Nombre;Altura;Peso;Edad;Grasa;Fuerza;Menton;Experiencia;Mano;Piel&#10;Carlos Ruiz;1,80;85&#10;Luis Martín;175;80;30;15;7;6;4;D;Media"></textarea></label>
             <div class="controls" style="margin:8px 0 0">
               <button class="btn" data-b="file" type="button">📂 Subir archivo CSV</button>
               <button class="btn" data-b="tpl" type="button">⬇ Descargar plantilla CSV</button>
@@ -996,14 +1000,15 @@
     const ta = $('#bulk-text');
     let tmr = null;
     ta.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(runBulk, 150); });
-    $$('#bulk-dlg input[name=bulk-mode]').forEach((r) => r.addEventListener('change', runBulk));
+    $$('#bulk-dlg input[name=bulk-mode], #bulk-dlg input[name=bulk-sex]').forEach((r) => r.addEventListener('change', runBulk));
     runBulk();
     ta.focus();
   }
   function bulkMode() { const r = $('#bulk-dlg input[name=bulk-mode]:checked'); return r ? r.value : 'append'; }
+  function bulkSex() { const r = $('#bulk-dlg input[name=bulk-sex]:checked'); return r ? r.value : 'M'; }
   function runBulk() {
     const ta = $('#bulk-text'); if (!ta) return;
-    bulkRes = BULK.parse(ta.value);
+    bulkRes = BULK.parse(ta.value, { defSex: bulkSex() });
     const { rows, errors } = bulkRes, mode = bulkMode();
     const existing = new Map(CAR.list().map((c) => [c.data.name.trim().toLowerCase(), c]));
     let upd = 0;
@@ -1018,7 +1023,7 @@
     $('#bulk-prev').innerHTML = n ? `<table class="lib-table bulk-table"><thead><tr><th>Línea</th><th>Nombre</th><th>Sexo</th><th>Altura</th><th>Peso</th>
         <th>Cuello <em class="calc-tag">calc.</em></th><th>Brazo <em class="calc-tag">calc.</em></th><th>Mano <em class="calc-tag">calc.</em></th>
         <th>Edad</th><th>Grasa</th><th>Fuerza</th><th>Mentón</th><th>Exp.</th><th>Mano dom.</th><th>Piel</th><th></th></tr></thead><tbody>
-      ${rows.map((r) => { const d = r.data; return `<tr><td class="muted">${r.line}</td><td class="nm"><b>${esc(d.name)}</b></td><td>${d.sex === 'F' ? 'F · Femenino' : 'M · Masculino'}</td>
+      ${rows.map((r) => { const d = r.data; return `<tr><td class="muted">${r.line}</td><td class="nm"><b>${esc(d.name)}</b></td><td>${d.sex === 'F' ? 'F · Femenino' : 'M · Masculino'}${r.sexGiven ? '' : ' <em class="calc-tag">def.</em>'}</td>
         <td>${fmt(d.height)} cm</td><td>${fmt(d.weight, 1)} kg</td><td class="calc-td">${fmt(d.neck, 1)}</td><td class="calc-td">${fmt(d.reach, 1)}</td><td class="calc-td">${fmt(d.handLen, 1)}</td>
         <td>${d.age}</td><td>${fmt(d.bodyFat, 1)} %</td><td>${d.hand}</td><td>${d.chin}</td><td>${d.exp}</td><td>${d.dom === 'I' ? 'Izquierda' : 'Derecha'}</td><td>${esc(sk(d.skin))}</td>
         <td>${r.existing ? '<span class="lv1">actualiza</span>' : '<span class="lv0">nuevo</span>'}</td></tr>`; }).join('')}</tbody></table>` : '';

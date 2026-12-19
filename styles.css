@@ -381,3 +381,7 @@ dialog.bulk-dlg[open]{display:flex}
 .bulk-mode{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .bulk-mode label{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}
 #bulk-mode-note{color:#ffb3b8;font-weight:600}
+
+/* v3.3 — sexo por defecto en carga masiva */
+.bulk-defsex{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 12px;margin:0 0 10px;border:1px solid rgba(255,255,255,.15);border-radius:8px;background:rgba(255,255,255,.04)}
+.bulk-defsex label{display:flex;gap:5px;align-items:center;cursor:pointer}
