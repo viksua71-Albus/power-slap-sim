@@ -572,7 +572,7 @@ select{max-width:100%;text-overflow:ellipsis}
 /* ======================= v4.7: banner completo + fondo neón difuminado ======================= */
 .hero-banner{height:clamp(280px,26.5vw,400px);width:100%;position:relative;overflow:hidden;isolation:isolate}
 .hero-banner::before{content:'';position:absolute;inset:0;height:auto;z-index:0;box-shadow:none;
-  background:url('banner.jpg?v=5.2') center / cover no-repeat;filter:blur(28px) saturate(1.45) brightness(.55);transform:scale(1.12)}
+  background:url('banner.jpg?v=5.3') center / cover no-repeat;filter:blur(28px) saturate(1.45) brightness(.55);transform:scale(1.12)}
 .hero-banner img{position:relative;z-index:1;height:100%;width:auto;max-width:100%;display:block;margin:0 auto;object-fit:contain;object-position:center;
   -webkit-mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%);mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%)}
 .hero-banner::after{z-index:2;height:44px;pointer-events:none;
@@ -791,3 +791,42 @@ select{max-width:100%;text-overflow:ellipsis}
 .rec-val{font-size:1.02rem;font-weight:900;color:#fff}
 .rec-who{font-size:.86rem;font-weight:700;color:#f5d57a}
 .rec-sub{font-size:.74rem;line-height:1.25}
+
+
+/* ---------- v5.3: Protocolo golpeo / Flinching, Comparador Radar 6 ejes, Tarjetas 3 jueces ---------- */
+.prep-ov{position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:24;pointer-events:none}
+.prep-ov.hidden{display:none}
+.prep-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:999px;font-weight:900;font-size:.98rem;letter-spacing:.08em;box-shadow:0 8px 26px rgba(0,0,0,.55);animation:prepPop .22s ease-out}
+.prep-pill.is-prep{background:rgba(245,200,76,.18);border:1.5px solid rgba(245,200,76,.7);color:#ffe28a}
+.prep-pill.is-slap{background:rgba(230,57,70,.92);border:1.5px solid #ffd86b;color:#fff;transform:scale(1.06)}
+.prep-pill.is-foul{background:rgba(255,107,61,.92);border:1.5px solid #ffe0b2;color:#fff}
+@keyframes prepPop{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:scale(1)}}
+
+/* Comparador Radar */
+.cmp-card{max-width:960px}
+.cmp-pickers{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:end;margin:14px 0 16px}
+.cmp-vs{font-size:1.2rem;font-weight:900;color:#ffd86b;padding-bottom:10px;text-align:center}
+.cmp-body{display:grid;grid-template-columns:410px 1fr;gap:18px;align-items:start}
+.cmp-radar-wrap{display:flex;flex-direction:column;align-items:center;padding:10px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08)}
+.radar-svg{max-width:100%;height:auto}
+.cmp-legend{display:flex;gap:18px;font-size:.86rem;font-weight:700;margin-top:4px}
+.cmp-legend span{display:inline-flex;align-items:center;gap:6px}
+.dot-a,.dot-b{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dot-a{background:#ff5a5f}.dot-b{background:#4f9cff}
+.cmp-tbl{width:100%;border-collapse:collapse;font-size:.9rem;margin-bottom:14px}
+.cmp-tbl th,.cmp-tbl td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.08);text-align:center}
+.cmp-tbl th.ca,.cmp-win-a,.ca{color:#ff7b82}
+.cmp-tbl th.cb,.cmp-win-b,.cb{color:#7bb6ff}
+.cmp-ax{color:var(--muted);font-weight:600}
+.cmp-toss-box{padding:12px 14px;border-radius:12px;background:rgba(245,200,76,.08);border:1px solid rgba(245,200,76,.32)}
+.cmp-toss-box h4{margin:0 0 8px;font-size:.86rem;color:#ffd86b;letter-spacing:.02em}
+.cmp-toss-row{padding:6px 0;border-top:1px solid rgba(255,255,255,.07);font-size:.84rem}
+.cmp-toss-row:first-of-type{border-top:none}
+.cmp-toss-lbl{color:var(--muted);margin-bottom:2px}
+.cmp-toss-vals{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700}
+
+/* Tarjetas oficiales de 3 jueces */
+.chip-j{border-color:rgba(255,216,107,.4)!important;color:#ffe699}
+.card-108{background:rgba(255,216,107,.10)}
+.badge-108{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;font-size:.7rem;font-weight:800;background:rgba(255,216,107,.24);color:#ffd86b;border:1px solid rgba(255,216,107,.5)}
+.j-win{font-size:.76rem;font-weight:600;color:var(--muted);margin-top:2px}

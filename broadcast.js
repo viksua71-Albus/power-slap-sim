@@ -493,7 +493,7 @@
 
     // Pie de página
     ctx.fillStyle = '#7e8ba4'; ctx.font = '600 15px system-ui, sans-serif';
-    ctx.fillText('POWER SLAP SIM v5.2 · Simulación deportiva ficticia', 54, H - 42);
+    ctx.fillText('POWER SLAP SIM v5.3 · Simulación deportiva ficticia', 54, H - 42);
     ctx.textAlign = 'right';
     ctx.fillText('viksua71-albus.github.io/power-slap-sim', W - 54, H - 42);
 
@@ -503,7 +503,7 @@
     });
   }
 
-  /* ======================= 5. Laboratorio «100 combates» (v5.2) ======================= */
+  /* ======================= 5. Laboratorio «100 combates» (v5.3) ======================= */
   function runLab100(SIM, aRaw, bRaw, opts) {
     opts = opts || {};
     const N = opts.n || 100, rounds = opts.rounds === 5 ? 5 : 3;
@@ -571,10 +571,196 @@
     </div>`;
   }
 
+
+  // ---------- v5.3: Tarjeta PPV descargable en PNG (1200×675) de cualquier combate ----------
+  function svgToImg(svgStr) {
+    return new Promise((resolve) => {
+      if (!svgStr) { resolve(null); return; }
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+    });
+  }
+
+  async function generateFightCardDataURL(fd) {
+    if (!fd || !fd.fighters || fd.fighters.length < 2) return null;
+    const W = 1200, H = 675;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    const A = fd.fighters[0], B = fd.fighters[1];
+    const sA = (fd.summary && fd.summary[0]) || {}, sB = (fd.summary && fd.summary[1]) || {};
+    const r = fd.result || {};
+    const w = r.winner;
+
+    // Fondo PPV oscuro con focos rojo/azul y halo dorado
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#090c14'); bg.addColorStop(0.5, '#121828'); bg.addColorStop(1, '#090c14');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    const rL = ctx.createRadialGradient(180, 260, 20, 180, 260, 420);
+    rL.addColorStop(0, 'rgba(230,57,70,0.34)'); rL.addColorStop(1, 'rgba(230,57,70,0)');
+    ctx.fillStyle = rL; ctx.fillRect(0, 0, W, H);
+    const rR = ctx.createRadialGradient(W - 180, 260, 20, W - 180, 260, 420);
+    rR.addColorStop(0, 'rgba(58,134,255,0.34)'); rR.addColorStop(1, 'rgba(58,134,255,0)');
+    ctx.fillStyle = rR; ctx.fillRect(0, 0, W, H);
+    const rC = ctx.createRadialGradient(W / 2, 220, 10, W / 2, 220, 320);
+    rC.addColorStop(0, 'rgba(255,216,107,0.22)'); rC.addColorStop(1, 'rgba(255,216,107,0)');
+    ctx.fillStyle = rC; ctx.fillRect(0, 0, W, H);
+
+    // Marco exterior dorado
+    roundRect(ctx, 20, 20, W - 40, H - 40, 20);
+    ctx.strokeStyle = 'rgba(255,216,107,0.45)'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Cabecera PPV
+    ctx.fillStyle = '#ff6b7a'; ctx.font = '800 17px system-ui, sans-serif';
+    ctx.fillText('✋ POWER SLAP SIM · TARJETA PPV OFICIAL', 50, 62);
+    ctx.fillStyle = '#9aa6bf'; ctx.font = '600 15px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(fmtDateTimeMadrid(fd.ts || Date.now()), W - 50, 62);
+    ctx.textAlign = 'left';
+
+    const hl = ctx.createLinearGradient(50, 0, W - 50, 0);
+    hl.addColorStop(0, 'rgba(230,57,70,0.9)'); hl.addColorStop(0.5, 'rgba(255,216,107,0.95)'); hl.addColorStop(1, 'rgba(58,134,255,0.9)');
+    ctx.fillStyle = hl; ctx.fillRect(50, 76, W - 100, 3);
+
+    // Título y categoría de peso
+    const SIM = typeof window !== 'undefined' ? window.PSim : null;
+    const FACES = typeof window !== 'undefined' ? window.PFaces : null;
+    const divA = SIM && SIM.weightDivision ? SIM.weightDivision(A.weight).label : '';
+    const divB = SIM && SIM.weightDivision ? SIM.weightDivision(B.weight).label : '';
+    const divTxt = divA && divB ? (divA === divB ? `🏷 Categoría ${divA}` : `🏷 ${divA} vs ${divB}`) : '';
+    const title = (fd.title || 'COMBATE OFICIAL POWER SLAP').toUpperCase();
+    ctx.fillStyle = '#ffffff';
+    fitText(ctx, title, W - 360, 26, 16, 900);
+    ctx.fillText(title, 50, 114);
+    if (divTxt) {
+      ctx.textAlign = 'right'; ctx.fillStyle = '#b7d4ff'; ctx.font = '700 16px system-ui, sans-serif';
+      ctx.fillText(divTxt, W - 50, 114);
+      ctx.textAlign = 'left';
+    }
+
+    // Rasterizar ambos rostros post-combate
+    let imgA = null, imgB = null;
+    if (FACES && sA.face && sA.face.after) imgA = await svgToImg(FACES.faceSVG(sA.face.after, { size: 170, bg: '#111624' }));
+    if (FACES && sB.face && sB.face.after) imgB = await svgToImg(FACES.faceSVG(sB.face.after, { size: 170, bg: '#111624' }));
+
+    const drawFighterBox = (x, f, sum, img, idx, accent) => {
+      const isWin = w === idx;
+      roundRect(ctx, x, 138, 430, 326, 16);
+      ctx.fillStyle = isWin ? 'rgba(255,216,107,0.11)' : 'rgba(255,255,255,0.035)';
+      ctx.fill();
+      ctx.strokeStyle = isWin ? 'rgba(255,216,107,0.85)' : accent;
+      ctx.lineWidth = isWin ? 3 : 1.5; ctx.stroke();
+
+      // Retrato facial
+      const fx = x + 22, fy = 160;
+      roundRect(ctx, fx, fy, 152, 152, 14);
+      ctx.fillStyle = '#111624'; ctx.fill();
+      if (img) {
+        ctx.save(); roundRect(ctx, fx, fy, 152, 152, 14); ctx.clip();
+        ctx.drawImage(img, fx, fy, 152, 152);
+        ctx.restore();
+      }
+      ctx.strokeStyle = accent; ctx.lineWidth = 2; roundRect(ctx, fx, fy, 152, 152, 14); ctx.stroke();
+
+      // Datos del luchador
+      const tx = fx + 170;
+      ctx.fillStyle = isWin ? '#ffd86b' : '#9aa6bf';
+      ctx.font = '800 13px system-ui, sans-serif';
+      ctx.fillText(isWin ? '👑 GANADOR' + (f.sex === 'F' ? 'A' : '') : (idx === 0 ? '🔴 ESQUINA ROJA' : '🔵 ESQUINA AZUL'), tx, 182);
+
+      ctx.fillStyle = '#ffffff';
+      fitText(ctx, f.name, 224, 28, 17, 900);
+      ctx.fillText(f.name, tx, 218);
+
+      ctx.fillStyle = '#b9c6df'; ctx.font = '600 14px system-ui, sans-serif';
+      ctx.fillText(`${Math.round(f.height)} cm · ${Math.round(f.weight)} kg`, tx, 244);
+
+      const mf = Math.round(sum.maxForce || 0), mg = (sum.maxG || 0).toFixed(1).replace('.', ',');
+      ctx.fillStyle = '#ffd86b'; ctx.font = '800 16px system-ui, sans-serif';
+      ctx.fillText(`💥 ${mf} N · ${mg} g`, tx, 278);
+
+      ctx.fillStyle = '#e7edf7'; ctx.font = '600 14px system-ui, sans-serif';
+      ctx.fillText(`Daño final: ${Math.round(sum.damage || 0)} %`, tx, 304);
+
+      // Barra inferior de estado médico
+      roundRect(ctx, x + 22, 336, 386, 106, 10);
+      ctx.fillStyle = 'rgba(11,14,22,0.72)'; ctx.fill();
+      ctx.fillStyle = '#9aa6bf'; ctx.font = '700 12px system-ui, sans-serif';
+      ctx.fillText('PARTE MÉDICO', x + 36, 358);
+      ctx.fillStyle = '#e7edf7'; ctx.font = '600 14px system-ui, sans-serif';
+      const susp = sum.suspensionDays ? `⛔ Baja recomendada: ${sum.suspensionDays} días` : '✅ Sin baja médica';
+      ctx.fillText(susp, x + 36, 384);
+      const conc = sum.inj && sum.inj.concEvents ? `Conmociones: ${sum.inj.concEvents}` : 'Sin episodio de conmoción';
+      ctx.fillStyle = '#b9c6df'; ctx.font = '600 13px system-ui, sans-serif';
+      ctx.fillText(conc + (sum.inj && sum.inj.loc ? ' · Pérdida de conciencia' : ''), x + 36, 410);
+      ctx.fillText(`Golpes lanzados: ${sum.slapsThrown || 0} · Faltas: ${sum.fouls || 0}`, x + 36, 430);
+    };
+
+    drawFighterBox(50, A, sA, imgA, 0, 'rgba(230,57,70,0.6)');
+    drawFighterBox(W - 480, B, sB, imgB, 1, 'rgba(58,134,255,0.6)');
+
+    // Centro: VS + Método + Asalto
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd86b'; ctx.font = '900 34px system-ui, sans-serif';
+    ctx.fillText('VS', W / 2, 240);
+    roundRect(ctx, W / 2 - 110, 264, 220, 120, 14);
+    ctx.fillStyle = 'rgba(255,216,107,0.12)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,216,107,0.5)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#9aa6bf'; ctx.font = '800 12px system-ui, sans-serif';
+    ctx.fillText('RESULTADO OFICIAL', W / 2, 290);
+    ctx.fillStyle = '#ffffff';
+    fitText(ctx, String(r.method || 'FINAL').toUpperCase(), 200, 22, 13, 900);
+    ctx.fillText(String(r.method || 'FINAL').toUpperCase(), W / 2, 326);
+    ctx.fillStyle = '#ffd86b'; ctx.font = '700 15px system-ui, sans-serif';
+    ctx.fillText(`Ronda ${r.round || fd.rounds || 3} · ${r.slap || 0} golpes`, W / 2, 358);
+
+    // Franja inferior: Tarjetas de los 3 jueces (si llegó a decisión o hubo asaltos puntuados)
+    roundRect(ctx, 50, 484, W - 100, 128, 14);
+    ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1.2; ctx.stroke();
+
+    const cardsAll = r.cardsAll || [[0, 0], [0, 0], [0, 0]];
+    const hasCards = cardsAll.some((c) => c[0] > 0 || c[1] > 0);
+    const jNames = r.judgeNames || ['Juez 1 (Potencia)', 'Juez 2 (Técnica)', 'Juez 3 (Daño)'];
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffd86b'; ctx.font = '800 14px system-ui, sans-serif';
+    ctx.fillText(hasCards ? '📋 TARJETAS OFICIALES DE LOS 3 JUECES' : '🏆 DESENLACE ANTES DEL LÍMITE', 74, 514);
+    if (hasCards) {
+      const colW = (W - 148) / 3;
+      for (let j = 0; j < 3; j++) {
+        const bx = 74 + j * colW;
+        roundRect(ctx, bx, 526, colW - 16, 70, 10);
+        ctx.fillStyle = 'rgba(11,14,22,0.75)'; ctx.fill();
+        ctx.fillStyle = '#9aa6bf'; ctx.font = '700 13px system-ui, sans-serif';
+        ctx.fillText(jNames[j] || `Juez ${j + 1}`, bx + 14, 550);
+        ctx.fillStyle = '#ffffff'; ctx.font = '900 22px system-ui, sans-serif';
+        ctx.fillText(`${cardsAll[j][0]} – ${cardsAll[j][1]}`, bx + 14, 582);
+        const wj = cardsAll[j][0] > cardsAll[j][1] ? A.name : cardsAll[j][1] > cardsAll[j][0] ? B.name : 'Empate';
+        ctx.fillStyle = cardsAll[j][0] > cardsAll[j][1] ? '#ff7b82' : cardsAll[j][1] > cardsAll[j][0] ? '#7bb6ff' : '#ffd86b';
+        ctx.font = '700 13px system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(wj, bx + colW - 30, 580);
+        ctx.textAlign = 'left';
+      }
+    } else {
+      ctx.fillStyle = '#dbe6ff'; ctx.font = '600 16px system-ui, sans-serif';
+      ctx.fillText(r.text || 'Combate finalizado por parada oficial.', 74, 558);
+    }
+
+    // Pie
+    ctx.fillStyle = '#6f7c96'; ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillText('Power Slap Sim v5.3 · Simulación biomecánica y médica ficticia', 50, H - 30);
+    ctx.textAlign = 'right';
+    ctx.fillText('1200×675 PPV FIGHT CARD', W - 50, H - 30);
+    return cv.toDataURL('image/png');
+  }
+
   return {
     normName, h2hKey, recordH2H, lookupH2H, backfillH2H,
     updateBelt, migrateBeltFromHof, beltCardHTML,
     faceoffHTML, chronicleData, chronicleHTML, buildTourneyPoster,
+    generateFightCardDataURL,
     runLab100, lab100HTML
   };
 });

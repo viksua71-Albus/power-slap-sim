@@ -75,3 +75,11 @@ Archivos nuevos: `bulk.js`, `tests/headless-v32.py`.
 
 ## Novedades v5.2
 - **Daño en tiempo real:** el daño actual de cada competidor se recupera automáticamente según el calendario real (`lastHealTs`, curva exponencial de ~21 días hacia su daño crónico), igual que las bajas médicas. Se sincroniza al arrancar, al abrir fichas, al renderizar Carrera/Biblioteca/Salón de la Fama, cada 60 s y al volver a la pestaña. Se conserva en exportación/importación JSON.
+
+
+## Novedades v5.3
+- **Protocolo oficial de golpeo + falta de *Flinching*:** aviso visual en vivo (`✋ PREPARA…` → `💥 ¡SLAP!`) antes de cada golpe y detección realista de *Flinching* (encogimiento del receptor): 1.ª vez aviso y golpe repetido; 2.ª+ vez deducción de −1 punto en las tarjetas (y DQ a la 3.ª falta acumulada).
+- **Comparador «Cara a Cara» con gráfico de radar (`compare.js`):** modal accesible desde Competidores y Combate con radar SVG hexagonal de 6 ejes (*Potencia*, *Mandíbula*, *Cuello*, *Envergadura*, *Precisión*, *Resistencia*), tabla 0–100 y cuotas según ganador del sorteo de moneda.
+- **Tarjeta PPV descargable en PNG (`1200×675`):** botón «🖼 Descargar tarjeta PPV (PNG)» al finalizar un combate y en el Resumen médico, con focos PPV, rostros post-combate, ganador, método, fuerza/g pico y tarjetas de los 3 jueces.
+- **Tarjetas oficiales de 3 jueces asalto a asalto (`10-9` / `10-8`):** 3 jueces independientes (*Potencia*, *Técnica*, *Daño visible*) generando decisiones unánimes, mayoritarias, divididas y empates, mostradas en vivo y en la tabla completa del Parte final.
+- **Sonido de impacto y grada mejorado (`audio.js`):** chasquido escalado a Newtons con reverberación de estadio, silbato de árbitro en faltas, campana metálica triple en KO/TKO médico y reacción de grada («OOOH!») en golpes >2800 N o conmoción.

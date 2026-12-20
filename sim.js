@@ -168,7 +168,7 @@
     init = init || {};
     const n0 = (v, m) => clamp(+v || 0, 0, m);
     const st = {
-      f, d: derive(f), damage: n0(init.damage, 90), noConc: 1, fouls: 0,
+      f, d: derive(f), damage: n0(init.damage, 90), noConc: 1, fouls: 0, flinches: 0,
       tis: { izquierda: n0(init.tisL, 3), derecha: n0(init.tisR, 3) },
       ear: { izquierda: n0(init.earL, 3), derecha: n0(init.earR, 3) },
       slapsThrown: 0, slapsTaken: 0, hist: [],
@@ -450,21 +450,50 @@
     const foulPts = [];      // deducciones por ronda
     let n = 0, ended = null, scoreDiff0 = 0; // P[0] - P[1] acumulado en tarjetas
     const remSlaps = [rounds, rounds];
+    const JUDGE_NAMES = ['Juez 1 (Potencia)', 'Juez 2 (Técnica)', 'Juez 3 (Daño)'];
+    const roundCards = [];
     for (let r = 1; r <= rounds && !ended; r++) {
-      const eff = [0, 0], effSym = [0, 0]; const ded = [0, 0];
+      const eff = [0, 0], effSym = [0, 0], rForce = [0, 0], rTech = [0, 0], rVis = [0, 0];
+      const ded = [0, 0];
       for (let k = 0; k < 2 && !ended; k++) {
-        n++;
         const si = order[k], ri = 1 - si, S = P[si], R = P[ri];
+        const refTag = (cnt) => cnt >= 3 ? '3.ª falta · ¡DESCALIFICACIÓN (DQ)!' : cnt === 2 ? '2.ª falta · Última advertencia del árbitro (−1 pt)' : '1.ª falta · Aviso oficial del árbitro (−1 pt)';
+        // v5.3: Protocolo oficial de Flinching (encogimiento del receptor antes del impacto)
+        const flinchProb = clamp(0.032 + (6 - R.f.exp) * 0.012 + R.damage * 0.0015 + R.inj.concEvents * 0.045, 0.02, 0.30);
+        let flinch = false;
+        if (rng.chance(flinchProb)) {
+          flinch = true;
+          R.flinches++;
+          if (R.flinches === 1) {
+            ev.push({
+              type: 'flinch', round: r, striker: si, receiver: ri, count: 1, fouls: R.fouls, penalty: 0, repeat: true,
+              text: `⚠ FLINCHING (encogimiento) de ${R.f.name} — Aviso y golpe repetido. ${S.f.name} vuelve a lanzar.`,
+              state: snap()
+            });
+          } else {
+            R.fouls++; ded[ri]++;
+            const isDq = R.fouls >= 3;
+            ev.push({
+              type: 'flinch', round: r, striker: si, receiver: ri, count: R.flinches, fouls: R.fouls, penalty: -1, repeat: !isDq, dq: isDq,
+              text: isDq
+                ? `⚖️ FLINCHING reincidente (${R.flinches}.º) de ${R.f.name} — 3.ª falta acumulada: ¡DESCALIFICACIÓN (DQ)!`
+                : `⚠ FLINCHING reincidente (${R.flinches}.º) de ${R.f.name} — Aviso grave (−1 pt en las tarjetas) y golpe repetido.`,
+              state: snap()
+            });
+            if (isDq) {
+              ended = { si, ri, round: r, outcome: { kind: 'DQ', winner: si, text: `${R.f.name} acumula 3 faltas (Flinching reincidente) y es descalificad${ao(R.f)}.` } };
+              break;
+            }
+          }
+        }
+        n++;
         const sScoreDiff = si === 0 ? scoreDiff0 : -scoreDiff0;
         const tactic = chooseTactic(S, R, { r, rounds, scoreDiff: sScoreDiff, myFouls: S.fouls }, rng);
         const fouls = [];
         const e = S.f.exp;
         const fatigueF = 1 + clamp(S.damage / 110, 0, 0.55);
-        // v5.0: faltas reales de Power Slap (~8-12 % combinado, más probables con fatiga o táctica «A por el KO»)
         const club = rng.chance(clamp((0.034 + (6 - e) * 0.009) * tactic.foulF * fatigueF, 0.008, 0.30));
         const step = rng.chance(clamp((0.036 + (6 - e) * 0.009) * tactic.foulF * fatigueF, 0.008, 0.28));
-        const flinch = rng.chance(clamp(0.012 + (6 - e) * 0.007 + 0.025 * clamp(S.d.baseSpeed / 10, 0, 1.5) + R.damage * 0.0006, 0, 0.22));
-        const refTag = (cnt) => cnt >= 3 ? '3.ª falta · ¡DESCALIFICACIÓN (DQ)!' : cnt === 2 ? '2.ª falta · Última advertencia del árbitro (−1 pt)' : '1.ª falta · Aviso oficial del árbitro (−1 pt)';
         if (club) {
           S.fouls++; ded[si]++;
           const rt = refTag(S.fouls);
@@ -474,11 +503,6 @@
           S.fouls++; ded[si]++;
           const rt = refTag(S.fouls);
           fouls.push({ by: si, kind: 'stepping', count: S.fouls, penalty: -1, refCall: rt, text: `⚖️ FALTA — Falta de pie (Stepping) de ${S.f.name} (levantó el pie de apoyo). ${rt}.` });
-        }
-        if (flinch) {
-          R.fouls++; ded[ri]++;
-          const rt = refTag(R.fouls);
-          fouls.push({ by: ri, kind: 'flinch', count: R.fouls, penalty: -1, refCall: rt, text: `⚖️ FALTA — Flinching de ${R.f.name} (se encoge/retira la cara al recibir). ${rt}.` });
         }
 
         const loc = pickLoc(rng, S, tactic.accBonus);
@@ -548,9 +572,12 @@
           recov = { window: 30, readyAt: rep.ringRec <= 30 && (stopAt == null || rep.ringRec <= stopAt) ? rep.ringRec : null, end, result: outcome.kind === 'TKO_DOC' ? 'doc' : outcome.kind === 'TKO_REC' ? 'tko' : 'ok' };
         }
 
-        // Efecto percibido por los jueces
+        // Efecto percibido por los 3 jueces (potencia, técnica/limpieza y daño visible)
         eff[ri] = rep.ceff + (sym.disorient ? 0.18 : 0) + (sym.balance ? 0.25 : 0) + 0.004 * Math.min(rep.ringRec, 40) + (sym.loc ? 1 : 0);
-        effSym[ri] = (sym.balance && rep.ringRec > 15) ? 1 : 0;
+        effSym[ri] = (sym.balance && rep.ringRec > 15) || rep.concRisk >= 62 ? 1 : 0;
+        rForce[si] = (rep.force / 3200) + (rep.aLin / 75);
+        rTech[si] = (loc.id === 'cheek' ? 0.55 : loc.id === 'jaw' ? 0.45 : 0.25) + (fouls.length ? -0.45 : 0.25) + (tactic.id === 'safe' ? 0.18 : 0) + rep.ceff * 0.45;
+        rVis[si] = (rep.dmgInc / 18) + (rep.facialTags ? rep.facialTags.length * 0.22 : 0) + (sym.balance ? 0.4 : 0) + (sym.disorient ? 0.25 : 0);
 
         let line;
         const nm = (x) => x.f.name;
@@ -575,20 +602,26 @@
       }
       roundEffects.push(eff); foulPts.push(ded);
       if (!ended) {
-        // Tarjetas de los 3 jueces
-        const cards = [];
-        for (let j = 0; j < 3; j++) {
-          const pj = [eff[0] + 0.07 * rng.normal(), eff[1] + 0.07 * rng.normal()]; // efecto percibido
-          // eff[i] = efecto recibido por i; el que más daña gana la ronda
-          const m = pj[1] - pj[0]; // >0: A (0) hirió más a B
+        // v5.3: 3 jueces independientes con sesgos realistas (Potencia / Técnica / Daño visible) → 10-9 o 10-8
+        const baseDiff = eff[1] - eff[0];
+        const fDiff = rForce[0] - rForce[1];
+        const tDiff = rTech[0] - rTech[1];
+        const vDiff = rVis[0] - rVis[1];
+        const judgeMargins = [
+          0.60 * baseDiff + 0.40 * fDiff + 0.14 * rng.normal(),
+          0.50 * baseDiff + 0.50 * tDiff + 0.14 * rng.normal(),
+          0.48 * baseDiff + 0.52 * vDiff + 0.14 * rng.normal()
+        ];
+        const cards = judgeMargins.map((m) => {
           let a = 10, b = 10;
-          const big = Math.abs(m) > 0.75 || ((m > 0 ? effSym[1] : effSym[0]) && Math.abs(m) > 0.4);
+          const big = Math.abs(m) > 0.68 || ((m > 0 ? effSym[1] : effSym[0]) && Math.abs(m) > 0.34);
           if (m > 0.04) { a = 10; b = big ? 8 : 9; } else if (m < -0.04) { b = 10; a = big ? 8 : 9; }
-          a -= ded[0]; b -= ded[1];
-          cards.push([a, b]);
-        }
+          a = Math.max(6, a - ded[0]); b = Math.max(6, b - ded[1]);
+          return [a, b];
+        });
         cards.forEach((c) => { scoreDiff0 += c[0] - c[1]; });
-        ev.push({ type: 'round', round: r, cards, ded, text: roundText(P, cards, r, ded), state: snap() });
+        roundCards.push({ round: r, cards, ded: ded.slice() });
+        ev.push({ type: 'round', round: r, cards, ded, judgeNames: JUDGE_NAMES, text: roundText(P, cards, r, ded), state: snap() });
       }
     }
 
@@ -606,15 +639,16 @@
       let winner = a > b ? 0 : b > a ? 1 : -1, kind;
       let tb = false;
       if (winner === -1 && opts.mustWin) { winner = P[0].damage < P[1].damage ? 0 : P[1].damage < P[0].damage ? 1 : (rng() < 0.5 ? 0 : 1); tb = true; }
+      const ties = wins.filter((w) => w === -1).length;
       if (tb) kind = 'Desempate (menos daño recibido)';
-      else if (winner === -1) kind = 'Empate';
+      else if (winner === -1) kind = ties === 2 ? 'Empate mayoritario' : (a === 1 && b === 1) ? 'Empate dividido' : 'Empate';
       else if (Math.max(a, b) === 3) kind = 'Decisión unánime';
-      else kind = (Math.min(a, b) === 1 && wins.includes(-1)) || (Math.min(a, b) === 0) ? 'Decisión mayoritaria' : 'Decisión dividida';
+      else kind = (Math.min(a, b) === 0 && ties >= 1) ? 'Decisión mayoritaria' : 'Decisión dividida';
       const cs = cardsAll.map((c) => c.join('-')).join(', ');
       result = { method: kind, detail: 'decision', winner, round: rounds, slap: n, cards: cardsAll,
         text: winner === -1 ? `Combate empatado en las tarjetas (${cs}).` : `${P[winner].f.name} gana por ${kind.toLowerCase()} (${cs}).` };
     }
-    result.totals = tot; result.cardsAll = cardsAll;
+    result.totals = tot; result.cardsAll = cardsAll; result.roundCards = roundCards; result.judgeNames = JUDGE_NAMES;
     const summary = P.map((p, i) => summarize(p, i, result));
     ev.push({ type: 'end', result, summary, state: snap(), text: result.text });
     return { events: ev, result, summary, seed, rounds, fighters: P.map((p) => p.f) };
