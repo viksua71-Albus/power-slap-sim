@@ -493,7 +493,7 @@
 
     // Pie de página
     ctx.fillStyle = '#7e8ba4'; ctx.font = '600 15px system-ui, sans-serif';
-    ctx.fillText('POWER SLAP SIM v5.1 · Simulación deportiva ficticia', 54, H - 42);
+    ctx.fillText('POWER SLAP SIM v5.2 · Simulación deportiva ficticia', 54, H - 42);
     ctx.textAlign = 'right';
     ctx.fillText('viksua71-albus.github.io/power-slap-sim', W - 54, H - 42);
 
@@ -503,7 +503,7 @@
     });
   }
 
-  /* ======================= 5. Laboratorio «100 combates» (v5.1) ======================= */
+  /* ======================= 5. Laboratorio «100 combates» (v5.2) ======================= */
   function runLab100(SIM, aRaw, bRaw, opts) {
     opts = opts || {};
     const N = opts.n || 100, rounds = opts.rounds === 5 ? 5 : 3;

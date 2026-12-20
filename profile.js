@@ -48,7 +48,7 @@
     </div></div>` : '<div class="fp-sec"><p class="muted" style="margin:0">Perfil histórico: los datos físicos ya no están en la biblioteca, pero su palmarés, ELO y rivalidades se conservan.</p></div>';
 
     const medHTML = car ? `<div class="fp-med-grid">
-      <div><span>Daño actual</span><b>${fmt(car.damage || 0, 1)} %</b></div>
+      <div><span>Daño actual</span><b>${fmt(window.PCareer && PCareer.currentDamage ? PCareer.currentDamage(car) : (car.damage || 0), 1)} %</b></div>
       <div><span>Conmociones</span><b>${car.conc || 0}</b></div>
       <div><span>Pérdidas de conciencia</span><b>${car.locs || 0}</b></div>
       <div><span>Estado médico</span><b>${med ? `⛔ Baja ${med.daysLeft} d` : '✅ Apto'}</b></div>

@@ -1,4 +1,4 @@
-/* Power Slap Sim v4.3 — biblioteca de perfiles + modo carrera + bajas médicas en tiempo real. Persistencia en IndexedDB (db.js). */
+/* Power Slap Sim v5.2 — biblioteca de perfiles + modo carrera + bajas médicas en tiempo real. Persistencia en IndexedDB (db.js). */
 (function (root) {
   'use strict';
   const DAY_MS = 86400000;
@@ -65,6 +65,31 @@
     return clamp(100 * (1 - Math.exp(-(0.05 * c.conc + 0.16 * c.locs + 0.003 * c.totalDamage + 0.01 * c.fightsN) * ageF)), 0, 99);
   }
   function chronic(c) { return clamp(1.5 * c.locs + 0.5 * c.conc, 0, 30); }
+  // v5.2: recuperación del daño en tiempo real (calendario real)
+  function healedDamage(c, now) {
+    const ch = chronic(c), base = +c.damage || 0;
+    if (base <= ch) return base;
+    const days = Math.max(0, (now - (c.lastHealTs || now)) / DAY_MS);
+    let d = ch + (base - ch) * Math.exp(-days / 21);
+    if (d - ch < 0.05) d = ch;
+    return d;
+  }
+  function syncRealTimeHeal(now) {
+    now = now || Date.now();
+    let changed = false, medCh = false;
+    db.fighters.forEach((c) => {
+      if (!c) return;
+      if (!c.lastHealTs) { c.lastHealTs = now; changed = true; return; }
+      const days = (now - c.lastHealTs) / DAY_MS;
+      if (days <= 0) return;
+      const nd = healedDamage(c, now);
+      if (Math.abs(nd - c.damage) >= 0.05 || days >= 0.02) { c.damage = nd; c.lastHealTs = now; changed = true; }
+      if (syncSuspOne(c, now)) medCh = true;
+    });
+    if (medCh) saveMed();
+    if (changed) save();
+    return changed || medCh;
+  }
 
   const C = {
     DAY_MS, normName, fmtDate,
@@ -75,7 +100,7 @@
       let c = id && C.get(id);
       if (c) { c.data = Object.assign({}, data); }
       else {
-        c = { id: uid(), data: Object.assign({}, data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, suspendedUntilTs: 0, history: [], created: db.day };
+        c = { id: uid(), data: Object.assign({}, data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, lastHealTs: Date.now(), conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, suspendedUntilTs: 0, history: [], created: db.day };
         db.fighters.push(c);
       }
       if (syncSuspOne(c)) saveMed();
@@ -102,11 +127,13 @@
       const ts = C.suspendedUntilTs(c);
       return ts > Date.now() ? Math.max(1, Math.ceil((ts - Date.now()) / DAY_MS)) : 0;
     },
-    brainRisk, chronic,
+    brainRisk, chronic, syncRealTimeHeal,
+    currentDamage: (c, now) => (c ? healedDamage(c, now || Date.now()) : 0),
     // Descansar cura daño residual/fatiga, pero NO altera las bajas médicas en tiempo real
     rest(days) {
       db.day += days;
-      db.fighters.forEach((c) => { const ch = chronic(c); c.damage = ch + Math.max(0, c.damage - ch) * Math.exp(-days / 21); });
+      syncRealTimeHeal();
+      db.fighters.forEach((c) => { c.lastHealTs = Date.now(); const ch = chronic(c); c.damage = ch + Math.max(0, c.damage - ch) * Math.exp(-days / 21); });
       save();
     },
     applyFight(id, sum, result, idx, oppName, ctxLabel) {
@@ -116,7 +143,7 @@
       c.fightsN++;
       if (draw) { c.d++; c.streak = 0; } else if (won) { c.w++; if (stop) c.koW++; c.streak = (c.streak || 0) + 1; c.maxStreak = Math.max(c.maxStreak || 0, c.streak); } else { c.l++; if (stop) c.koL++; c.streak = 0; }
       c.maxForce = Math.max(c.maxForce || 0, sum.maxForce || 0); c.maxG = Math.max(c.maxG || 0, sum.maxG || 0);
-      c.damage = clamp(sum.damage, 0, 100);
+      c.damage = clamp(sum.damage, 0, 100); c.lastHealTs = Date.now();
       c.conc += sum.inj.concEvents; if (sum.inj.loc) c.locs++;
       c.totalDamage += Math.max(0, sum.damage - (sum.initDamage || 0));
       if (sum.suspensionDays > 0) {
@@ -182,6 +209,7 @@
       const now = Date.now(); let medCh = false;
       db.fighters.forEach((c) => { if (syncSuspOne(c, now)) medCh = true; });
       if (medCh) saveMed();
+      syncRealTimeHeal(now);
     },
     snapshot: () => JSON.parse(JSON.stringify(db)),
     reset() { db = { day: 1, fighters: [] }; save(); }

@@ -970,7 +970,7 @@
         ${calc}
         <div class="rec">${c.w}-${c.l}-${c.d} <span class="muted" style="font-size:.8rem;font-weight:600">(V-D-E) · ${c.koW} KO/TKO a favor · ${c.koL} en contra</span></div>
         <div class="st ${sd ? 'lv3' : 'lv0'}">${sd ? `⛔ Baja médica: ${sd} ${sd === 1 ? 'día' : 'días'} (hasta ${CAR.fmtDate(CAR.suspendedUntilTs(c))})` : `✅ Apt${ao(d)} para combatir`}</div>
-        ${withCareer ? `<div class="blabel" style="margin-top:8px"><span>Daño residual (se cura con descanso)</span><b>${fmt(c.damage)} %</b></div><div class="mini"><i style="width:${clamp(c.damage, 0, 100)}%;background:${colFor(c.damage)}"></i></div>
+        ${withCareer ? `<div class="blabel" style="margin-top:8px"><span>Daño actual (se recupera en tiempo real)</span><b>${fmt(c.damage)} %</b></div><div class="mini"><i style="width:${clamp(c.damage, 0, 100)}%;background:${colFor(c.damage)}"></i></div>
         <div class="blabel" style="margin-top:6px"><span>Riesgo de lesión cerebral a largo plazo</span><b class="lv${rlv}">${fmt(br)} % · ${rl}</b></div><div class="mini"><i style="width:${br}%;background:${colFor(br)}"></i></div>
         <div class="muted" style="font-size:.75rem;margin-top:4px">${c.conc} episodios de conmoción · ${c.locs} pérdidas de conciencia · ${c.fightsN} combates</div>` : ''}
         <div class="acts">
@@ -1054,6 +1054,7 @@
   }
   function renderLibrary() {
     const host = $('#library-host'); if (!host) return;
+    CAR.syncRealTimeHeal();
     host.innerHTML = libraryPanelHTML();
     bindCardActions('#library-host');
     bindIO('#library-host');
@@ -1268,13 +1269,13 @@
   });
   $('#bulk-file-in').addEventListener('change', (e) => bulkFile(e.target.files && e.target.files[0]));
   function renderCareer() {
+    CAR.syncRealTimeHeal();
     const list = CAR.list();
     $('#career').innerHTML = `<div class="panel car-head"><div><div class="muted">Calendario de carrera</div><div class="day">📅 Día ${CAR.day}</div></div>
         <div class="controls" style="margin:0"><button class="btn" id="rest7" type="button">😴 Descansar 7 días</button><button class="btn" id="rest30" type="button">🏖 Descansar 30 días</button>
           <button class="btn" data-io="export" type="button">⬇ Exportar JSON</button><button class="btn" data-io="import" type="button">⬆ Importar JSON</button></div></div>
       <div class="lib-msg hidden" role="status"></div><div class="io-choice hidden"></div>
-      <div class="panel"><p class="muted" style="margin:0">Cada perfil de tu biblioteca tiene su carrera: récord, daño residual y historial médico. El daño residual pasa de un combate a otro y se cura descansando;
-        una parte crónica depende de las conmociones y KO sufridos. Las <b>bajas médicas cuentan en tiempo real de calendario</b> (descansar aquí cura el daño residual/fatiga, pero no acorta la baja médica). Puedes ver todas las bajas activas en «🏅 Salón de la Fama».</p></div>
+      <div class="panel"><p class="muted" style="margin:0">Cada perfil de tu biblioteca tiene su carrera: récord, daño residual y historial médico. El daño pasa de un combate a otro y <b>se recupera automáticamente en tiempo real</b> según el calendario real (curva exponencial, ~21 días), hasta su parte crónica, que depende de las conmociones y KO sufridos. Las <b>bajas médicas también cuentan en tiempo real</b>. Los botones de descanso adelantan la recuperación del daño, pero no acortan la baja médica. Puedes ver todas las bajas activas en «🏅 Salón de la Fama».</p></div>
       ${list.length ? `<div class="car-grid">${list.map((c) => profileCard(c, true)).join('')}</div>` : '<div class="panel empty">Todavía no hay perfiles guardados. Créalos rellenando las fichas en la pestaña Competidores.</div>'}`;
     $('#rest7').addEventListener('click', () => { CAR.rest(7); renderCareer(); renderForms(); });
     $('#rest30').addEventListener('click', () => { CAR.rest(30); renderCareer(); renderForms(); });
@@ -1456,6 +1457,7 @@
   }
   function renderHof() {
     const host = $('#hof'); if (!host || !HOFM) return;
+    CAR.syncRealTimeHeal();
     archiveFighters(CAR.list());
     const beltHtml = BC ? BC.beltCardHTML(BELT, BELT ? 'El campeón defiende el cinturón en cada torneo o desafío por el título.' : '') : '';
     host.innerHTML = beltHtml + HOFM.renderHofHTML(CAR.list(), HOF, hofSort.key, hofSort.dir, HOFA, hofFilter, hofClearArm, CAR.activeMedSusp(), medClearArm, ELO, RECORDS);
@@ -1700,6 +1702,16 @@
     if (cdFs) upd('cdfs', '#cdfs-box', '#cdfs-kicker-txt', '#cdfs-live-msg');
   }
   setInterval(tickCountdown, 1000);
+  // v5.2: daño y bajas médicas en tiempo real
+  function realTimeRefresh(force) {
+    const ch = CAR.syncRealTimeHeal();
+    if (!ch && !force) return;
+    try { renderLibrary(); renderCareer(); renderHof(); } catch (e) { /* vistas aún no listas */ }
+    const ov = $('#profile-overlay');
+    if (fpOpenName && ov && !ov.classList.contains('hidden')) openFighterProfile(fpOpenName);
+  }
+  setInterval(() => realTimeRefresh(false), 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) realTimeRefresh(true); });
 
   /* ---------- Cara a cara, Retransmisión en directo y Póster (v4.9) ---------- */
   let bcState = { active: false, current: 0, total: 0, timer: null };
@@ -1796,9 +1808,11 @@
     const ov = $('#profile-overlay');
     if (ov) { ov.classList.add('hidden'); ov.innerHTML = ''; }
   }
+  let fpOpenName = null;
   function openFighterProfile(name) {
     if (!PROF || !name) return;
     const ov = $('#profile-overlay'); if (!ov) return;
+    CAR.syncRealTimeHeal(); fpOpenName = name;
     const nk = BC ? BC.normName(name) : String(name).toLowerCase().trim();
     const car = CAR.list().find((c) => (BC ? BC.normName(c.data.name) : c.data.name.toLowerCase().trim()) === nk) || null;
     const arch = Object.values(HOFA || {}).find((a) => a && (BC ? BC.normName(a.name) : a.name.toLowerCase().trim()) === nk) || null;

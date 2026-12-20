@@ -72,3 +72,6 @@ Archivos nuevos: `bulk.js`, `tests/headless-v32.py`.
 - **Sorteo de moneda 3D animado:** overlay 3D al inicio de cada combate en directo que revela quién golpea primero y actualiza la barra de cuotas con la ventaja del primer golpe.
 - **Laboratorio «100 combates»:** simulación rápida de 100 combates del duelo desde Competidores y desde el Cara a cara, con % de victoria, % KO, ronda media, fuerza media/pico y riesgo de baja médica, sin alterar Carrera, ELO, HOF ni bajas médicas.
 - **Vitrina de récords absolutos (`meta.records`):** vitrina permanente en el Salón de la Fama (golpe más potente, KO más rápido, mayor racha, más defensas del cinturón y baja médica más larga), persistente en JSON y tras «Borrar todo».
+
+## Novedades v5.2
+- **Daño en tiempo real:** el daño actual de cada competidor se recupera automáticamente según el calendario real (`lastHealTs`, curva exponencial de ~21 días hacia su daño crónico), igual que las bajas médicas. Se sincroniza al arrancar, al abrir fichas, al renderizar Carrera/Biblioteca/Salón de la Fama, cada 60 s y al volver a la pestaña. Se conserva en exportación/importación JSON.
