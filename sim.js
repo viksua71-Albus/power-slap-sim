@@ -148,6 +148,21 @@
     return { v, F, aLin, alpha, pressure, c, ceff: c / thr, nk, J, dt };
   }
 
+  const DIVISIONS = [
+    { id: 'pluma', label: 'Pluma', range: '< 70 kg', max: 70 },
+    { id: 'ligero', label: 'Ligero', range: '70–77,9 kg', max: 78 },
+    { id: 'welter', label: 'Wélter', range: '78–84,9 kg', max: 85 },
+    { id: 'medio', label: 'Medio', range: '85–93,9 kg', max: 94 },
+    { id: 'semipesado', label: 'Semipesado', range: '94–104,9 kg', max: 105 },
+    { id: 'pesado', label: 'Pesado', range: '105–119,9 kg', max: 120 },
+    { id: 'superpesado', label: 'Superpesado', range: '≥ 120 kg', max: Infinity }
+  ];
+  function weightDivision(weight) {
+    const w = +weight || 0;
+    for (let i = 0; i < DIVISIONS.length; i++) if (w < DIVISIONS[i].max) return DIVISIONS[i];
+    return DIVISIONS[DIVISIONS.length - 1];
+  }
+
   function newState(raw, init) {
     const f = normalize(raw);
     init = init || {};
@@ -157,7 +172,7 @@
       tis: { izquierda: n0(init.tisL, 3), derecha: n0(init.tisR, 3) },
       ear: { izquierda: n0(init.earL, 3), derecha: n0(init.earR, 3) },
       slapsThrown: 0, slapsTaken: 0, hist: [],
-      inj: { lacSide: null, lacLoc: null, tmjSide: null, lacMax: 0, eardrum: false, tinnitus: 0, tmj: 0, fracture: false, dental: 0, cervMax: 0, cervHits: 0, disorient: 0, balance: 0, loc: false, fencing: false, concEvents: 0 },
+      inj: { lacSide: null, lacLoc: null, tmjSide: null, lacMax: 0, eardrum: false, tinnitus: 0, tmj: 0, fracture: false, dental: 0, cervMax: 0, cervHits: 0, disorient: 0, balance: 0, loc: false, fencing: false, concEvents: 0, facial: { cheekSwell: 0, eyeShut: 0, splitLip: 0, noseBleed: 0, jawBruise: 0, side: 'izquierda' } },
       maxF: 0, maxG: 0, maxAlpha: 0, sumF: 0, maxRisk: 0
     };
     st.init = { damage: st.damage, tisL: st.tis.izquierda, tisR: st.tis.derecha, earL: st.ear.izquierda, earR: st.ear.derecha };
@@ -234,8 +249,24 @@
     I.tmj = Math.max(I.tmj, tmj); if (fracture) I.fracture = true; I.dental = Math.max(I.dental, dental);
     I.cervMax = Math.max(I.cervMax, cerv); if (cerv >= 1) I.cervHits++;
 
+    // v5.1: lesiones faciales específicas acumuladas durante el combate
+    const F = I.facial || (I.facial = { cheekSwell: 0, eyeShut: 0, splitLip: 0, noseBleed: 0, jawBruise: 0, side });
+    F.side = side;
+    if (swell >= 1 || ph.F >= 2600) F.cheekSwell = Math.max(F.cheekSwell, Math.min(3, Math.max(swell, ph.F >= 4200 ? 3 : ph.F >= 3300 ? 2 : 1)));
+    if (swell >= 2 || (ph.F >= 3600 && rng.chance(0.32)) || (R.tissue >= 1.15 && rng.chance(0.45))) F.eyeShut = Math.max(F.eyeShut, (swell >= 3 || R.tissue >= 1.45) ? 2 : 1);
+    if ((lac >= 1 && I.lacLoc === 'labio') || (ph.F >= 3400 && rng.chance(0.28))) F.splitLip = Math.max(F.splitLip, lac >= 2 || ph.F >= 4400 ? 2 : 1);
+    if (ph.aLin >= 32 || (ph.F >= 3500 && rng.chance(0.30))) F.noseBleed = Math.max(F.noseBleed, ph.aLin >= 46 || ph.F >= 4600 ? 2 : 1);
+    if (tmj >= 1 || ph.F >= 3200 && rng.chance(0.35)) F.jawBruise = Math.max(F.jawBruise, tmj >= 2 || ph.F >= 4300 ? 2 : 1);
+    const facialTags = [];
+    if (F.cheekSwell) facialTags.push('Pómulo inflamado');
+    if (F.eyeShut) facialTags.push(F.eyeShut >= 2 ? 'Ojo cerrado (hematoma periorbital)' : 'Hematoma periorbital');
+    if (F.splitLip) facialTags.push('Labio partido');
+    if (F.noseBleed) facialTags.push('Hemorragia nasal');
+    if (F.jawBruise) facialTags.push('Contusión mandibular');
+
     return {
       side, force: ph.F, aLin: ph.aLin, alpha: ph.alpha, pressure: ph.pressure, handSpeed: ph.v, ceff,
+      facial: Object.assign({}, F), facialTags,
       concRisk, locRisk, burden: 100 * (1 - R.noConc),
       symptoms: { disorient, balance, fencing, loc: loc_ },
       bruise, swell, lac, eardrum, earRisk: earRisk * 100, tinnitus,
@@ -335,7 +366,8 @@
     const dmgAdv = (P[1].damage - P[0].damage) * 0.022;
     const effAdv = (ceff[0] - ceff[1]) * (0.9 + 0.35 * Math.max(rem[0], rem[1]));
     const cardAdv = scoreDiff * 0.28;
-    const pDec0 = logistic(effAdv + cardAdv + dmgAdv + foulPen);
+    const firstAdv = ctx.firstStriker === 0 ? 0.18 : ctx.firstStriker === 1 ? -0.18 : 0;
+    const pDec0 = logistic(effAdv + cardAdv + dmgAdv + foulPen + firstAdv);
 
     let p0 = pKo0 + noStop * pDec0;
     p0 = clamp(p0, 0.03, 0.97);
@@ -406,8 +438,9 @@
     const winToss = rng() < 0.5 ? 0 : 1;
     const heads = rng() < 0.5;
     const preOdds = estimateOdds(P, { rem: [rounds, rounds], scoreDiff: 0, fouls: [0, 0] });
+    const tossOdds = estimateOdds(P, { rem: [rounds, rounds], scoreDiff: 0, fouls: [0, 0], firstStriker: winToss });
     ev.push({
-      type: 'toss', winner: winToss, heads, rounds, odds: preOdds,
+      type: 'toss', winner: winToss, heads, rounds, preOdds, odds: tossOdds,
       text: `Sorteo con moneda: sale ${heads ? 'cara' : 'cruz'}. ${P[winToss].f.name} gana el sorteo y golpeará primero.`,
       state: snap()
     });
@@ -485,7 +518,8 @@
         }
         // Resultado
         let outcome = { kind: 'continue' };
-        const doc = (check && check.fails >= 2) || rep.eardrum || rep.fracture || rep.lac === 3 || rep.cerv === 3 ||
+        const eyeTrauma = R.inj.facial && R.inj.facial.eyeShut >= 2 && (R.inj.facial.cheekSwell >= 2 || R.inj.facial.splitLip >= 1 || R.inj.facial.noseBleed >= 1);
+        const doc = (check && check.fails >= 2) || eyeTrauma || rep.eardrum || rep.fracture || rep.lac === 3 || rep.cerv === 3 ||
           (sym.disorient && sym.balance && rep.ceff > 1.08) || R.damage >= 85 || (rep.concRisk >= 75 && sym.disorient);
         if (sym.loc) {
           if (club) outcome = { kind: 'DQ', winner: ri, text: `⚖️ ¡DESCALIFICACIÓN! ${S.f.name} deja KO a ${R.f.name} con un golpe ilegal (Clubbing). ${R.f.name} gana por DQ.` };
@@ -495,9 +529,9 @@
           rep.ringRec = Math.min(rep.ringRec, 25);
           if (S.fouls >= 3) outcome = { kind: 'DQ', winner: ri, text: `⚖️ ¡DESCALIFICACIÓN! ${S.f.name} acumula 3 faltas tras un golpe ilegal (Clubbing). ${R.f.name} gana por DQ.` };
         } else if (doc) {
-          const why = rep.eardrum ? 'sospecha de perforación timpánica' : rep.fracture ? 'sospecha de fractura mandibular' : rep.lac === 3 ? 'herida profunda' : rep.cerv === 3 ? 'lesión cervical severa' : check && check.fails >= 2 ? 'fallar la evaluación neurológica (' + check.fails + '/3 pruebas)' : 'signos de conmoción cerebral';
+          const why = eyeTrauma ? 'ojo cerrado por hematoma periorbital y trauma facial severo' : rep.eardrum ? 'sospecha de perforación timpánica' : rep.fracture ? 'sospecha de fractura mandibular' : rep.lac === 3 ? 'herida profunda' : rep.cerv === 3 ? 'lesión cervical severa' : check && check.fails >= 2 ? 'fallar la evaluación neurológica (' + check.fails + '/3 pruebas)' : 'signos de conmoción cerebral';
           if (check) check.stop = true;
-          outcome = { kind: 'TKO_DOC', winner: si, text: `El médico detiene el combate por ${why}. ${S.f.name} gana por TKO (parada médica).` };
+          outcome = { kind: 'TKO_DOC', winner: si, text: `🩺 El médico de ring detiene el combate por ${why}. ${S.f.name} gana por TKO médico.` };
         } else if (rep.ringRec > 30) {
           outcome = { kind: 'TKO_REC', winner: si, text: `${R.f.name} no se recupera en 30 s (≈${rep.ringRec} s). ${S.f.name} gana por TKO.` };
         } else if (S.fouls >= 3) {
@@ -535,7 +569,7 @@
           odds: postOdds, commentary: comm.commentary, crowd: comm.crowd,
           headline: `${fmt(rep.force)} N · ${fmt(rep.aLin)} g · conmoción ${fmt(rep.concRisk)} %`,
           text: `${nm(S)} golpea a ${nm(R)} en ${loc.label} (${side}) tras ${windTxt}: ${line}.`,
-          outcome, dmgBefore, state: snap()
+          outcome, dmgBefore, faceAfter: [faceOf(P[0], false), faceOf(P[1], false)], state: snap()
         });
         if (outcome.kind !== 'continue') { ended = { si, ri, outcome, round: r }; }
       }
@@ -564,7 +598,7 @@
     let result;
     if (ended) {
       const o = ended.outcome;
-      const method = o.kind === 'KO' ? 'KO' : o.kind === 'DQ' ? 'DQ' : 'TKO';
+      const method = o.kind === 'KO' ? 'KO' : o.kind === 'DQ' ? 'DQ' : o.kind === 'TKO_DOC' ? 'TKO médico' : 'TKO';
       result = { method, detail: o.kind, winner: o.winner, text: o.text, round: ended.round, slap: n };
     } else {
       const wins = cardsAll.map((c) => c[0] > c[1] ? 0 : c[1] > c[0] ? 1 : -1);
@@ -647,9 +681,10 @@
       lac: before ? 0 : I.lacMax, lacSide: I.lacSide, lacLoc: I.lacLoc,
       tmj: before ? 0 : I.tmj, tmjSide: I.tmjSide, dental: before ? 0 : I.dental,
       eardrum: !before && I.eardrum, eardrumSide: I.eardrumSide,
-      dazed: !before && (I.concEvents > 0 || I.loc), ko: !before && I.loc, damage: before ? p.init.damage : p.damage
+      dazed: !before && (I.concEvents > 0 || I.loc), ko: !before && I.loc, damage: before ? p.init.damage : p.damage,
+      facial: before ? { cheekSwell: 0, eyeShut: 0, splitLip: 0, noseBleed: 0, jawBruise: 0, side: 'izquierda' } : Object.assign({}, I.facial || {})
     };
   }
 
-  return { simulateFight, faceOf, nominalSlap, estimateOdds, TACTICS, normalize, derive, anthro, DERIVED, makeRng, LIMITS, EXP_LABELS, fmt, newState, physics, LOCS };
+  return { simulateFight, faceOf, nominalSlap, estimateOdds, TACTICS, DIVISIONS, weightDivision, normalize, derive, anthro, DERIVED, makeRng, LIMITS, EXP_LABELS, fmt, newState, physics, LOCS };
 });

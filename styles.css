@@ -572,7 +572,7 @@ select{max-width:100%;text-overflow:ellipsis}
 /* ======================= v4.7: banner completo + fondo neón difuminado ======================= */
 .hero-banner{height:clamp(280px,26.5vw,400px);width:100%;position:relative;overflow:hidden;isolation:isolate}
 .hero-banner::before{content:'';position:absolute;inset:0;height:auto;z-index:0;box-shadow:none;
-  background:url('banner.jpg?v=5.0') center / cover no-repeat;filter:blur(28px) saturate(1.45) brightness(.55);transform:scale(1.12)}
+  background:url('banner.jpg?v=5.1') center / cover no-repeat;filter:blur(28px) saturate(1.45) brightness(.55);transform:scale(1.12)}
 .hero-banner img{position:relative;z-index:1;height:100%;width:auto;max-width:100%;display:block;margin:0 auto;object-fit:contain;object-position:center;
   -webkit-mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%);mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%)}
 .hero-banner::after{z-index:2;height:44px;pointer-events:none;
@@ -733,3 +733,61 @@ select{max-width:100%;text-overflow:ellipsis}
 .fp-res.w{background:rgba(46,204,113,.2);color:#7ef0ae}
 .fp-res.l{background:rgba(230,57,70,.22);color:#ff8b94}
 .fp-res.d{background:rgba(148,163,184,.2);color:#cbd5e1}
+
+
+/* ---------- v5.1: Doble eliminación, Categorías, Lesiones faciales, Moneda 3D, Lab 100 y Vitrina de récords ---------- */
+.div-pill,.fp-div{display:inline-flex;align-items:center;gap:3px;font-size:.72rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(100,150,255,.14);border:1px solid rgba(120,170,255,.32);color:#b7d4ff;vertical-align:middle;white-space:nowrap}
+.dbl-sec{margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08)}
+.dbl-h{margin:0 0 10px;font-size:.95rem;letter-spacing:.03em;color:#f5d57a}
+#t-losers .dbl-h{color:#ff9c78}
+.gf-m{border-color:rgba(245,200,76,.55)!important;background:linear-gradient(180deg,rgba(245,200,76,.11),rgba(20,25,38,.92))!important}
+.gfr-m{border-color:rgba(255,107,61,.65)!important;background:linear-gradient(180deg,rgba(255,107,61,.15),rgba(20,25,38,.92))!important}
+.reset-tag{font-size:.7rem;font-weight:900;letter-spacing:.08em;color:#ff9c78;text-align:center;padding:3px 6px;border-radius:6px;background:rgba(255,107,61,.14);border:1px dashed rgba(255,107,61,.5);margin:4px 0}
+
+/* Sorteo de moneda 3D animado */
+.coin-ov{position:absolute;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(11,14,22,.82);backdrop-filter:blur(4px);border-radius:12px;pointer-events:none}
+.coin-ov.hidden{display:none}
+.coin3d{width:76px;height:76px;position:relative;transform-style:preserve-3d;animation:coinSpin3d 1.15s cubic-bezier(.22,.85,.35,1) forwards}
+.coin3d-f,.coin3d-b{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2rem;backface-visibility:hidden;border:3px solid #f5c84c;box-shadow:0 0 24px rgba(245,200,76,.45)}
+.coin3d-f{background:radial-gradient(circle at 30% 30%,#ff6b57,#a31826)}
+.coin3d-b{background:radial-gradient(circle at 30% 30%,#5ea8ff,#174194);transform:rotateY(180deg)}
+.coin3d.b{animation:coinSpin3dB 1.15s cubic-bezier(.22,.85,.35,1) forwards}
+@keyframes coinSpin3d{0%{transform:translateY(-28px) rotateY(0deg) scale(.85)}50%{transform:translateY(-8px) rotateY(900deg) scale(1.12)}100%{transform:translateY(0) rotateY(1440deg) scale(1)}}
+@keyframes coinSpin3dB{0%{transform:translateY(-28px) rotateY(0deg) scale(.85)}50%{transform:translateY(-8px) rotateY(900deg) scale(1.12)}100%{transform:translateY(0) rotateY(1620deg) scale(1)}}
+.coin-txt{text-align:center;display:flex;flex-direction:column;gap:3px}
+.coin-txt b{font-size:.82rem;letter-spacing:.12em;color:#f5c84c}
+.coin-txt span{font-size:1.05rem;font-weight:800;color:#fff}
+
+/* Lesiones faciales en directo */
+.live-inj-row{display:flex;align-items:center;gap:12px;margin-top:6px}
+.live-face{flex:0 0 auto;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,.12)}
+.live-inj-tags{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.inj-pill{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:700;padding:4px 9px;border-radius:999px;background:rgba(255,82,82,.16);border:1px solid rgba(255,105,105,.4);color:#ffb3b3}
+
+/* Laboratorio 100 combates */
+.lab-card{max-width:780px}
+.lab-hero{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;margin:14px 0 10px;padding:14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}
+.lab-side{display:flex;flex-direction:column;gap:4px}
+.lab-side.b{text-align:right;align-items:flex-end}
+.lab-nm{font-size:1.05rem;font-weight:800;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lab-big{font-size:2.1rem;font-weight:900;line-height:1.05}
+.lab-side.a .lab-big{color:#ff6b6b}
+.lab-side.b .lab-big{color:#5fa8ff}
+.lab-vs{font-size:.82rem;font-weight:800;color:var(--muted);text-align:center}
+.lab-bar{height:12px;border-radius:999px;overflow:hidden;display:flex;background:rgba(255,255,255,.08);margin-bottom:14px}
+.lab-bar .la{background:linear-gradient(90deg,#d93838,#ff6b6b)}
+.lab-bar .ld{background:#7d8597}
+.lab-bar .lb{background:linear-gradient(90deg,#3b82f6,#60a5fa)}
+.lab-tbl{width:100%;border-collapse:collapse;font-size:.9rem}
+.lab-tbl th,.lab-tbl td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.07);text-align:center}
+.lab-tbl th:first-child,.lab-tbl td:first-child{text-align:left;color:var(--muted);font-weight:600}
+
+/* Vitrina de récords absolutos */
+.rec-showcase{margin:14px 0 18px;padding:16px;border-radius:14px;background:linear-gradient(135deg,rgba(245,200,76,.1),rgba(20,25,38,.94));border:1px solid rgba(245,200,76,.42)}
+.rec-showcase h3{margin:0 0 12px;font-size:1.02rem;color:#f5d57a;letter-spacing:.02em}
+.rec-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.rec-card{padding:10px 12px;border-radius:10px;background:rgba(11,14,22,.72);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:4px}
+.rec-lbl{font-size:.73rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.rec-val{font-size:1.02rem;font-weight:900;color:#fff}
+.rec-who{font-size:.86rem;font-weight:700;color:#f5d57a}
+.rec-sub{font-size:.74rem;line-height:1.25}

@@ -120,6 +120,31 @@
         if (face.lac >= 2) s += `<path d="M${lx} 124q1 8 0 ${10 + face.lac * 3}" stroke="#b3121f" stroke-width="2" fill="none" stroke-linecap="round" opacity=".85"/>`;
       }
     }
+    // v5.1: lesiones faciales específicas (pómulo inflamado, ojo cerrado, labio partido, hemorragia nasal, contusión mandibular)
+    const fj = face.facial || {};
+    const fSide = fj.side === 'derecha' ? 'L' : 'R';
+    if (fj.cheekSwell) {
+      const fx = cx(fSide) + sx(fSide) * 4;
+      s += `<ellipse class="inj-cheek" cx="${fx}" cy="136" rx="${14 + fj.cheekSwell * 3}" ry="${10 + fj.cheekSwell * 2}" fill="#8b2252" opacity="${(0.28 + fj.cheekSwell * 0.12).toFixed(2)}" filter="url(#${id}b)"/>`;
+    }
+    if (fj.eyeShut) {
+      const ex = fSide === 'L' ? 78 : 122;
+      s += `<ellipse class="inj-eye" cx="${ex}" cy="104" rx="${15 + fj.eyeShut * 2}" ry="${10 + fj.eyeShut * 2}" fill="#4a1d5e" opacity="${fj.eyeShut >= 2 ? '0.68' : '0.45'}" filter="url(#${id}b)"/>`;
+      if (fj.eyeShut >= 2) s += `<ellipse cx="${ex}" cy="104" rx="13" ry="7" fill="${skin}"/><path d="M${ex - 11} 105Q${ex} 107 ${ex + 11} 105" stroke="#3a0f12" stroke-width="2" fill="none"/>`;
+    }
+    if (fj.noseBleed) {
+      const nx = fSide === 'L' ? 97 : 103;
+      s += `<path class="inj-nose" d="M${nx} 138q-1 9 1 ${13 + fj.noseBleed * 4}" stroke="#c1121f" stroke-width="${fj.noseBleed >= 2 ? 2.6 : 1.8}" fill="none" stroke-linecap="round"/><circle cx="${nx + 1}" cy="${152 + fj.noseBleed * 4}" r="${fj.noseBleed >= 2 ? 2.2 : 1.5}" fill="#c1121f"/>`;
+    }
+    if (fj.splitLip) {
+      const lx = mx + sx(fSide) * 7;
+      s += `<path class="inj-lip" d="M${lx} 160l${sx(fSide) * 2} 8" stroke="#a3121f" stroke-width="${fj.splitLip >= 2 ? 2.6 : 1.8}" stroke-linecap="round"/>`;
+      if (fj.splitLip >= 2) s += `<path d="M${lx + sx(fSide) * 2} 168q1 7 -1 12" stroke="#b3121f" stroke-width="2.1" fill="none" stroke-linecap="round"/>`;
+    }
+    if (fj.jawBruise) {
+      const jx = fSide === 'L' ? 70 : 130;
+      s += `<ellipse class="inj-jaw" cx="${jx}" cy="176" rx="${13 + fj.jawBruise * 3}" ry="${8 + fj.jawBruise * 2}" fill="#3b2667" opacity="${(0.32 + fj.jawBruise * 0.14).toFixed(2)}" filter="url(#${id}b)"/>`;
+    }
     // pelo superior
     if (F) s += `<path d="M46 98C42 50 72 22 100 22C130 22 160 50 154 98C146 70 126 52 100 50C80 56 62 70 46 98Z" fill="${hair}"/>`;
     else s += `<path d="M46 100C40 50 70 20 100 20C130 20 160 50 154 100C150 78 140 58 118 52C100 60 80 58 62 62C52 72 48 86 46 100Z" fill="${hair}"/>`;
@@ -143,6 +168,13 @@
     if (face.lac) p.push((face.lacLoc === 'labio' ? 'labio partido' : 'corte en la mejilla') + ' (' + sideTxt(face.lacSide) + ')');
     if (face.tmj >= 2) p.push('mandíbula desviada');
     if (face.earL >= 0.3 || face.earR >= 0.3) p.push('oreja inflamada');
+    if (face.facial) {
+      if (face.facial.cheekSwell) p.push('pómulo inflamado');
+      if (face.facial.eyeShut >= 2) p.push('ojo cerrado por hematoma periorbital');
+      if (face.facial.splitLip) p.push('labio partido');
+      if (face.facial.noseBleed) p.push('hemorragia nasal');
+      if (face.facial.jawBruise) p.push('contusión mandibular');
+    }
     if (face.dazed) p.push(face.ko ? 'inconsciente / mirada perdida' : 'expresión aturdida');
     return p.length ? p.join(', ') : 'sin marcas visibles';
   }

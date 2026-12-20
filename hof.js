@@ -33,21 +33,22 @@
     };
   }
 
-  // Calcula los 4 premios de un torneo terminado a partir de T.rounds
+  // Calcula los 4 premios de un torneo terminado (Eliminación directa o Doble eliminación)
   function computeAwards(T) {
-    if (!T || !T.rounds) return null;
-    const ent = (k) => (k != null && T.entrants[k] ? T.entrants[k].name : '—');
+    if (!T || (!T.rounds && !T.winners)) return null;
+    const ent = (k) => (k != null && k !== 'BYE' && T.entrants[k] ? T.entrants[k].name : '—');
     let bestKO = null, hardestHit = null, hardestFight = null, ironChin = null;
+    const list = (typeof window !== 'undefined' && window.PTourney) ? window.PTourney.allMatchesForStats(T)
+      : (T.rounds || []).reduce((acc, rd) => acc.concat(rd), []).filter((m) => m && !m.bye && m.winner != null && m.stats);
 
-    T.rounds.forEach((rd, r) => {
-      rd.forEach((m) => {
+    list.forEach((m, r) => {
         if (m.bye || m.winner == null || !m.stats) return;
         const st = m.stats, ids = [m.a, m.b];
         const aName = ent(m.a), bName = ent(m.b), wName = ent(m.winner);
         const lName = ent(m.winner === m.a ? m.b : m.a);
 
-        // 1) Mejor KO: el KO más rápido (o TKO si no hubo KO), desempatando por fuerza
-        const isKO = st.method === 'KO', isStop = isKO || st.method === 'TKO';
+        // 1) Mejor KO: el KO más rápido (o TKO/TKO médico si no hubo KO), desempatando por fuerza
+        const isKO = st.method === 'KO', isStop = isKO || String(st.method || '').startsWith('TKO');
         if (isStop) {
           const score = (isKO ? 100000 : 50000) - st.slaps * 1000 + (st.bestSlap ? st.bestSlap.force / 10 : 0);
           if (!bestKO || score > bestKO.score) {
@@ -71,7 +72,6 @@
         if (!ironChin || wDmg > ironChin.dmg) {
           ironChin = { fighter: wName, opp: lName, dmg: wDmg, dmgEnd: st.dmgEnd[wIdx], method: st.method };
         }
-      });
     });
     return { bestKO, hardestHit, hardestFight, ironChin };
   }
@@ -102,7 +102,90 @@
       maxForce: c.maxForce || 0, maxG: c.maxG || 0, maxStreak: c.maxStreak || 0, titles: c.titles || 0, ts: Date.now() };
   }
   const normN = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  function renderHofHTML(fighters, hofList, sortKey, sortDir, archive, filter, clearArm, activeMed, medClearArm, eloMap) {
+    /* ---------- Vitrina de récords absolutos (v5.1) ---------- */
+  function emptyRecords() {
+    return { hardestSlap: null, fastestKO: null, longestStreak: null, mostDefenses: null, longestSusp: null };
+  }
+  function updateRecordsFromFight(rec, s, ev, ts) {
+    rec = rec || emptyRecords();
+    const now = ts || Date.now();
+    const slaps = (s && s.events ? s.events : []).filter((e) => e.type === 'slap');
+    slaps.forEach((e) => {
+      const f = Math.round(e.report.force || 0), g = Math.round((e.report.aLin || 0) * 10) / 10;
+      if (!rec.hardestSlap || f > rec.hardestSlap.force) {
+        rec.hardestSlap = { fighter: s.fighters[e.striker].name, opp: s.fighters[e.receiver].name, force: f, aLin: g, ts: now };
+      }
+    });
+    const r = ev && ev.result;
+    if (r && (r.method === 'KO' || String(r.method || '').startsWith('TKO')) && (r.winner === 0 || r.winner === 1)) {
+      const isKO = r.method === 'KO';
+      const score = (isKO ? 100000 : 50000) - slaps.length * 1000 + (r.round ? -r.round * 50 : 0);
+      if (!rec.fastestKO || score > (rec.fastestKO.score || 0)) {
+        rec.fastestKO = { score, fighter: s.fighters[r.winner].name, opp: s.fighters[1 - r.winner].name, method: r.method, round: r.round || 1, slaps: slaps.length || 1, ts: now };
+      }
+    }
+    if (ev && Array.isArray(ev.summary)) {
+      ev.summary.forEach((sm, i) => {
+        const d = Math.round(sm.suspensionDays || 0);
+        if (d > 0 && (!rec.longestSusp || d > rec.longestSusp.days)) {
+          rec.longestSusp = { fighter: s.fighters[i].name, opp: s.fighters[1 - i].name, days: d, ts: now };
+        }
+      });
+    }
+    return rec;
+  }
+  function updateRecordsFromState(rec, fighters, hofa, hofList, belt, medSusp) {
+    rec = rec || emptyRecords();
+    const now = Date.now();
+    const allF = (fighters || []).map((c) => ({ name: c.data && c.data.name, maxForce: c.maxForce || 0, maxG: c.maxG || 0, maxStreak: c.maxStreak || 0 }))
+      .concat(Object.values(hofa || {}).map((a) => ({ name: a && a.name, maxForce: (a && a.maxForce) || 0, maxG: (a && a.maxG) || 0, maxStreak: (a && a.maxStreak) || 0 })));
+    allF.forEach((f) => {
+      if (!f.name) return;
+      if (f.maxForce > 0 && (!rec.hardestSlap || Math.round(f.maxForce) > rec.hardestSlap.force)) {
+        rec.hardestSlap = { fighter: f.name, opp: '—', force: Math.round(f.maxForce), aLin: Math.round((f.maxG || 0) * 10) / 10, ts: now };
+      }
+      if (f.maxStreak > 0 && (!rec.longestStreak || f.maxStreak > rec.longestStreak.streak)) {
+        rec.longestStreak = { fighter: f.name, streak: f.maxStreak, ts: now };
+      }
+    });
+    (hofList || []).forEach((h) => {
+      if (h && h.awards && h.awards.bestKO) {
+        const bk = h.awards.bestKO;
+        const score = (bk.method === 'KO' ? 100000 : 50000) - (bk.slaps || 1) * 1000;
+        if (!rec.fastestKO || score > (rec.fastestKO.score || 0)) {
+          rec.fastestKO = { score, fighter: bk.winner, opp: bk.loser, method: bk.method, round: bk.round || 1, slaps: bk.slaps || 1, ts: h.ts || now };
+        }
+      }
+    });
+    if (belt && belt.holderName && (belt.defenses || 0) >= 0) {
+      if (!rec.mostDefenses || (belt.defenses || 0) > rec.mostDefenses.defenses) {
+        rec.mostDefenses = { fighter: belt.holderName, defenses: belt.defenses || 0, ts: belt.wonAt || now };
+      }
+    }
+    Object.values(medSusp || {}).forEach((m) => {
+      if (m && m.name && (m.daysIssued || 0) > 0 && (!rec.longestSusp || m.daysIssued > rec.longestSusp.days)) {
+        rec.longestSusp = { fighter: m.name, opp: '—', days: m.daysIssued, ts: m.updatedAt || now };
+      }
+    });
+    return rec;
+  }
+  function recordsShowcaseHTML(rec) {
+    rec = rec || emptyRecords();
+    const btn = (nm) => nm ? `<button class="fp-link" type="button" data-fighter-profile="${esc(nm)}"><b>${esc(nm)}</b></button>` : '<span class="muted">Sin récord</span>';
+    const card = (ico, title, who, val, sub) => `<div class="rec-card"><div class="rec-h">${ico} ${title}</div><div class="rec-v">${val}</div><div class="rec-w">${who}</div><div class="rec-s">${sub}</div></div>`;
+    return `<div class="panel rec-showcase" id="hof-records">
+      <div class="car-head"><h2 style="margin:0">🏅 Vitrina de récords absolutos</h2><span class="muted">Marcas históricas permanentes · pulsa cualquier nombre para ver su ficha</span></div>
+      <div class="rec-grid">
+        ${card('💥', 'Golpe más potente', rec.hardestSlap ? btn(rec.hardestSlap.fighter) : btn(null), rec.hardestSlap ? `${fmt(rec.hardestSlap.force)} N · ${fmt(rec.hardestSlap.aLin, 1)} g` : '—', rec.hardestSlap && rec.hardestSlap.opp && rec.hardestSlap.opp !== '—' ? `vs ${esc(rec.hardestSlap.opp)}` : 'Récord histórico')}
+        ${card('⚡', 'KO más rápido', rec.fastestKO ? btn(rec.fastestKO.fighter) : btn(null), rec.fastestKO ? `${esc(rec.fastestKO.method)} · R${rec.fastestKO.round} (${rec.fastestKO.slaps} ${rec.fastestKO.slaps === 1 ? 'golpe' : 'golpes'})` : '—', rec.fastestKO ? `vs ${esc(rec.fastestKO.opp || '—')}` : 'Sin KO registrado')}
+        ${card('🔥', 'Mayor racha', rec.longestStreak ? btn(rec.longestStreak.fighter) : btn(null), rec.longestStreak ? `${rec.longestStreak.streak} victorias` : '—', 'Victorias consecutivas')}
+        ${card('👑', 'Más defensas del cinturón', rec.mostDefenses ? btn(rec.mostDefenses.fighter) : btn(null), rec.mostDefenses ? `${rec.mostDefenses.defenses} ${rec.mostDefenses.defenses === 1 ? 'defensa' : 'defensas'}` : '—', 'Cinturón vigente')}
+        ${card('🏥', 'Baja médica más larga', rec.longestSusp ? btn(rec.longestSusp.fighter) : btn(null), rec.longestSusp ? `${rec.longestSusp.days} días` : '—', rec.longestSusp && rec.longestSusp.opp && rec.longestSusp.opp !== '—' ? `tras medirse a ${esc(rec.longestSusp.opp)}` : 'Suspensión médica')}
+      </div>
+    </div>`;
+  }
+
+  function renderHofHTML(fighters, hofList, sortKey, sortDir, archive, filter, clearArm, activeMed, medClearArm, eloMap, records) {
     const medMap = new Map((activeMed || []).map((m) => [m.key || normN(m.name), m]));
     sortKey = sortKey || 'titles'; sortDir = sortDir || 'desc'; filter = filter || 'all';
     const dir = sortDir === 'asc' ? 1 : -1;
@@ -148,7 +231,7 @@
 
     const hist = (hofList || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
 
-    return `<div class="panel">
+    return `${recordsShowcaseHTML(records)}<div class="panel">
         <div class="car-head"><h2 style="margin:0">🏅 Salón de la Fama · Ranking global</h2><span class="muted">${rows.length} luchador${rows.length === 1 ? '' : 'es'} · pulsa cualquier columna para ordenar</span></div>
         <div class="hof-filters" role="group" aria-label="Filtro del ranking">
           <button class="btn small ${filter === 'all' ? 'on' : 'ghost'}" data-hf="all" type="button">Todos</button>
@@ -200,5 +283,5 @@
       </div>`;
   }
 
-  return { matchStats, computeAwards, awardsHTML, renderHofHTML, snapshotFighter };
+  return { matchStats, computeAwards, awardsHTML, renderHofHTML, snapshotFighter, emptyRecords, updateRecordsFromFight, updateRecordsFromState, recordsShowcaseHTML };
 });

@@ -112,7 +112,7 @@
     applyFight(id, sum, result, idx, oppName, ctxLabel) {
       const c = C.get(id); if (!c) return;
       const won = result.winner === idx, draw = result.winner === -1 || result.winner == null;
-      const stop = result.method === 'KO' || result.method === 'TKO';
+      const stop = result.method === 'KO' || String(result.method || '').startsWith('TKO');
       c.fightsN++;
       if (draw) { c.d++; c.streak = 0; } else if (won) { c.w++; if (stop) c.koW++; c.streak = (c.streak || 0) + 1; c.maxStreak = Math.max(c.maxStreak || 0, c.streak); } else { c.l++; if (stop) c.koL++; c.streak = 0; }
       c.maxForce = Math.max(c.maxForce || 0, sum.maxForce || 0); c.maxG = Math.max(c.maxG || 0, sum.maxG || 0);

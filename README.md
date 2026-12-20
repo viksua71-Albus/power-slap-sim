@@ -63,3 +63,12 @@ Archivos nuevos: `bulk.js`, `tests/headless-v32.py`.
 - Faltas reales de Power Slap (Stepping / Clubbing) con aviso arbitral, −1 punto y descalificación (DQ) a la 3.ª falta.
 - Combate oficial por el 3.º puesto y podio completo (🥇/🥈/🥉) en Torneo, Salón de la Fama, Crónica y Póster PNG.
 - Nombre de edición del torneo personalizable en creación, carga masiva, cabecera, historial y póster.
+
+
+## Novedades v5.1
+- **Doble eliminación oficial en torneos (`tourney.js`):** selector de formato en creación manual y «📥 Carga masiva» (*⚡ Eliminación directa* o *🏆 Doble eliminación oficial* con Cuadro de Ganadores, Cuadro de Repesca, Gran Final y **Bracket Reset** automático si el campeón de Repesca vence al invicto; 3.º puesto automático).
+- **Categorías de peso automáticas:** clasificación automática (*Pluma*, *Ligero*, *Wélter*, *Medio*, *Semipesado*, *Pesado*, *Superpesado*) con insignias en Biblioteca, Ficha, Cara a cara y Carrera, más filtro por categoría en Biblioteca y Torneo.
+- **Lesiones faciales específicas y TKO médico en directo:** cinco lesiones nombradas (*Pómulo inflamado*, *Ojo cerrado*, *Labio partido*, *Hemorragia nasal*, *Contusión mandibular*) dibujadas en el rostro SVG y paradas realistas por **TKO médico**.
+- **Sorteo de moneda 3D animado:** overlay 3D al inicio de cada combate en directo que revela quién golpea primero y actualiza la barra de cuotas con la ventaja del primer golpe.
+- **Laboratorio «100 combates»:** simulación rápida de 100 combates del duelo desde Competidores y desde el Cara a cara, con % de victoria, % KO, ronda media, fuerza media/pico y riesgo de baja médica, sin alterar Carrera, ELO, HOF ni bajas médicas.
+- **Vitrina de récords absolutos (`meta.records`):** vitrina permanente en el Salón de la Fama (golpe más potente, KO más rápido, mayor racha, más defensas del cinturón y baja médica más larga), persistente en JSON y tras «Borrar todo».

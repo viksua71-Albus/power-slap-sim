@@ -28,7 +28,9 @@
     const titles = src.titles || 0, maxStreak = src.maxStreak || 0;
     const maxForce = Math.round(src.maxForce || 0), maxG = Math.round((src.maxG || 0) * 10) / 10;
 
+    const div = d && typeof window !== 'undefined' && window.PSim && window.PSim.weightDivision ? window.PSim.weightDivision(d.weight) : null;
     const badges = [
+      div ? `<span class="fp-b fp-div">🏷 ${esc(div.label)}</span>` : '',
       isProt ? '<span class="fp-b fp-prot">🔒 Protegido</span>' : '',
       isBelt ? '<span class="fp-b fp-belt">👑 Campeón vigente</span>' : '',
       isHist ? '<span class="fp-b fp-hist">📜 Histórico</span>' : '',

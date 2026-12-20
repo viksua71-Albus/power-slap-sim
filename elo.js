@@ -35,7 +35,7 @@
     const eb = 1 - ea;
     const sa = winnerIdx === 0 ? 1 : winnerIdx === 1 ? 0 : 0.5;
     const sb = 1 - sa;
-    const mult = (method === 'KO' || method === 'TKO') ? KO_MULT : 1.0;
+    const mult = (method === 'KO' || String(method || '').startsWith('TKO')) ? KO_MULT : 1.0;
     const dA = Math.round(K * mult * (sa - ea));
     const dB = Math.round(K * mult * (sb - eb));
     const now = ts || Date.now();

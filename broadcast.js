@@ -46,7 +46,7 @@
     const key = aKey + '|' + bKey;
     const e = map[key] || { aKey, aName, bKey, bName, aWins: 0, bWins: 0, draws: 0, aKos: 0, bKos: 0, total: 0, lastWinner: null, lastMethod: null, lastTs: 0 };
     e.aName = aName; e.bName = bName;
-    const isKO = method === 'KO' || method === 'TKO';
+    const isKO = method === 'KO' || String(method || '').startsWith('TKO');
     if (winnerIdx === 0 || winnerIdx === 1) {
       const canonicalWinner = swapped ? (1 - winnerIdx) : winnerIdx;
       if (canonicalWinner === 0) { e.aWins++; if (isKO) e.aKos++; e.lastWinner = e.aName; }
@@ -193,6 +193,8 @@
     const isBeltA = opts.beltHolderKey && opts.beltHolderKey === normName(a.name);
     const isBeltB = opts.beltHolderKey && opts.beltHolderKey === normName(b.name);
     const protA = !!(opts.carA && opts.carA.protected), protB = !!(opts.carB && opts.carB.protected);
+    const divOf = (x) => (typeof window !== 'undefined' && window.PSim && window.PSim.weightDivision ? window.PSim.weightDivision(x.weight).label : '');
+    const divA = divOf(a), divB = divOf(b);
 
     const rows = [
       { lbl: 'Altura', va: `${fmt(a.height)} cm`, vb: `${fmt(b.height)} cm`, na: +a.height, nb: +b.height },
@@ -226,7 +228,7 @@
           <div class="fo-face">${opts.faceSvgA || ''}</div>
           <div class="fo-corner">🔴 ESQUINA ROJA</div>
           <div class="fo-nm">${isBeltA ? '👑 ' : ''}${protA ? '🔒 ' : ''}${esc(a.name)}</div>
-          <div class="fo-sub">${a.sex} · ${a.age} años · Récord ${sa.rec}</div>
+          <div class="fo-sub">${a.sex} · ${a.age} años · 🏷 ${esc(divA)} · Récord ${sa.rec}</div>
           <div class="fo-odds">Victoria <b>${odds.win[0]} %</b> · KO <b>${odds.ko[0]} %</b> · cuota ${fmt(odds.odds[0], 2)}</div>
         </div>
         <div class="fo-tape">
@@ -242,7 +244,7 @@
           <div class="fo-face">${opts.faceSvgB || ''}</div>
           <div class="fo-corner">🔵 ESQUINA AZUL</div>
           <div class="fo-nm">${isBeltB ? '👑 ' : ''}${protB ? '🔒 ' : ''}${esc(b.name)}</div>
-          <div class="fo-sub">${b.sex} · ${b.age} años · Récord ${sb.rec}</div>
+          <div class="fo-sub">${b.sex} · ${b.age} años · 🏷 ${esc(divB)} · Récord ${sb.rec}</div>
           <div class="fo-odds">Victoria <b>${odds.win[1]} %</b> · KO <b>${odds.ko[1]} %</b> · cuota ${fmt(odds.odds[1], 2)}</div>
         </div>
       </div>
@@ -250,7 +252,7 @@
       ${h2hBanner}
       <div class="fo-foot">
         ${autoHint}
-        ${opts.isBroadcast ? '<button class="btn danger" id="fo-bc-stop" type="button">⏹ Detener retransmisión</button>' : '<button class="btn ghost" id="fo-cancel" type="button">Cancelar</button>'}
+        ${opts.isBroadcast ? '<button class="btn danger" id="fo-bc-stop" type="button">⏹ Detener retransmisión</button>' : '<button class="btn ghost" id="fo-cancel" type="button">Cancelar</button><button class="btn" id="fo-lab100" type="button">📊 Simular 100 combates</button>'}
         <button class="btn primary big" id="fo-go" type="button">🔔 ¡Al ring!</button>
       </div>
     </div>`;
@@ -258,18 +260,20 @@
 
   /* ======================= 4. Crónica oficial del torneo y Póster PNG ======================= */
   function chronicleData(T) {
-    if (!T || T.champion == null || !Array.isArray(T.rounds)) return null;
-    const ent = (k) => (k != null && T.entrants[k] ? T.entrants[k] : null);
+    if (!T || T.champion == null || (!Array.isArray(T.rounds) && !Array.isArray(T.winners))) return null;
+    const ent = (k) => (k != null && k !== 'BYE' && T.entrants[k] ? T.entrants[k] : null);
     const champ = ent(T.champion);
-    const fm = T.rounds[T.rounds.length - 1] && T.rounds[T.rounds.length - 1][0];
-    const rIdx = fm ? (fm.a === T.champion ? fm.b : fm.a) : null;
+    const isDbl = T.format === 'double';
+    const fm = isDbl ? (T.gfReset && T.gfReset.active && T.gfReset.done ? T.gfReset : T.gf) : (T.rounds[T.rounds.length - 1] && T.rounds[T.rounds.length - 1][0]);
+    const rIdx = isDbl && T.runnerUp != null ? T.runnerUp : (fm ? (fm.a === T.champion ? fm.b : fm.a) : null);
     const runner = ent(rIdx);
     const thirdEnt = T.thirdPlace != null ? ent(T.thirdPlace) : (T.thirdMatch && T.thirdMatch.winner != null ? ent(T.thirdMatch.winner) : null);
     let fastestKO = null, hardestSlap = null, toughestWar = null, longestSusp = null, played = 0;
+    const matches = (typeof window !== 'undefined' && window.PTourney)
+      ? (isDbl ? window.PTourney.allMatches(T).filter((m) => m.done && !m.bye) : (T.rounds || []).reduce((a, rd) => a.concat(rd), []).concat(T.thirdMatch ? [T.thirdMatch] : []).filter((m) => m && !m.bye && m.winner != null))
+      : (T.rounds || []).reduce((a, rd) => a.concat(rd), []).filter((m) => m && !m.bye && m.winner != null);
 
-    T.rounds.forEach((rd, r) => {
-      rd.forEach((m) => {
-        if (!m || m.bye || m.winner == null) return;
+    matches.forEach((m) => {
         played++;
         const st = m.stats; if (!st) return;
         const ids = [m.a, m.b];
@@ -278,7 +282,7 @@
         const wName = ent(m.winner) ? ent(m.winner).name : '—';
         const lName = ent(m.winner === m.a ? m.b : m.a) ? ent(m.winner === m.a ? m.b : m.a).name : '—';
 
-        if (st.method === 'KO' || st.method === 'TKO') {
+        if (st.method === 'KO' || String(st.method || '').startsWith('TKO')) {
           const score = (st.method === 'KO' ? 100000 : 50000) - (st.slaps || 99) * 1000 + (st.bestSlap ? st.bestSlap.force / 10 : 0);
           if (!fastestKO || score > fastestKO.score) {
             fastestKO = { score, winner: wName, loser: lName, method: st.method, round: st.round || 1, slaps: st.slaps || 1 };
@@ -300,11 +304,12 @@
             longestSusp = { fighter: who, opp, days: st.maxSusp.days, method: st.method || '—' };
           }
         }
-      });
     });
 
     return {
       size: T.size,
+      format: T.format || 'single',
+      bracketReset: !!(isDbl && T.gfReset && T.gfReset.active && T.gfReset.done),
       editionName: T.editionName || '',
       played,
       champName: champ ? champ.name : '—',
@@ -330,6 +335,9 @@
     const parts = [
       `<b>${esc(d.champName)}</b> se proclamó ${fem ? 'campeona' : 'campeón'} ${edTxt}<b>${d.size} luchadores</b>, ${d.played} combates) tras imponerse en la final a <b>${esc(d.runnerName)}</b> por <b>${esc(d.finalMethod)}</b> en el asalto ${d.finalRound}.`
     ];
+    if (d.bracketReset) {
+      parts.push(`¡Hubo <b>Final de desempate (Bracket Reset)</b> tras la remontada desde la repesca!`);
+    }
     if (d.thirdName) {
       parts.push(`El podio lo completó <b>${esc(d.thirdName)}</b> (🥉 3.º puesto${d.thirdMethod ? ', ' + esc(d.thirdMethod) : ''}).`);
     }
@@ -485,7 +493,7 @@
 
     // Pie de página
     ctx.fillStyle = '#7e8ba4'; ctx.font = '600 15px system-ui, sans-serif';
-    ctx.fillText('POWER SLAP SIM v5.0 · Simulación deportiva ficticia', 54, H - 42);
+    ctx.fillText('POWER SLAP SIM v5.1 · Simulación deportiva ficticia', 54, H - 42);
     ctx.textAlign = 'right';
     ctx.fillText('viksua71-albus.github.io/power-slap-sim', W - 54, H - 42);
 
@@ -495,9 +503,78 @@
     });
   }
 
+  /* ======================= 5. Laboratorio «100 combates» (v5.1) ======================= */
+  function runLab100(SIM, aRaw, bRaw, opts) {
+    opts = opts || {};
+    const N = opts.n || 100, rounds = opts.rounds === 5 ? 5 : 3;
+    const a = SIM.normalize(aRaw), b = SIM.normalize(bRaw);
+    const baseSeed = opts.seed != null ? (+opts.seed || 1000) : ((Date.now() & 0xfffff) + 137);
+    const wins = [0, 0], kos = [0, 0], tkos = [0, 0], dqs = [0, 0], decs = [0, 0];
+    const sumF = [0, 0], cntF = [0, 0], maxF = [0, 0], maxG = [0, 0], sumSusp = [0, 0];
+    let draws = 0, sumRound = 0;
+
+    for (let i = 0; i < N; i++) {
+      const s = SIM.simulateFight(a, b, { rounds, seed: baseSeed + i * 7919, mustWin: false });
+      const ev = s.events[s.events.length - 1], r = ev.result;
+      sumRound += (r.round || rounds);
+      if (r.winner === 0 || r.winner === 1) {
+        const w = r.winner; wins[w]++;
+        if (r.method === 'KO') kos[w]++;
+        else if (String(r.method || '').startsWith('TKO')) tkos[w]++;
+        else if (r.method === 'DQ') dqs[w]++;
+        else decs[w]++;
+      } else draws++;
+      s.events.forEach((e) => {
+        if (e.type !== 'slap') return;
+        const si = e.striker, f = e.report.force || 0, g = e.report.aLin || 0;
+        sumF[si] += f; cntF[si]++;
+        if (f > maxF[si]) maxF[si] = f;
+        if (g > maxG[si]) maxG[si] = g;
+      });
+      ev.summary.forEach((sm, k) => { sumSusp[k] += (sm.suspensionDays || 0); });
+    }
+    return {
+      n: N, rounds, aName: a.name, bName: b.name,
+      wins, draws,
+      winPct: [Math.round((wins[0] * 1000) / N) / 10, Math.round((wins[1] * 1000) / N) / 10],
+      kos, tkos, dqs, decs,
+      koPct: [Math.round(((kos[0] + tkos[0]) * 1000) / N) / 10, Math.round(((kos[1] + tkos[1]) * 1000) / N) / 10],
+      avgRound: Math.round((sumRound * 10) / N) / 10,
+      avgForce: [cntF[0] ? Math.round(sumF[0] / cntF[0]) : 0, cntF[1] ? Math.round(sumF[1] / cntF[1]) : 0],
+      maxForce: [Math.round(maxF[0]), Math.round(maxF[1])],
+      maxG: [Math.round(maxG[0] * 10) / 10, Math.round(maxG[1] * 10) / 10],
+      avgSusp: [Math.round((sumSusp[0] * 10) / N) / 10, Math.round((sumSusp[1] * 10) / N) / 10]
+    };
+  }
+
+  function lab100HTML(res) {
+    return `<div class="lab-card">
+      <div class="fo-head">
+        <div class="fo-badges"><span class="fo-kicker">📊 LABORATORIO «${res.n} COMBATES» · ${res.rounds} RONDAS</span><span class="muted" style="font-size:.8rem">Simulación pura · no altera tu carrera, ELO ni récords</span></div>
+        <button class="btn small ghost" id="lab-close" type="button" title="Cerrar (Esc)">✖</button>
+      </div>
+      <div class="lab-hero">
+        <div class="lab-side a"><div class="lab-nm">🔴 ${esc(res.aName)}</div><div class="lab-big">${fmt(res.winPct[0], 1)} %</div><div class="muted">${res.wins[0]} victorias · KO/TKO ${fmt(res.koPct[0], 1)} %</div></div>
+        <div class="lab-mid"><div class="lab-r">${fmt(res.avgRound, 1)}</div><div class="muted">Asalto medio</div>${res.draws ? `<div class="muted">${res.draws} empates</div>` : ''}</div>
+        <div class="lab-side b"><div class="lab-nm">${esc(res.bName)} 🔵</div><div class="lab-big">${fmt(res.winPct[1], 1)} %</div><div class="muted">${res.wins[1]} victorias · KO/TKO ${fmt(res.koPct[1], 1)} %</div></div>
+      </div>
+      <div class="odds-track" style="height:12px;margin:12px 0 16px"><i class="oa" style="width:${res.winPct[0]}%"></i><i class="ob" style="width:${res.winPct[1]}%"></i></div>
+      <table class="fo-table lab-tbl"><tbody>
+        <tr><td class="va">${res.kos[0]}</td><td class="vl">KO</td><td class="vb">${res.kos[1]}</td></tr>
+        <tr><td class="va">${res.tkos[0]}</td><td class="vl">TKO / TKO médico</td><td class="vb">${res.tkos[1]}</td></tr>
+        <tr><td class="va">${res.dqs[0]}</td><td class="vl">DQ (faltas)</td><td class="vb">${res.dqs[1]}</td></tr>
+        <tr><td class="va">${res.decs[0]}</td><td class="vl">Decisión</td><td class="vb">${res.decs[1]}</td></tr>
+        <tr><td class="va">${fmt(res.avgForce[0])} N</td><td class="vl">Fuerza media</td><td class="vb">${fmt(res.avgForce[1])} N</td></tr>
+        <tr><td class="va">${fmt(res.maxForce[0])} N (${fmt(res.maxG[0], 1)} g)</td><td class="vl">Pico máximo</td><td class="vb">${fmt(res.maxForce[1])} N (${fmt(res.maxG[1], 1)} g)</td></tr>
+        <tr><td class="va">${fmt(res.avgSusp[0], 1)} días</td><td class="vl">Baja médica media</td><td class="vb">${fmt(res.avgSusp[1], 1)} días</td></tr>
+      </tbody></table>
+    </div>`;
+  }
+
   return {
     normName, h2hKey, recordH2H, lookupH2H, backfillH2H,
     updateBelt, migrateBeltFromHof, beltCardHTML,
-    faceoffHTML, chronicleData, chronicleHTML, buildTourneyPoster
+    faceoffHTML, chronicleData, chronicleHTML, buildTourneyPoster,
+    runLab100, lab100HTML
   };
 });
