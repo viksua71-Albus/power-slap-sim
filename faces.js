@@ -32,7 +32,7 @@
     const sx = (k) => (k === 'L' ? -1 : 1);
     const cx = (k) => 100 + sx(k) * 32;
 
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="${opts.size || 200}" height="${Math.round((opts.size || 200) * 1.2)}" role="img" aria-label="${opts.alt || 'Cara'}">`;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" data-side-dmg-l="${Math.round((face.sideDamage && face.sideDamage.L) || 0)}" data-side-dmg-r="${Math.round((face.sideDamage && face.sideDamage.R) || 0)}" width="${opts.size || 200}" height="${Math.round((opts.size || 200) * 1.2)}" role="img" aria-label="${opts.alt || 'Cara'}">`;
     s += `<defs><filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
       <filter id="${id}s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
       <radialGradient id="${id}red"><stop offset="0" stop-color="#e0453a" stop-opacity=".9"/><stop offset="1" stop-color="#e0453a" stop-opacity="0"/></radialGradient>

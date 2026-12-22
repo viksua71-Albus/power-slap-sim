@@ -493,7 +493,7 @@
 
     // Pie de página
     ctx.fillStyle = '#7e8ba4'; ctx.font = '600 15px system-ui, sans-serif';
-    ctx.fillText('POWER SLAP SIM v5.3 · Simulación deportiva ficticia', 54, H - 42);
+    ctx.fillText('POWER SLAP SIM v5.4 · Simulación deportiva ficticia', 54, H - 42);
     ctx.textAlign = 'right';
     ctx.fillText('viksua71-albus.github.io/power-slap-sim', W - 54, H - 42);
 
@@ -503,7 +503,7 @@
     });
   }
 
-  /* ======================= 5. Laboratorio «100 combates» (v5.3) ======================= */
+  /* ======================= 5. Laboratorio «100 combates» (v5.4) ======================= */
   function runLab100(SIM, aRaw, bRaw, opts) {
     opts = opts || {};
     const N = opts.n || 100, rounds = opts.rounds === 5 ? 5 : 3;
@@ -572,7 +572,7 @@
   }
 
 
-  // ---------- v5.3: Tarjeta PPV descargable en PNG (1200×675) de cualquier combate ----------
+  // ---------- v5.4: Tarjeta PPV descargable en PNG (1200×675) de cualquier combate ----------
   function svgToImg(svgStr) {
     return new Promise((resolve) => {
       if (!svgStr) { resolve(null); return; }
@@ -750,7 +750,7 @@
 
     // Pie
     ctx.fillStyle = '#6f7c96'; ctx.font = '600 13px system-ui, sans-serif';
-    ctx.fillText('Power Slap Sim v5.3 · Simulación biomecánica y médica ficticia', 50, H - 30);
+    ctx.fillText('Power Slap Sim v5.4 · Simulación biomecánica y médica ficticia', 50, H - 30);
     ctx.textAlign = 'right';
     ctx.fillText('1200×675 PPV FIGHT CARD', W - 50, H - 30);
     return cv.toDataURL('image/png');

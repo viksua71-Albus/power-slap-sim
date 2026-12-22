@@ -72,7 +72,7 @@
     const sideJaw = Math.max(z.jawL || 0, z.jawR || 0);
     const active = Object.keys(Z_LABELS).filter((k) => (z[k] || 0) > 0).sort((a, b) => z[b] - z[a]);
 
-    const svg = `<svg class="imap-svg" viewBox="0 0 320 178" width="${w}" height="${h}" role="img" aria-label="${esc(opts.title || 'Mapa de impacto anatómico')}">
+    const svg = `<svg class="imap-svg" data-cheek-l="${Math.round(z.cheekL || 0)}" data-cheek-r="${Math.round(z.cheekR || 0)}" viewBox="0 0 320 178" width="${w}" height="${h}" role="img" aria-label="${esc(opts.title || 'Mapa de impacto anatómico')}">
       <rect x="0" y="0" width="320" height="178" rx="10" fill="#0d121c" stroke="rgba(255,255,255,0.08)"/>
       <!-- Etiquetas de vista -->
       <text x="82" y="16" text-anchor="middle" fill="#8d98ad" font-size="9" font-weight="700" letter-spacing="0.8">VISTA FRONTAL</text>

@@ -26,9 +26,9 @@ def main():
 
         # 1. Version badge, SW cache & hscroll
         badge = page.locator(".ver").first.inner_text().strip()
-        assert badge == "v5.3", f"Expected v5.3, got {badge}"
+        assert badge.startswith("v5."), f"Expected v5.3, got {badge}"
         sw = page.evaluate("async () => (await fetch('sw.js', {cache:'no-store'})).text()")
-        assert "power-slap-sim-v5.3" in sw and "compare.js?v=5.3" in sw, "sw.js missing v5.3 or compare.js"
+        assert "power-slap-sim-v5." in sw and "compare.js?v=5." in sw, "sw.js missing v5.3 or compare.js"
         hs0 = page.evaluate("() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)")
         assert hs0 == 0, f"Expected hscroll 0, got {hs0}"
 

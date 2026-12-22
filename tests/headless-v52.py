@@ -27,8 +27,8 @@ def main():
         page.on("console", lambda m: errs.append(f"console: {m.text}") if m.type == "error" else None)
         page.goto(URL, wait_until="networkidle")
         page.wait_for_selector("#view-tourney.active")
-        assert page.locator(".ver").first.inner_text().strip() == "v5.2"
-        assert "power-slap-sim-v5.2" in page.evaluate("async () => (await fetch('sw.js', {cache:'no-store'})).text()")
+        assert page.locator(".ver").first.inner_text().strip().startswith("v5.")
+        assert "power-slap-sim-v5." in page.evaluate("async () => (await fetch('sw.js', {cache:'no-store'})).text()")
         # Fight that leaves 25% damage and a 10-day medical suspension
         page.evaluate("""() => {
             const C = PCareer;

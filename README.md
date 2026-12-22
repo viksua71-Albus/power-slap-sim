@@ -19,6 +19,13 @@ Repositorio **público** → Settings → Pages → «Deploy from a branch» →
 
 > Aviso: simulación de entretenimiento. Los valores médicos son aproximados y **no son consejo médico**.
 
+## Novedades v5.4
+- **Sincronización sin spoilers del chequeo médico:** la columna derecha (`#report` y `#log`) revela cada una de las 3 pruebas del médico de ring, el veredicto y el tiempo de recuperación en el mismo instante en que se completan en `#doc` (izquierda).
+- **Escena animada mejorada de la mesa de Power Slap:** estela cinética de la bofetada y onda expansiva escaladas a Newtons, latigazo cervical proporcional a las `g` y vibración de cámara en golpes `>3000 N` o KO.
+- **Daño facial asimétrico real (Diestro vs Zurdo):** un golpeador Diestro (`D`) impacta la mejilla izquierda (`L`) y un Zurdo (`I`) la mejilla derecha (`R`), reflejado en `faces.js`, `visuals.js`, Ficha de perfil y Cara a Cara.
+- **Asalto extra oficial (*Overtime* / Muerte súbita):** en caso de empate en tarjetas tras 3 o 5 asaltos, sorteo de moneda de desempate (`⚡ OT`) y asalto decisivo sin rondas 10-10.
+- **Modo Liga (todos contra todos + Playoffs Top 4):** tabla de clasificación en directo (3 pts victoria + 1 bonus KO/TKO, zona verde Top 4), jornadas y cuadro de Playoffs Top 4 (Semifinales 1.º vs 4.º / 2.º vs 3.º, Final y 3.º puesto).
+
 ## Novedades v2
 
 - **Recuperación a tiempo real**: cuenta atrás real de 30 s para el receptor (si está aturdido tarda más; si no se recupera = TKO) y tiempo de preparación real del golpeador. Velocidad 1× real por defecto, 2×/4× y botón «Ir al final».
@@ -77,7 +84,7 @@ Archivos nuevos: `bulk.js`, `tests/headless-v32.py`.
 - **Daño en tiempo real:** el daño actual de cada competidor se recupera automáticamente según el calendario real (`lastHealTs`, curva exponencial de ~21 días hacia su daño crónico), igual que las bajas médicas. Se sincroniza al arrancar, al abrir fichas, al renderizar Carrera/Biblioteca/Salón de la Fama, cada 60 s y al volver a la pestaña. Se conserva en exportación/importación JSON.
 
 
-## Novedades v5.3
+## Novedades v5.4
 - **Protocolo oficial de golpeo + falta de *Flinching*:** aviso visual en vivo (`✋ PREPARA…` → `💥 ¡SLAP!`) antes de cada golpe y detección realista de *Flinching* (encogimiento del receptor): 1.ª vez aviso y golpe repetido; 2.ª+ vez deducción de −1 punto en las tarjetas (y DQ a la 3.ª falta acumulada).
 - **Comparador «Cara a Cara» con gráfico de radar (`compare.js`):** modal accesible desde Competidores y Combate con radar SVG hexagonal de 6 ejes (*Potencia*, *Mandíbula*, *Cuello*, *Envergadura*, *Precisión*, *Resistencia*), tabla 0–100 y cuotas según ganador del sorteo de moneda.
 - **Tarjeta PPV descargable en PNG (`1200×675`):** botón «🖼 Descargar tarjeta PPV (PNG)» al finalizar un combate y en el Resumen médico, con focos PPV, rostros post-combate, ganador, método, fuerza/g pico y tarjetas de los 3 jueces.

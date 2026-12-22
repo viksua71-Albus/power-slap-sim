@@ -268,9 +268,179 @@
   }
 
   // Lista plana de combates terminados con estadísticas (válido para Single y Double)
+
+  // ---------- v5.4: Modo Liga (todos contra todos + Playoffs Top 4) ----------
+  function buildLeague(list, order, editionName, eloMap, carryOf) {
+    const N = list.length;
+    const base = list.map((x) => Object.assign({}, x));
+    if (order === 'random') {
+      for (let i = base.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [base[i], base[j]] = [base[j], base[i]]; }
+    } else if (order === 'elo' && eloMap) {
+      const rOf = (nm) => {
+        const k = String(nm || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        return (eloMap[k] && isFinite(eloMap[k].rating)) ? eloMap[k].rating : 1000;
+      };
+      base.sort((a, b) => rOf(b.name) - rOf(a.name));
+    }
+    const entrants = base.map((p, i) => ({
+      name: p.name, careerId: p.careerId || null, data: p.data,
+      seed: order === 'elo' ? i + 1 : null,
+      carry: carryOf ? carryOf(p) : { damage: 0 }
+    }));
+
+    // Generar jornadas (Berger circle method)
+    const ids = entrants.map((_, i) => i);
+    if (ids.length % 2 === 1) ids.push('BYE');
+    const M = ids.length, totalJ = N <= 8 ? (M - 1) : Math.min(M - 1, 4);
+    const jornadas = [];
+    const rot = ids.slice();
+    for (let j = 0; j < totalJ; j++) {
+      const matches = [];
+      for (let k = 0; k < M / 2; k++) {
+        const a = rot[k], b = rot[M - 1 - k];
+        if (a !== 'BYE' && b !== 'BYE') {
+          matches.push({
+            id: `LG_${j}_${matches.length}`, phase: 'reg', jornada: j + 1,
+            label: `Jornada ${j + 1}`, a, b, done: false, winner: null, loser: null,
+            method: '', seed: null, init: null, rounds: 3, stats: null, dmgA: 0, dmgB: 0
+          });
+        }
+      }
+      jornadas.push(matches);
+      // Rotación fija en índice 0
+      const last = rot.pop();
+      rot.splice(1, 0, last);
+    }
+
+    const playoffs = {
+      sf0: { id: 'PO_SF0', phase: 'po', label: 'Semifinal 1 (1.º vs 4.º)', a: null, b: null, done: false, winner: null, loser: null, method: '', seed: null, init: null, rounds: 3, stats: null },
+      sf1: { id: 'PO_SF1', phase: 'po', label: 'Semifinal 2 (2.º vs 3.º)', a: null, b: null, done: false, winner: null, loser: null, method: '', seed: null, init: null, rounds: 3, stats: null },
+      third: { id: 'PO_3RD', phase: 'po', label: '3.º puesto', a: null, b: null, done: false, winner: null, loser: null, method: '', seed: null, init: null, rounds: 3, stats: null },
+      fin: { id: 'PO_FIN', phase: 'po', label: '🏆 Final de Liga', a: null, b: null, done: false, winner: null, loser: null, method: '', seed: null, init: null, rounds: 5, stats: null }
+    };
+
+    return {
+      id: 'lg-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      format: 'league',
+      editionName: editionName || '',
+      size: N,
+      entrants,
+      jornadas,
+      playoffs,
+      playoffsSeeded: false,
+      champion: null,
+      runnerUp: null,
+      thirdPlace: null,
+      created: Date.now()
+    };
+  }
+
+  function leagueAllMatches(t) {
+    if (!t || t.format !== 'league') return [];
+    const out = [];
+    (t.jornadas || []).forEach((j) => j.forEach((m) => out.push(m)));
+    if (t.playoffs) {
+      out.push(t.playoffs.sf0, t.playoffs.sf1, t.playoffs.third, t.playoffs.fin);
+    }
+    return out;
+  }
+
+  function leagueFindMatch(t, id) {
+    return leagueAllMatches(t).find((m) => m.id === id) || null;
+  }
+
+  function leagueStandings(t) {
+    if (!t || t.format !== 'league') return [];
+    const rows = t.entrants.map((e, idx) => ({
+      idx, name: e.name, pj: 0, w: 0, l: 0, ko: 0, pts: 0, dmgFor: 0, dmgAg: 0, dmgDiff: 0
+    }));
+    (t.jornadas || []).forEach((j) => j.forEach((m) => {
+      if (!m.done) return;
+      const ra = rows[m.a], rb = rows[m.b];
+      if (!ra || !rb) return;
+      ra.pj++; rb.pj++;
+      const isKo = m.method === 'KO' || String(m.method || '').startsWith('TKO');
+      if (m.winner === m.a) { ra.w++; rb.l++; ra.pts += 3 + (isKo ? 1 : 0); if (isKo) ra.ko++; }
+      else { rb.w++; ra.l++; rb.pts += 3 + (isKo ? 1 : 0); if (isKo) rb.ko++; }
+      ra.dmgFor += (+m.dmgB || 0); ra.dmgAg += (+m.dmgA || 0);
+      rb.dmgFor += (+m.dmgA || 0); rb.dmgAg += (+m.dmgB || 0);
+    }));
+    rows.forEach((r) => { r.dmgDiff = Math.round((r.dmgFor - r.dmgAg) * 10) / 10; });
+    rows.sort((a, b) => b.pts - a.pts || b.w - a.w || b.ko - a.ko || b.dmgDiff - a.dmgDiff || a.idx - b.idx);
+    return rows;
+  }
+
+  function propagateLeague(t) {
+    if (!t || t.format !== 'league') return;
+    const regDone = (t.jornadas || []).every((j) => j.every((m) => m.done));
+    const po = t.playoffs;
+    if (regDone && !t.playoffsSeeded && po) {
+      const st = leagueStandings(t);
+      if (st.length >= 4) {
+        po.sf0.a = st[0].idx; po.sf0.b = st[3].idx;
+        po.sf1.a = st[1].idx; po.sf1.b = st[2].idx;
+        t.playoffsSeeded = true;
+      } else if (st.length >= 2) {
+        po.sf0.done = true; po.sf1.done = true; po.third.done = true;
+        po.fin.a = st[0].idx; po.fin.b = st[1].idx;
+        t.playoffsSeeded = true;
+      }
+    }
+    if (po && po.sf0.done && po.sf1.done) {
+      if (po.fin.a == null) po.fin.a = po.sf0.winner;
+      if (po.fin.b == null) po.fin.b = po.sf1.winner;
+      if (po.third.a == null) po.third.a = po.sf0.loser;
+      if (po.third.b == null) po.third.b = po.sf1.loser;
+    }
+    if (po && po.third.done && po.third.winner != null) t.thirdPlace = po.third.winner;
+    if (po && po.fin.done && po.fin.winner != null) {
+      t.champion = po.fin.winner;
+      t.runnerUp = po.fin.loser;
+    }
+  }
+
+  function leagueCurrentWave(t) {
+    if (!t || t.format !== 'league') return [];
+    propagateLeague(t);
+    for (let j = 0; j < (t.jornadas || []).length; j++) {
+      const pend = t.jornadas[j].filter((m) => !m.done && m.a != null && m.b != null);
+      if (pend.length) return pend;
+    }
+    const po = t.playoffs;
+    if (!po) return [];
+    const sfs = [po.sf0, po.sf1].filter((m) => !m.done && m.a != null && m.b != null);
+    if (sfs.length) return sfs;
+    const fins = [po.third, po.fin].filter((m) => !m.done && m.a != null && m.b != null);
+    return fins;
+  }
+
+  function recordLeagueMatch(t, matchId, wIdx, meta) {
+    const m = leagueFindMatch(t, matchId);
+    if (!m || m.done) return null;
+    m.done = true;
+    m.winner = wIdx === 1 ? m.b : m.a;
+    m.loser = wIdx === 1 ? m.a : m.b;
+    m.method = meta.method || '';
+    m.seed = meta.seed;
+    m.init = meta.init;
+    m.rounds = meta.rounds || m.rounds;
+    if (meta.stats) m.stats = meta.stats;
+    if (meta.dmgA != null) m.dmgA = meta.dmgA;
+    if (meta.dmgB != null) m.dmgB = meta.dmgB;
+    propagateLeague(t);
+    return m;
+  }
+
+  function leagueCounts(t) {
+    const all = leagueAllMatches(t);
+    const done = all.filter((m) => m.done).length;
+    return { done, total: all.length };
+  }
+
   function allMatchesForStats(t) {
     if (!t) return [];
     if (t.format === 'double') return allMatches(t).filter((m) => m.done && !m.bye && m.stats);
+    if (t.format === 'league') return leagueAllMatches(t).filter((m) => m.done && m.stats);
     const out = [];
     (t.rounds || []).forEach((rd) => rd.forEach((m) => { if (m && !m.bye && m.winner != null && m.stats) out.push(m); }));
     if (t.thirdMatch && t.thirdMatch.winner != null && t.thirdMatch.stats) out.push(t.thirdMatch);
@@ -280,6 +450,7 @@
   return {
     buildDouble, allMatches, findMatch, propagate, playableMatches,
     currentWaveMatches, nextDoubleMatch, isKeyDoubleMatch, recordDoubleMatch,
-    counts, allMatchesForStats
+    counts, allMatchesForStats,
+    buildLeague, leagueAllMatches, leagueFindMatch, leagueStandings, propagateLeague, leagueCurrentWave, recordLeagueMatch, leagueCounts
   };
 });
