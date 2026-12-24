@@ -888,3 +888,19 @@ select{max-width:100%;text-overflow:ellipsis}
 .tele-legend .lg-a { background: #ff4d5e; } .tele-legend .lg-b { background: #4d8dff; }
 .tele-legend .lg-thr { width: 16px; height: 0; border-top: 2px dashed #ff3b4a; border-radius: 0; }
 .tele-svg { display: block; width: 100%; height: auto; }
+
+/* v5.6 */
+.fight-modebar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;margin-bottom:8px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid var(--border);font-size:.82rem}
+.title-toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;color:#ffe082;user-select:none}
+.title-toggle input{accent-color:#f5b700;width:16px;height:16px;cursor:pointer}
+.modebar-hint{font-size:.78rem}
+.chin-ind{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:.78rem}
+.chin-bar{flex:1;height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden}
+.chin-bar i{display:block;height:100%;width:100%;background:#2ecc71;transition:width .35s ease,background .35s ease}
+.hud-badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;min-height:0}
+.hbadge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:.71rem;font-weight:800;letter-spacing:.02em;border:1px solid transparent}
+.hbadge.is-groggy{background:rgba(255,180,50,.16);color:#ffd166;border-color:rgba(255,209,102,.45)}
+.hbadge.is-weak{background:rgba(255,77,94,.18);color:#ff8a95;border-color:rgba(255,77,94,.5)}
+.hbadge.is-eye{background:rgba(168,85,247,.18);color:#d8b4fe;border-color:rgba(192,132,252,.45)}
+.groggy-pill{background:rgba(255,180,50,.16);color:#ffd166;border:1px solid rgba(255,209,102,.45);padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:700}
+.weak-pill{background:rgba(255,77,94,.18);color:#ff8a95;border:1px solid rgba(255,77,94,.5);padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:700}

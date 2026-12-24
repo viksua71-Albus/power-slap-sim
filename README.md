@@ -19,7 +19,7 @@ Repositorio **público** → Settings → Pages → «Deploy from a branch» →
 
 > Aviso: simulación de entretenimiento. Los valores médicos son aproximados y **no son consejo médico**.
 
-## Novedades v5.5
+## Novedades v5.6
 - **Knockdown con cuenta de protección de 10 s:** caída parcial a la lona, cuenta visible del árbitro con pitidos; si se levanta, ronda 10-8 y chequeo médico obligatorio; si no, KO (cuenta de 10). Sin spoilers en `#report`/`#log` hasta que termina la cuenta.
 - **Desgaste real de mano y brazo del golpeador (`handWear`)** proporcional a los Newtons, con pérdida de potencia y riesgo de sobrecarga de muñeca/mano visible en HUD, informe y parte final.
 - **Puntería y postura automáticas:** 🎯 Mandíbula / 🎯 Pómulo-Mejilla y 🛡 Cuello tenso / ↩ Ceder giro, mostradas en la arena, informe y registro.
@@ -97,3 +97,10 @@ Archivos nuevos: `bulk.js`, `tests/headless-v32.py`.
 - **Tarjeta PPV descargable en PNG (`1200×675`):** botón «🖼 Descargar tarjeta PPV (PNG)» al finalizar un combate y en el Resumen médico, con focos PPV, rostros post-combate, ganador, método, fuerza/g pico y tarjetas de los 3 jueces.
 - **Tarjetas oficiales de 3 jueces asalto a asalto (`10-9` / `10-8`):** 3 jueces independientes (*Potencia*, *Técnica*, *Daño visible*) generando decisiones unánimes, mayoritarias, divididas y empates, mostradas en vivo y en la tabla completa del Parte final.
 - **Sonido de impacto y grada mejorado (`audio.js`):** chasquido escalado a Newtons con reverberación de estadio, silbato de árbitro en faltas, campana metálica triple en KO/TKO médico y reacción de grada («OOOH!») en golpes >2800 N o conmoción.
+
+## Novedades v5.6
+- **Degradación real de mandíbula (*Chin Integrity*, 100 % → 0 %):** indicador `🦴 Mandíbula` en vivo en el HUD que reduce el umbral real de Knockdown y KO en rondas avanzadas.
+- **Penalización real por recuperación al límite (regla oficial de los 60 s):** recuperarse por encima de 42 s o sobrevivir a un Knockdown activa `😵 Groggy` en el siguiente turno (−10 % a −18 % potencia, menor precisión y más riesgo de falta).
+- **Cambio forzado a mano no dominante (`🩹 MANO DÉBIL`):** lesión aguda de mano en combate que fuerza el cambio de mano (−22 % potencia, mayor riesgo de Clubbing e impacto en el lado contrario de la cara).
+- **Inflamación progresiva del ojo (*Eye Swelling*, 0–100 %):** cierre visual progresivo en `faces.js`, penalización de puntería (≥ 55 %) y TKO médico por visión obstruida (≥ 85 %) respetando el protocolo sin spoilers.
+- **Combates titulares a 5 rondas:** toggle `🏆 Combate titular (5 rondas)` en la pestaña Combate (y automático en Gran Final / Defensa del Cinturón) con tarjetas `R1..R5` (+ `⚡ OT`) y telemetría adaptada.

@@ -23,8 +23,9 @@
     const hair = HAIRS[hash(face.name) % HAIRS.length];
     const F = face.sex === 'F';
     // pantalla: L = lado derecho del luchador, R = lado izquierdo del luchador
-    const S = { L: { sw: face.swellR, br: face.bruiseR, tis: face.tisR, eye: face.eyeR, ear: grade(face.earR, [0.3, 0.8, 1.4]), side: 'derecha' },
-      R: { sw: face.swellL, br: face.bruiseL, tis: face.tisL, eye: face.eyeL, ear: grade(face.earL, [0.3, 0.8, 1.4]), side: 'izquierda' } };
+    const eyeSwL = Math.round(face.eyeSwellingL || 0), eyeSwR = Math.round(face.eyeSwellingR || 0);
+    const S = { L: { sw: face.swellR, br: face.bruiseR, tis: face.tisR, eye: Math.max(face.eyeR || 0, eyeSwR >= 85 ? 2 : eyeSwR >= 55 ? 1 : 0), eyeSw: eyeSwR, ear: grade(face.earR, [0.3, 0.8, 1.4]), side: 'derecha' },
+      R: { sw: face.swellL, br: face.bruiseL, tis: face.tisL, eye: Math.max(face.eyeL || 0, eyeSwL >= 85 ? 2 : eyeSwL >= 55 ? 1 : 0), eyeSw: eyeSwL, ear: grade(face.earL, [0.3, 0.8, 1.4]), side: 'izquierda' } };
     const bulge = [0, 3, 6, 10];
     const bL = bulge[S.L.sw], bR = bulge[S.R.sw];
     let dx = 0;
@@ -32,7 +33,7 @@
     const sx = (k) => (k === 'L' ? -1 : 1);
     const cx = (k) => 100 + sx(k) * 32;
 
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" data-side-dmg-l="${Math.round((face.sideDamage && face.sideDamage.L) || 0)}" data-side-dmg-r="${Math.round((face.sideDamage && face.sideDamage.R) || 0)}" width="${opts.size || 200}" height="${Math.round((opts.size || 200) * 1.2)}" role="img" aria-label="${opts.alt || 'Cara'}">`;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" data-side-dmg-l="${Math.round((face.sideDamage && face.sideDamage.L) || 0)}" data-side-dmg-r="${Math.round((face.sideDamage && face.sideDamage.R) || 0)}" data-eye-sw-l="${eyeSwL}" data-eye-sw-r="${eyeSwR}" width="${opts.size || 200}" height="${Math.round((opts.size || 200) * 1.2)}" role="img" aria-label="${opts.alt || 'Cara'}">`;
     s += `<defs><filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
       <filter id="${id}s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
       <radialGradient id="${id}red"><stop offset="0" stop-color="#e0453a" stop-opacity=".9"/><stop offset="1" stop-color="#e0453a" stop-opacity="0"/></radialGradient>
@@ -80,7 +81,7 @@
     [['L', 78], ['R', 122]].forEach(([k, ex], j) => {
       const t = S[k];
       let open = 6;
-      if (t.eye === 1) open = 4.2; if (t.eye === 2 || t.sw === 3) open = 1.6;
+      if (t.eyeSw >= 85) open = 0.8; else if (t.eyeSw >= 55) open = Math.max(1.8, 4.4 - ((t.eyeSw - 55) / 30) * 2.4); else { if (t.eye === 1) open = 4.2; if (t.eye === 2 || t.sw === 3) open = 1.6; }
       if (dz) open = Math.min(open, j ? 3.4 : 4.4);
       if (ko) open = Math.min(open, 1.2);
       s += `<ellipse cx="${ex}" cy="104" rx="11" ry="${open}" fill="#f8f4ee"/>`;
@@ -91,7 +92,7 @@
       }
       // párpados
       s += `<path d="M${ex - 12} 104Q${ex} ${104 - open - 3} ${ex + 12} 104" stroke="${darker}" stroke-width="1.4" fill="none"/>`;
-      if (t.eye === 2 || t.sw === 3) s += `<ellipse cx="${ex}" cy="99" rx="13" ry="6" fill="${skin}"/><ellipse cx="${ex}" cy="99" rx="13" ry="6" fill="#5b2d6b" opacity=".35"/>`;
+      if (t.eyeSw >= 55 || t.eye === 2 || t.sw === 3) { const shut = t.eyeSw >= 85; s += `<ellipse class="inj-eye-sw" cx="${ex}" cy="${shut ? 103 : 99}" rx="${shut ? 15 : 13}" ry="${shut ? 8.5 : 6.2}" fill="${skin}"/><ellipse cx="${ex}" cy="${shut ? 103 : 99}" rx="${shut ? 15 : 13}" ry="${shut ? 8.5 : 6.2}" fill="${shut ? '#6b1d4a' : '#5b2d6b'}" opacity="${shut ? '.46' : '.35'}"/>`; if (shut) s += `<path class="inj-eye-shut" d="M${ex - 11} 105Q${ex} 107.5 ${ex + 11} 105" stroke="#2d0c16" stroke-width="2.1" fill="none" stroke-linecap="round"/>`; }
       if (F) s += `<path d="M${ex + (j ? 10 : -10)} ${103 - open / 2}l${j ? 4 : -4} -3" stroke="#222" stroke-width="1.3"/>`;
     });
     // nariz

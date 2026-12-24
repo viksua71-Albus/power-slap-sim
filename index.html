@@ -9,11 +9,11 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <title>Power Slap Sim · Simulador y parte médico</title>
-  <link rel="stylesheet" href="styles.css?v=5.5">
+  <link rel="stylesheet" href="styles.css?v=5.6">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span> <span class="ver">v5.5</span></div></div>
+    <div class="brand"><span class="brand-ico">✋</span><div><b>POWER SLAP</b> <span class="brand-sub">SIM</span> <span class="ver">v5.6</span></div></div>
     <nav class="tabs" id="tabs-top" aria-label="Secciones">
       <button class="tab" data-view="setup">Competidores</button>
       <button class="tab" data-view="fight">Combate</button>
@@ -30,7 +30,7 @@
   </header>
 
   <section class="hero-banner" aria-label="Banner Power Slaps Tournament">
-    <img src="banner.jpg?v=5.5" alt="Power Slaps Tournament — Alba.com · Fans Only" width="1792" height="1008" decoding="async">
+    <img src="banner.jpg?v=5.6" alt="Power Slaps Tournament — Alba.com · Fans Only" width="1792" height="1008" decoding="async">
   </section>
 
   <main>
@@ -70,9 +70,9 @@
         <div class="how-body">
           <p><b>Formato y tiempos:</b> sorteo con moneda; quien lo gana golpea primero. Cada ronda ambos reciben una cachetada.
             El golpeador dispone de hasta <b>30 s</b> para prepararse (puede medir la distancia tocando la mejilla) y el receptor,
-            con las manos a la espalda, tiene <b>30 s</b> para recuperarse. A velocidad 1× todo transcurre en <b>tiempo real</b>.
+            con las manos a la espalda, tiene <b>60 s</b> para recuperarse (recuperarse por encima de 42 s deja estado <i>Groggy</i>). A velocidad 1× todo transcurre en <b>tiempo real</b>.
             Si el receptor queda tocado, el médico de ring le evalúa (ojos, equilibrio y preguntas) y puede parar el combate.</p>
-          <p><b>Resultados:</b> KO, TKO (parada médica o no recuperarse en 30 s), descalificación (3 faltas o KO con golpe ilegal)
+          <p><b>Resultados:</b> KO, TKO (parada médica o no recuperarse en 60 s), descalificación (3 faltas o KO con golpe ilegal)
             o decisión de 3 jueces (10-9, 10-8…). Faltas: «clubbing», paso ilegal y «flinching» (−1 punto).</p>
           <p><b>Física:</b> la velocidad de la mano sale de brazo, fuerza de mano, masa magra, experiencia y edad; el choque con la cabeza
             se resuelve por impulso. La rigidez del cuello, el peso, la mandíbula, la edad y el daño acumulado cambian la aceleración de la
@@ -87,6 +87,13 @@
       <div class="fight-layout">
         <div class="fight-left">
           <div class="bc-bar hidden" id="bc-bar"></div>
+          <div class="fight-modebar" id="fight-modebar">
+            <label class="title-toggle" id="title-toggle-lbl" title="Activa el formato oficial de Campeonato / Defensa del Cinturón a 5 rondas">
+              <input type="checkbox" id="opt-title-5r">
+              <span>🏆 Combate titular (5 rondas)</span>
+            </label>
+            <span class="modebar-hint muted" id="modebar-hint">3 rondas · combate normal</span>
+          </div>
           <div class="title-banner hidden" id="title-banner"></div>
           <div class="scorebar" id="scorebar"></div>
           <div class="odds-bar hidden" id="odds-bar"></div>
@@ -149,7 +156,7 @@
     <!-- ============ 6. SALÓN DE LA FAMA ============ -->
     <section id="view-hof" class="view"><div id="hof"></div></section>
 
-    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim v5.5</footer>
+    <footer class="foot">Simulación ficticia con fines de entretenimiento. No es consejo médico. · Power Slap Sim v5.6</footer>
   </main>
 
   <nav class="bottomnav" id="tabs-bottom" aria-label="Secciones">
@@ -170,20 +177,20 @@
   <div id="lab100-overlay" class="fp-ov hidden" role="dialog" aria-modal="true" aria-label="Laboratorio 100 combates"></div>
   <div id="compare-overlay" class="fp-ov hidden" role="dialog" aria-modal="true" aria-label="Comparador Cara a Cara"></div>
 
-  <script src="sim.js?v=5.5"></script>
-  <script src="db.js?v=5.5"></script>
-  <script src="faces.js?v=5.5"></script>
-  <script src="audio.js?v=5.5"></script>
-  <script src="career.js?v=5.5"></script>
-  <script src="bulk.js?v=5.5"></script>
-  <script src="visuals.js?v=5.5"></script>
-  <script src="hof.js?v=5.5"></script>
-  <script src="countdown.js?v=5.5"></script>
-  <script src="elo.js?v=5.5"></script>
-  <script src="profile.js?v=5.5"></script>
-  <script src="broadcast.js?v=5.5"></script>
-  <script src="tourney.js?v=5.5"></script>
-  <script src="compare.js?v=5.5"></script>
-  <script src="app.js?v=5.5"></script>
+  <script src="sim.js?v=5.6"></script>
+  <script src="db.js?v=5.6"></script>
+  <script src="faces.js?v=5.6"></script>
+  <script src="audio.js?v=5.6"></script>
+  <script src="career.js?v=5.6"></script>
+  <script src="bulk.js?v=5.6"></script>
+  <script src="visuals.js?v=5.6"></script>
+  <script src="hof.js?v=5.6"></script>
+  <script src="countdown.js?v=5.6"></script>
+  <script src="elo.js?v=5.6"></script>
+  <script src="profile.js?v=5.6"></script>
+  <script src="broadcast.js?v=5.6"></script>
+  <script src="tourney.js?v=5.6"></script>
+  <script src="compare.js?v=5.6"></script>
+  <script src="app.js?v=5.6"></script>
 </body>
 </html>

@@ -339,11 +339,12 @@
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const mmss = (s) => { s = Math.max(0, Math.ceil(s - 1e-6)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  function showTimer(kind, label) { const t = $('#timer'); t.className = 'timer ' + kind; $('#t-lbl').textContent = label; setTimer(30); }
-  function setTimer(rem) { $('#t-num').textContent = mmss(rem); $('#t-bar').style.width = clamp(rem / 30 * 100, 0, 100) + '%'; $('#timer').classList.toggle('warn', rem <= 5 && !$('#timer').classList.contains('done') && $('#timer').classList.contains('rec')); }
+  let timerWin = 30;
+  function showTimer(kind, label, win) { timerWin = win || (kind === 'rec' ? 60 : 30); const t = $('#timer'); t.className = 'timer ' + kind; $('#t-lbl').textContent = label; setTimer(timerWin); }
+  function setTimer(rem) { $('#t-num').textContent = mmss(rem); $('#t-bar').style.width = clamp(rem / timerWin * 100, 0, 100) + '%'; $('#timer').classList.toggle('warn', rem <= 8 && !$('#timer').classList.contains('done') && $('#timer').classList.contains('rec')); }
   function doneTimer(txt) { const t = $('#timer'); t.classList.add('done'); t.classList.remove('warn'); $('#t-num').textContent = txt; }
   function hideTimer() { $('#timer').className = 'timer hidden'; }
-  function showDoc(R) { const d = $('#doc'); d.classList.remove('hidden'); d.innerHTML = `<div class="doc-h">🩺 Médico de ring · evaluando a ${esc(R.name)}</div><ul id="doc-ul"><li class="pend">⏳ Seguimiento ocular…</li><li class="pend">⏳ Equilibrio…</li><li class="pend">⏳ Preguntas de orientación…</li></ul><div id="doc-v"></div>`;
+  function showDoc(R, check) { const d = $('#doc'); d.classList.remove('hidden'); const lbl0 = (check && check.items && check.items[0] && check.items[0].label) ? check.items[0].label : 'Seguimiento ocular'; d.innerHTML = `<div class="doc-h">🩺 Médico de ring · evaluando a ${esc(R.name)}</div><ul id="doc-ul"><li class="pend">⏳ ${esc(lbl0)}…</li><li class="pend">⏳ Equilibrio…</li><li class="pend">⏳ Preguntas de orientación…</li></ul><div id="doc-v"></div>`;
     if (!skipping && window.innerWidth < 1100) { const rc = d.getBoundingClientRect(); if (rc.bottom > window.innerHeight - 70) window.scrollBy({ top: Math.min(rc.bottom - window.innerHeight + 140, rc.top - 60), behavior: 'smooth' }); } }
   function docItem(k, it) { const li = $$('#doc-ul li')[k]; if (li) { li.className = it.ok ? 'ok' : 'bad'; li.innerHTML = `<b>${it.ok ? '✓' : '✗'} ${it.label}:</b> ${esc(it.txt)}`; } }
   function docVerdict(check) {
@@ -353,10 +354,10 @@
   }
   function hideDoc() { $('#doc').classList.add('hidden'); $('#doc').innerHTML = ''; }
 
-  function renderTelemetry(uptoN) {
+  function renderTelemetry(uptoN, pendingN) {
     const host = $('#telemetry-svg'); if (!host || !VIS || !VIS.telemetrySVG) return;
     if (!sim) { host.innerHTML = ''; return; }
-    host.innerHTML = VIS.telemetrySVG(sim, uptoN == null ? teleN : uptoN, sim.fighters.map((f) => f.name));
+    host.innerHTML = VIS.telemetrySVG(sim, uptoN == null ? teleN : uptoN, sim.fighters.map((f) => f.name), pendingN);
   }
   let teleN = 0;
   /* ---------- HUD y marcador ---------- */
@@ -365,23 +366,43 @@
       <div class="nm">${esc(f.name)}</div><div class="sub">${f.sex} · ${f.age} años · ${fmt(f.height)} cm · ${fmt(f.weight, f.weight % 1 ? 1 : 0)} kg</div>
       <div class="blabel"><span>Vitalidad</span><b id="vit${i}">100 %</b></div><div class="bar"><i id="vitb${i}" style="background:#2ecc71"></i></div>
       <div class="blabel"><span>Riesgo de conmoción acumulado</span><b id="bur${i}">0 %</b></div><div class="bar"><i id="burb${i}" style="width:0;background:#f1c40f"></i></div>
-      <div class="hand-ind" id="hand${i}"><span>✋ Mano</span><span class="hand-bar"><i id="handb${i}"></i></span><b id="handt${i}">0 %</b></div>
+      <div class="hand-ind" id="hand${i}"><span id="handl${i}">✋ Mano ${f.dom === 'I' ? 'I' : 'D'}</span><span class="hand-bar"><i id="handb${i}"></i></span><b id="handt${i}">0 %</b></div>
+      <div class="chin-ind" id="chin${i}"><span>🦴 Mandíbula</span><span class="chin-bar"><i id="chinb${i}"></i></span><b id="chint${i}">100 %</b></div>
+      <div class="hud-badges" id="badges${i}"></div>
       <div class="blabel"><span id="inf${i}">Golpes recibidos: 0</span><span>${sim.init && sim.init[i] && sim.init[i].damage ? 'daño previo ' + fmt(sim.init[i].damage) + ' %' : ''}</span></div></div>`).join('');
   }
   const colFor = (p) => (p < 20 ? '#2ecc71' : p < 45 ? '#f1c40f' : p < 70 ? '#ff8a1f' : '#ff3b4a');
-  function updateHandHud(wear) {
+  function updateHandHud(wear, state) {
     if (!wear) return;
     [0, 1].forEach((i) => {
-      const w = clamp(wear[i] || 0, 0, 100), b = g('handb' + i), t = g('handt' + i);
-      if (b) { b.style.width = w + '%'; b.style.background = w >= 75 ? '#ff3b4a' : w >= 55 ? '#ff8a1f' : w >= 35 ? '#f1c40f' : '#2ecc71'; }
-      if (t) t.textContent = fmt(w) + ' %' + (w >= 75 ? ' ⚠ grave' : w >= 55 ? ' ⚠ moderado' : w >= 35 ? ' · cargada' : '');
+      const w = clamp(wear[i] || 0, 0, 100), b = g('handb' + i), t = g('handt' + i), l = g('handl' + i);
+      const weak = state && state.weakHand && state.weakHand[i];
+      const ah = (state && state.activeHand && state.activeHand[i]) || (sim && sim.fighters[i] ? sim.fighters[i].dom : 'D');
+      if (l) l.textContent = weak ? `✋ Mano ${ah} (forzada)` : `✋ Mano ${ah}`;
+      if (b) { b.style.width = w + '%'; b.style.background = weak || w >= 75 ? '#ff3b4a' : w >= 55 ? '#ff8a1f' : w >= 35 ? '#f1c40f' : '#2ecc71'; }
+      if (t) t.textContent = weak ? `${fmt(w)} % · 🩹 débil` : fmt(w) + ' %' + (w >= 75 ? ' ⚠ grave' : w >= 55 ? ' ⚠ moderado' : w >= 35 ? ' · cargada' : '');
     });
   }
-  function updateHud(state, received) {
+  function updateHud(state, received, hudOpts) {
+    const ho = hudOpts || {};
     [0, 1].forEach((i) => {
       const vit = clamp(100 - state.dmg[i], 0, 100), bur = clamp(state.burden[i], 0, 100);
       g('vit' + i).textContent = fmt(vit) + ' %'; g('vitb' + i).style.width = vit + '%'; g('vitb' + i).style.background = colFor(100 - vit);
       g('bur' + i).textContent = fmt(bur) + ' %'; g('burb' + i).style.width = bur + '%'; g('burb' + i).style.background = colFor(bur);
+      const ci = state.chin ? clamp(state.chin[i], 0, 100) : 100;
+      const cb = g('chinb' + i), ct = g('chint' + i);
+      if (cb) { cb.style.width = ci + '%'; cb.style.background = ci < 40 ? '#ff3b4a' : ci < 65 ? '#f1c40f' : '#2ecc71'; }
+      if (ct) ct.textContent = fmt(ci) + ' %' + (ci < 40 ? ' ⚠ frágil' : ci < 65 ? ' · tocada' : '');
+      const bg = g('badges' + i);
+      if (bg) {
+        const pills = [];
+        const hideGroggy = ho.hideGroggyFor === i;
+        if (!hideGroggy && state.groggy && state.groggy[i]) pills.push('<span class="hbadge is-groggy">😵 Groggy (recup. al límite)</span>');
+        if (state.weakHand && state.weakHand[i]) pills.push('<span class="hbadge is-weak">🩹 MANO DÉBIL</span>');
+        const eyeM = state.eyeSw && state.eyeSw[i] ? Math.max(state.eyeSw[i].L || 0, state.eyeSw[i].R || 0) : 0;
+        if (eyeM >= 55) pills.push(`<span class="hbadge is-eye">👁 Ojo ${eyeM >= 85 ? 'cerrado' : 'infl.'} ${eyeM} %</span>`);
+        bg.innerHTML = pills.join('');
+      }
       if (received) g('inf' + i).textContent = 'Golpes recibidos: ' + received[i];
       const sw = g('swell' + i), br = g('bruise' + i);
       if (sw) { sw.setAttribute('opacity', clamp(state.dmg[i] / 60, 0, 0.55)); br.setAttribute('opacity', clamp((state.dmg[i] - 15) / 90, 0, 0.5)); }
@@ -412,7 +433,7 @@
     if (!ev || !ev.tactic) { el.classList.add('hidden'); return; }
     const S = sim.fighters[ev.striker], t = ev.tactic, cr = ev.crowd;
     el.classList.remove('hidden');
-    el.innerHTML = `<span class="tac-pill tac-${t.id}">${t.icon} <b>${esc(t.label)}</b> · ${esc(S.name)}: ${esc(t.reason)}</span>${ev.aim ? `<span class="aim-pill">${ev.aim.icon} ${esc(ev.aim.label)}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} ${esc(sim.fighters[ev.receiver].name)}: ${esc(ev.stance.label)}</span>` : ''}${cr ? `<span class="crowd-pill">${cr.icon} ${esc(cr.label)}</span>` : ''}`;
+    el.innerHTML = `<span class="tac-pill tac-${t.id}">${t.icon} <b>${esc(t.label)}</b> · ${esc(S.name)}: ${esc(t.reason)}</span>${ev.strikerGroggy ? `<span class="groggy-pill">😵 Groggy (−${ev.strikerGroggy.penPct} % pot.)</span>` : ''}${ev.weakHand ? `<span class="weak-pill">🩹 MANO DÉBIL (${ev.strikerHand} · −22 % pot.)</span>` : ''}${ev.aim ? `<span class="aim-pill">${ev.aim.icon} ${esc(ev.aim.label)}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} ${esc(sim.fighters[ev.receiver].name)}: ${esc(ev.stance.label)}</span>` : ''}${cr ? `<span class="crowd-pill">${cr.icon} ${esc(cr.label)}</span>` : ''}`;
   }
   function narr(t) { $('#narr').innerHTML = t; }
   function pop(worldX, worldY, text, color) {
@@ -470,18 +491,20 @@
         <div>Zumbido (acúfenos)</div><div class="lv${r.tinnitus ? 1 : 0}">${r.tinnitus ? 'Transitorio' : 'No'}</div></div></div>
       <div class="sec"><h3>Mandíbula / ATM y dientes</h3><div class="kv">
         <div>Riesgo de lesión de ATM</div><div class="lv${lvl(r.tmjRisk, [20, 45, 70])}">${fmt(r.tmjRisk)} %</div>
-        <div>Mandíbula</div><div class="lv${r.tmj}">${['Sin afectación', 'Sobrecarga leve', 'Subluxación / dolor', 'Sospecha de fractura (' + fmt(r.fractRisk, 1) + ' %)'][r.tmj]}</div>
+        <div>🦴 Integridad de mandíbula</div><div class="lv${r.chinIntegrity < 40 ? 3 : r.chinIntegrity < 65 ? 2 : 0}">${r.chinBefore != null ? r.chinBefore + ' % → ' : ''}${r.chinIntegrity != null ? r.chinIntegrity + ' %' : '100 %'}${r.chinIntegrity < 40 ? ' · ⚠ umbral KO reducido' : r.chinIntegrity < 65 ? ' · debilitada' : ''}</div>
+        <div>👁 Inflamación ocular</div><div class="lv${Math.max(r.eyeSwellingL || 0, r.eyeSwellingR || 0) >= 85 ? 3 : Math.max(r.eyeSwellingL || 0, r.eyeSwellingR || 0) >= 55 ? 2 : 0}">Izq. ${r.eyeSwellingL || 0} % · Der. ${r.eyeSwellingR || 0} %${Math.max(r.eyeSwellingL || 0, r.eyeSwellingR || 0) >= 85 ? ' · ⚠ ojo cerrado' : Math.max(r.eyeSwellingL || 0, r.eyeSwellingR || 0) >= 55 ? ' · visión reducida' : ''}</div>
+        <div>Mandíbula / ATM</div><div class="lv${r.tmj}">${['Sin afectación', 'Sobrecarga leve', 'Subluxación / dolor', 'Sospecha de fractura (' + fmt(r.fractRisk, 1) + ' %)'][r.tmj]}</div>
         <div>Riesgo dental</div><div class="lv${lvl(r.dentalRisk, [15, 35, 60])}">${fmt(r.dentalRisk)} %</div>
         <div>Dientes</div><div class="lv${r.dental ? 2 : 0}">${['Sin daño', 'Posible astillado', 'Posible luxación / pérdida'][r.dental]}</div></div></div>
       <div class="sec"><h3>Columna cervical</h3><div class="kv"><div>Estrés cervical</div><div class="lv${r.cerv}">${r.cervTxt}</div></div></div>
       <div class="sec"><h3>Daño acumulado y recuperación</h3>
         <div class="blabel"><span>Daño de este golpe: +${fmt(r.dmgInc, 1)}</span><b>${fmt(r.dmg)} / 100</b></div>
         <div class="mini"><i style="width:${clamp(r.dmg, 0, 100)}%;background:${colFor(r.dmg)}"></i></div>
-        <div class="kv"><div>Recuperación en el ring</div>${!recDone && !s.loc ? '<div class="doc-pend">⏳ En curso (ventana de 30 s)…</div>' : `<div class="lv${r.ringRec > 30 ? 3 : r.ringRec > 15 ? 2 : r.ringRec > 6 ? 1 : 0}">${s.loc ? 'No se recupera (inconsciente)' : r.ringRec > 30 ? 'No se recupera en 30 s' : '≈ ' + r.ringRec + ' s de los 30 s'}</div>`}
+        <div class="kv"><div>Recuperación en el ring</div>${!recDone && !s.loc ? '<div class="doc-pend">⏳ En curso (ventana de 60 s)…</div>' : `<div class="lv${r.ringRec > 60 ? 3 : r.ringRec > 42 ? 2 : r.ringRec > 18 ? 1 : 0}">${s.loc ? 'No se recupera (inconsciente)' : r.ringRec > 60 ? 'No se recupera en 60 s' : '≈ ' + r.ringRec + ' s de los 60 s' + (r.ringRec > 42 ? ' · 😵 al límite (Groggy en su turno)' : '')}</div>`}${recDone && ev.receiverGroggy ? `<div>Estado para su turno</div><div class="lv2">😵 Groggy (−${ev.receiverGroggy.penPct} % pot. · ${esc(ev.receiverGroggy.reason)})</div>` : ''}
         <div>Resolución clínica estimada</div><div>${timeTxt(r.clinDays)}</div></div></div>
       ${ev.review ? `<div class="sec" id="rep-review-sec"><h3>📺 Revisión arbitral</h3>${revDone ? `<p class="rev-verdict rev-${ev.review.verdict}" style="margin:6px 0 0"><b>${esc(ev.review.text)}</b><br><span class="muted">Posible ${esc(ev.review.suspected)}</span></p>` : `<p class="doc-pend" style="margin:6px 0 0">📺 Revisión arbitral en curso · analizando ${esc(ev.review.suspected)}…</p>`}</div>` : ''}
       ${ev.knockdown ? `<div class="sec" id="rep-kd-sec"><h3>🥊 Knockdown · cuenta de protección</h3>${kdDone ? `<p style="margin:6px 0 0"><b>${ev.knockdown.koByCount ? '⛔ No se levanta al llegar a 10: KO (cuenta de 10)' : `✅ Se levanta en el ${ev.knockdown.countTo}: sigue el combate (ronda 10-8 para el golpeador) y chequeo médico obligatorio`}</b></p>` : '<p class="doc-pend" style="margin:6px 0 0">⏳ Cuenta de protección en curso… el resultado se conocerá al terminar la cuenta.</p>'}</div>` : ''}
-      ${ev.hand ? `<div class="sec" id="rep-hand-sec"><h3>✋ Mano y brazo del golpeador (${esc(S.name)})</h3><div class="kv"><div>Desgaste de mano/muñeca</div><div class="lv${ev.hand.after >= 75 ? 3 : ev.hand.after >= 55 ? 2 : ev.hand.after >= 35 ? 1 : 0}">${fmt(ev.hand.before)} % → ${fmt(ev.hand.after)} %</div><div>Potencia disponible</div><div>−${fmt(ev.hand.powerPct, 1)} % por desgaste</div><div>Estado de la mano</div><div class="lv${ev.hand.inj}">${esc(ev.hand.label)}${ev.hand.newInj ? ' · ⚠ nueva sobrecarga' : ''}</div></div></div>` : ''}
+      ${ev.hand ? `<div class="sec" id="rep-hand-sec"><h3>✋ Mano y brazo del golpeador (${esc(S.name)})</h3><div class="kv"><div>Desgaste de mano/muñeca</div><div class="lv${ev.hand.after >= 75 ? 3 : ev.hand.after >= 55 ? 2 : ev.hand.after >= 35 ? 1 : 0}">${fmt(ev.hand.before)} % → ${fmt(ev.hand.after)} %</div><div>Potencia disponible</div><div>${ev.weakHand ? '−22 % (mano no dominante ' + ev.strikerHand + ')' : '−' + fmt(ev.hand.powerPct, 1) + ' % por desgaste'}</div><div>Estado de la mano</div><div class="lv${ev.hand.forcedSwitch || ev.weakHand ? 3 : ev.hand.inj}">${ev.hand.forcedSwitch ? '🩹 LESIÓN AGUDA · Cambio forzado a mano ' + ev.hand.activeHand + ' (débil)' : ev.weakHand ? '🩹 MANO DÉBIL FORZADA (' + ev.strikerHand + ')' : esc(ev.hand.label)}${ev.hand.newInj && !ev.hand.forcedSwitch ? ' · ⚠ nueva sobrecarga' : ''}</div></div></div>` : ''}
       ${ev.outcome.kind !== 'continue' && ((recDone && ckDone) || s.loc) && kdDone && revDone ? `<div class="sec"><h3>Desenlace</h3><p style="margin:6px 0 0"><b>${esc(ev.outcome.text)}</b></p></div>` : ''}
       ${VIS ? `<div class="sec"><h3>📈 Riesgo de conmoción acumulado</h3>${VIS.concussionChartSVG(sim, ev.n)}</div>` : ''}
       <p class="tiny">Estimación aproximada de una simulación. No es consejo médico.</p>`;
@@ -504,8 +527,15 @@
     buildStage(); renderHuds(); updateHandHud([0, 0]); renderTelemetry(0); updateHud(sim.events[0].state, [0, 0]); renderScorebar('Sorteo');
     renderOdds(sim.events[0].preOdds || sim.events[0].odds); renderTacticBar(null);
     const tb = $('#title-banner');
+    const t5 = $('#opt-title-5r'), mh = $('#modebar-hint');
+    if (t5) {
+      t5.checked = sim.rounds === 5;
+      t5.disabled = fightCtx.mode === 'tourney' || fightCtx.mode === 'challenge';
+    }
+    if (mh) mh.textContent = sim.rounds === 5 ? '5 rondas · Campeonato / Defensa del Cinturón' : '3 rondas · combate normal';
     if (tb) {
-      if (fightCtx.mode === 'challenge') { tb.innerHTML = `🏆 <b>COMBATE DE DESAFÍO POR EL TÍTULO</b> · ${esc(sim.fighters[0].name)} vs 🔒 ${esc(sim.fighters[1].name)}`; tb.classList.remove('hidden'); }
+      if (fightCtx.mode === 'challenge') { tb.innerHTML = `🏆 <b>COMBATE DE DESAFÍO POR EL TÍTULO (5 RONDAS)</b> · ${esc(sim.fighters[0].name)} vs 🔒 ${esc(sim.fighters[1].name)}`; tb.classList.remove('hidden'); }
+      else if (sim.rounds === 5) { tb.innerHTML = `🏆 <b>COMBATE TITULAR · CAMPEONATO A 5 RONDAS</b> · ${esc(sim.fighters[0].name)} vs ${esc(sim.fighters[1].name)}`; tb.classList.remove('hidden'); }
       else tb.classList.add('hidden');
     }
     renderBcBar();
@@ -686,16 +716,16 @@
     sbody.style.transform = `translateX(${geo.lunge}px)`;
     await gameWait(0.15); if (run !== runId) return;
     impactFx(ev, geo);
-    updateHud(ev.state, (received[ri]++, received.slice()));
-    renderOdds(ev.odds);
     const live = !skipping;
     const kdPending = live && !!ev.knockdown;
     const revPending = live && !!ev.review;
     const livePending = live && !r.symptoms.loc && (!!ev.recov || kdPending);
+    updateHud(ev.state, (received[ri]++, received.slice()), { hideGroggyFor: livePending ? ri : -1 });
+    renderOdds(ev.odds);
     const repState = { checkRevealed: livePending ? 0 : 3, checkDone: livePending ? !ev.check : true, recovDone: !livePending, kdDone: !kdPending, reviewDone: !revPending };
     const updReport = (patch) => { Object.assign(repState, patch || {}); showReport(ev, repState); };
     updReport();
-    updateHandHud(ev.handWear);
+    updateHandHud(ev.handWear, ev.state);
     const reviewFoulHidden = revPending && ev.fouls.some((f) => f.review);
     const c = ev.fouls.length && !reviewFoulHidden ? ' ⚖️' : '';
     const tacTag = ev.tactic ? ` · ${ev.tactic.icon} ${esc(ev.tactic.label)}` : '';
@@ -774,7 +804,7 @@
         g('fg' + ri).classList.add('stagger');
         narr(`✅ <b>${esc(R.name)}</b> se levanta en el ${kd.countTo}, tambaleándose. Chequeo médico obligatorio.`);
         addLog(`🥊 Cuenta de protección: ${esc(R.name)} se levanta en el ${kd.countTo} · ronda 10-8 para ${esc(S.name)} · chequeo médico obligatorio`, 'sys');
-        teleN = ev.n; renderTelemetry();
+        teleN = ev.n; renderTelemetry(ev.n, livePending ? ev.n : null);
         await gameWait(1.2); if (run !== runId) return;
       }
       if (kdOv) { kdOv.classList.add('hidden'); kdOv.classList.remove('kd-ko', 'kd-up'); }
@@ -782,7 +812,7 @@
         if (logLi) { const sm = logLi.querySelector('.slap-meta'); if (sm) sm.innerHTML = `${baseMeta} · 🥊 KO (cuenta de 10)`; }
         updReport({ kdDone: true, checkRevealed: 3, checkDone: true, recovDone: true });
       }
-    } else { teleN = ev.n; renderTelemetry(); }
+    } else { teleN = ev.n; renderTelemetry(ev.n, livePending ? ev.n : null); }
     const s = r.symptoms, rb = g('body' + ri), head = g('head' + ri);
     head.classList.add('back'); head.style.transform = '';
     arm.classList.remove('swing', 'wind'); arm.style.transform = ''; sbody.style.transform = '';
@@ -799,19 +829,21 @@
       await gameWait(4); if (run !== runId) return;
     } else {
       const rc = ev.recov;
-      showTimer('rec', `⏱ Recuperación · ${R.name}`);
+      const winSec = rc.window || 60;
+      showTimer('rec', `⏱ Recuperación · ${R.name}`, winSec);
       if (s.balance) g('fg' + ri).classList.add('stagger');
-      if (s.balance || s.disorient) { g('dizzy' + ri).classList.remove('hide'); narr(`${esc(R.name)} ${s.balance ? 'se tambalea' : 'queda aturdid' + ao(R)} y tiene 30 s para volver a su posición…`); }
+      if (s.balance || s.disorient) { g('dizzy' + ri).classList.remove('hide'); narr(`${esc(R.name)} ${s.balance ? 'se tambalea' : 'queda aturdid' + ao(R)} y tiene ${winSec} s para volver a su posición…`); }
       else narr(`${esc(R.name)} vuelve a su posición.`);
-      if (ev.check) showDoc(R);
+      if (ev.check) showDoc(R, ev.check);
       let ready = false, shown = 0, verdict = false, lastBeep = -1;
       const t1 = performance.now();
       await gameWait(rc.end, (t) => {
-        if (!ready) setTimer(30 - t);
+        if (!ready) setTimer(winSec - t);
         if (!ready && rc.readyAt != null && t >= rc.readyAt) {
           ready = true; g('fg' + ri).classList.remove('stagger'); g('dizzy' + ri).classList.add('hide');
           doneTimer(`✅ Recuperad${ao(R)} en ${rc.readyAt} s`);
-          if (!ev.check) narr(`✅ ${esc(R.name)} se recupera en ${rc.readyAt} s y vuelve a poner las manos a la espalda.`);
+          if (!ev.check) narr(`✅ ${esc(R.name)} se recupera en ${rc.readyAt} s${ev.receiverGroggy ? ' (al límite · 😵 Groggy para su turno)' : ''} y vuelve a poner las manos a la espalda.`);
+          updateHud(ev.state, null);
           updReport({ checkRevealed: shown, checkDone: !ev.check || verdict, recovDone: true });
         }
         if (ev.check) {
@@ -820,21 +852,25 @@
           if (!verdict && t >= ev.check.dur) { verdict = true; docVerdict(ev.check); changed = true; }
           if (changed) updReport({ checkRevealed: shown, checkDone: verdict, recovDone: ready || verdict });
         }
-        const rem = 30 - t;
+        const rem = winSec - t;
         if (!ready && !skipping && rem <= 5 && Math.ceil(rem) !== lastBeep) { lastBeep = Math.ceil(rem); AUD.beep(rem <= 1 ? 1400 : 1000, 0.07, 0.1); }
       });
       if (run !== runId) return;
       timings.push({ phase: 'rec', game: rc.end, wall: (performance.now() - t1) / 1000, speed, skip: skipping });
       if (rc.result === 'tko') { setTimer(0); doneTimer('⛔ ¡TIEMPO!'); }
       if (rc.result === 'doc') doneTimer('⛔ Parada médica');
+      updateHud(ev.state, null);
+      renderTelemetry(ev.n, null);
       updReport({ checkRevealed: 3, checkDone: true, recovDone: true });
       if (logLi) {
         const sm = logLi.querySelector('.slap-meta');
         if (sm) {
-          const recTxt = rc.readyAt != null ? ` · recuperación ${rc.readyAt} s` : (rc.result === 'tko' ? ' · no se recupera (30 s)' : '');
+          const recTxt = rc.readyAt != null ? ` · recuperación ${rc.readyAt} s` : (rc.result === 'tko' ? ` · no se recupera (${winSec} s)` : '');
+          const grTxt = ev.receiverGroggy ? ` · 😵 Groggy (−${ev.receiverGroggy.penPct} % pot.)` : '';
+          const whTxt = ev.handSwitch ? ` · 🩹 cambio forzado a mano ${ev.hand.activeHand}` : '';
           const ckTxt = ev.check ? (ev.check.stop ? ' · médico: parada (TKO)' : ' · médico: apto') : '';
           const kdTxt = ev.knockdown && ev.knockdown.rose ? ` · 🥊 knockdown (se levanta en el ${ev.knockdown.countTo})` : '';
-          sm.innerHTML = `${baseMeta}${recTxt}${ckTxt}${kdTxt}`;
+          sm.innerHTML = `${baseMeta}${recTxt}${grTxt}${whTxt}${ckTxt}${kdTxt}`;
         }
       }
     }
@@ -1077,7 +1113,9 @@
           <div>Oído</div><div class="lv${s.eardrum ? 3 : 0}">${s.eardrum ? 'Sospecha de perforación timpánica' : s.tinnitus ? 'Zumbido transitorio' : 'Sin hallazgos'}</div>
           <div>Mandíbula / ATM</div><div>${s.tmj}</div><div>Dientes</div><div>${s.dental}</div>
           <div>Cervicales</div><div>${s.cerv}</div>
-          <div>✋ Mano/muñeca del golpeador</div><div class="lv${s.handInj || 0}">${esc(s.handInjLabel || 'Sin molestias')} · desgaste ${s.handWear || 0} %</div>
+          <div>🦴 Integridad de mandíbula</div><div class="lv${(s.chinIntegrity != null ? s.chinIntegrity : 100) < 40 ? 3 : (s.chinIntegrity != null ? s.chinIntegrity : 100) < 65 ? 2 : 0}">${s.chinIntegrity != null ? s.chinIntegrity : 100} %</div>
+          <div>👁 Inflamación ocular máx.</div><div class="lv${Math.max(s.eyeSwellingL || 0, s.eyeSwellingR || 0) >= 85 ? 3 : Math.max(s.eyeSwellingL || 0, s.eyeSwellingR || 0) >= 55 ? 2 : 0}">Izq. ${s.eyeSwellingL || 0} % · Der. ${s.eyeSwellingR || 0} %</div>
+          <div>✋ Mano/muñeca del golpeador</div><div class="lv${s.weakHandForced ? 3 : (s.handInj || 0)}">${s.weakHandForced ? '🩹 Cambio forzado a mano débil (' + s.activeHand + ')' : esc(s.handInjLabel || 'Sin molestias')} · desgaste ${s.handWear || 0} %</div>
           <div>Knockdowns sufridos</div><div class="lv${s.knockdowns ? 2 : 0}">${s.knockdowns || 0}</div></div></div>
         ${s.notes.length ? `<ul class="notes">${s.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p class="muted" style="font-size:.85rem">Sin hallazgos que requieran seguimiento específico; revisión médica de rutina antes de volver a competir.</p>'}
       </div>`;
@@ -2855,6 +2893,18 @@
   }
 
   /* ---------- Inicio ---------- */
+  const t5El = $('#opt-title-5r'), optRds = $('#opt-rounds');
+  if (t5El && optRds) {
+    optRds.addEventListener('change', () => { t5El.checked = parseInt(optRds.value, 10) === 5; });
+    t5El.addEventListener('change', () => {
+      optRds.value = t5El.checked ? '5' : '3';
+      const mh = $('#modebar-hint');
+      if (mh) mh.textContent = t5El.checked ? '5 rondas · Campeonato / Defensa del Cinturón' : '3 rondas · combate normal';
+      if (sim && (!fightCtx || fightCtx.mode === 'single')) {
+        beginFight({ a: sim.fighters[0], b: sim.fighters[1], rounds: t5El.checked ? 5 : 3, init: sim.init, ctx: fightCtx });
+      }
+    });
+  }
   renderForms(); renderCompare(); renderLibrary();
   try { renderTourney(); } catch (e) { /* se vuelve a pintar al cargar los datos */ }
   const ready = boot();

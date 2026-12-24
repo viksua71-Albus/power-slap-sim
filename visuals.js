@@ -179,7 +179,7 @@
 
 
   /* v5.5: telemetría biomecánica en vivo (solo golpes ya completados) */
-  function telemetrySVG(sim, uptoN, names) {
+  function telemetrySVG(sim, uptoN, names, pendingN) {
     const W = 640, H = 230, L = 44, R = 40, T = 18, B = 150;
     const slaps = (sim && sim.events ? sim.events : []).filter((e) => e.type === 'slap' && (uptoN == null || e.n <= uptoN));
     const total = Math.max(6, (sim && sim.rounds ? sim.rounds * 2 : 6) + ((sim && sim.events || []).some((e) => e.isOT) ? 2 : 0), ...slaps.map((e) => e.n));
@@ -203,7 +203,7 @@
       const marks = [];
       if (e.knockdown) marks.push('KD');
       if (e.review || (e.fouls && e.fouls.length) || e.flinch) marks.push('FL');
-      if (e.outcome && e.outcome.kind !== 'continue') marks.push(e.outcome.kind === 'DQ' ? 'DQ' : e.outcome.kind === 'KO' ? 'KO' : 'TKO');
+      if (e.n !== pendingN && e.outcome && e.outcome.kind !== 'continue') marks.push(e.outcome.kind === 'DQ' ? 'DQ' : e.outcome.kind === 'KO' ? 'KO' : 'TKO');
       if (marks.length) out += `<text class="tele-mark" x="${cx}" y="${T - 6}" text-anchor="middle" font-size="9" font-weight="800" fill="${marks.includes('KO') || marks.includes('TKO') ? '#ff6b78' : '#ffd166'}">${marks.join('·')}</text>`;
     });
     // curvas de vitalidad

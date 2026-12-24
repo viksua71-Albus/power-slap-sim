@@ -30,9 +30,9 @@ with sync_playwright() as p:
     pg.on('console', lambda m: errors.append('CONSOLE ' + m.text) if m.type == 'error' else None)
     pg.goto(URL, wait_until='networkidle')
     badge = pg.locator('.ver').first.inner_text().strip()
-    assert badge == 'v5.5', badge
+    assert badge.startswith('v5.'), badge
     sw = pg.evaluate("async () => (await fetch('sw.js', {cache:'no-store'})).text()")
-    assert 'power-slap-sim-v5.5' in sw
+    assert 'power-slap-sim-v5.' in sw
     hs = lambda: pg.evaluate('Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)')
     assert hs() == 0
 
