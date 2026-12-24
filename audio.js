@@ -107,6 +107,8 @@
     o.connect(g).connect(out(c)); track(o); o.start(t); o.stop(t + (dur || 0.08) + 0.02);
   }
 
+  // v5.5: pitido de la cuenta de protección (sube de tono hasta el 10)
+  function countBeep(k) { beep(620 + Math.min(10, k || 1) * 55, k >= 10 ? 0.35 : 0.09, 0.14); }
   function bell() { [880, 1320, 1760].forEach((f, i) => beep(f, 1.2 - i * 0.3, 0.12 / (i + 1))); }
 
   // Ambiente de arena sintetizado: 'roar' (impacto/KO), 'boo' (falta), 'cheer' (victoria/campeón), 'drumroll' (final/título)
@@ -177,6 +179,6 @@
     set(v) { on = !!v; try { localStorage.setItem('psim.sound', on ? '1' : '0'); } catch (e) { /* ignorar */ } if (!on) stopSpeech(); else ac(); },
     get announcer() { return announcer; },
     setAnnouncer(v) { announcer = !!v; try { localStorage.setItem('psim.announcer', announcer ? '1' : '0'); } catch (e) { /* ignorar */ } if (!announcer) stopSpeech(); },
-    unlock: ac, slap, beep, bell, whistle, koBell, crowdOoh, crowd, speak, stopSpeech, vibrate, stopAll
+    unlock: ac, slap, beep, countBeep, bell, whistle, koBell, crowdOoh, crowd, speak, stopSpeech, vibrate, stopAll
   };
 })(typeof self !== 'undefined' ? self : this);

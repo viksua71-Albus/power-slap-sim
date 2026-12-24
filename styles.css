@@ -859,3 +859,32 @@ select{max-width:100%;text-overflow:ellipsis}
 .lg-pts { color: #fbbf24; font-size: .95rem; }
 .lg-po { margin-top: 8px; }
 .lg-jornadas { margin-top: 8px; }
+
+/* === v5.5: Knockdown, desgaste de mano, puntería/postura, telemetría y revisión arbitral === */
+.kd-ov { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 6; min-width: 230px; padding: 8px 14px 10px; border-radius: 12px; text-align: center; background: rgba(10, 14, 24, .9); border: 2px solid #ffb020; box-shadow: 0 0 22px rgba(255, 176, 32, .35); pointer-events: none; }
+.kd-ov .kd-lbl { font-size: .74rem; font-weight: 900; letter-spacing: .08em; color: #ffd166; }
+.kd-ov .kd-num { font-size: 2.4rem; font-weight: 900; line-height: 1.05; color: #fff; text-shadow: 0 0 12px rgba(255, 176, 32, .8); }
+.kd-dots { display: flex; gap: 4px; justify-content: center; margin-top: 4px; }
+.kd-dots i { width: 12px; height: 6px; border-radius: 3px; background: #2a3350; }
+.kd-dots i.on { background: #ffb020; }
+.kd-ov.kd-ko { border-color: #ff3b4a; } .kd-ov.kd-ko .kd-lbl { color: #ff6b78; }
+.kd-ov.kd-up { border-color: #2ecc71; } .kd-ov.kd-up .kd-lbl { color: #6ee7a0; }
+.prep-pill.is-review { background: rgba(77, 141, 255, .92); color: #fff; border: 1px solid #9cc0ff; animation: revPulse .8s ease-in-out infinite alternate; }
+@keyframes revPulse { from { box-shadow: 0 0 0 rgba(77,141,255,.2); } to { box-shadow: 0 0 18px rgba(77,141,255,.8); } }
+.hand-ind { display: flex; align-items: center; gap: 6px; font-size: .72rem; color: var(--muted); margin: 4px 0 2px; }
+.hand-ind .hand-bar { flex: 1; height: 5px; border-radius: 3px; background: #1c2336; overflow: hidden; }
+.hand-ind .hand-bar i { display: block; height: 100%; width: 0; background: #2ecc71; transition: width .4s; }
+.hand-ind b { font-size: .72rem; color: #dfe6f3; white-space: nowrap; }
+.aim-pill, .stance-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; font-size: .76rem; font-weight: 700; margin-left: 6px; }
+.aim-pill { background: rgba(255, 138, 31, .14); color: #ffb36b; border: 1px solid rgba(255, 138, 31, .4); }
+.stance-pill { background: rgba(77, 141, 255, .14); color: #9cc0ff; border: 1px solid rgba(77, 141, 255, .4); }
+.aim-line { margin-top: 4px; } .aim-line .aim-pill { margin-left: 0; }
+.rev-verdict.rev-valid { color: #6ee7a0; } .rev-verdict.rev-dq { color: #ff6b78; }
+.telemetry { margin-top: 10px; padding: 10px 12px; }
+.tele-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.tele-head h3 { margin: 0; font-size: .95rem; }
+.tele-legend { font-size: .7rem; color: var(--muted); }
+.tele-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 3px; }
+.tele-legend .lg-a { background: #ff4d5e; } .tele-legend .lg-b { background: #4d8dff; }
+.tele-legend .lg-thr { width: 16px; height: 0; border-top: 2px dashed #ff3b4a; border-radius: 0; }
+.tele-svg { display: block; width: 100%; height: auto; }

@@ -38,7 +38,7 @@ with sync_playwright() as p:
     page.goto(URL, wait_until='networkidle')
     page.wait_for_selector('.ver')
     ver = page.locator('.ver').first.inner_text()
-    assert '5.4' in ver, f'Expected v5.4 badge, got {ver}'
+    assert ver.startswith('v5.'), f'Expected v5.x badge, got {ver}'
 
     # 1. Desktop hscroll === 0
     hscroll = page.evaluate('document.documentElement.scrollWidth - window.innerWidth')

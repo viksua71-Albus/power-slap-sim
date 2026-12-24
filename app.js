@@ -353,15 +353,30 @@
   }
   function hideDoc() { $('#doc').classList.add('hidden'); $('#doc').innerHTML = ''; }
 
+  function renderTelemetry(uptoN) {
+    const host = $('#telemetry-svg'); if (!host || !VIS || !VIS.telemetrySVG) return;
+    if (!sim) { host.innerHTML = ''; return; }
+    host.innerHTML = VIS.telemetrySVG(sim, uptoN == null ? teleN : uptoN, sim.fighters.map((f) => f.name));
+  }
+  let teleN = 0;
   /* ---------- HUD y marcador ---------- */
   function renderHuds() {
     $('#huds').innerHTML = sim.fighters.map((f, i) => `<div class="hud ${i ? 'b' : 'a'}" id="hud${i}">
       <div class="nm">${esc(f.name)}</div><div class="sub">${f.sex} · ${f.age} años · ${fmt(f.height)} cm · ${fmt(f.weight, f.weight % 1 ? 1 : 0)} kg</div>
       <div class="blabel"><span>Vitalidad</span><b id="vit${i}">100 %</b></div><div class="bar"><i id="vitb${i}" style="background:#2ecc71"></i></div>
       <div class="blabel"><span>Riesgo de conmoción acumulado</span><b id="bur${i}">0 %</b></div><div class="bar"><i id="burb${i}" style="width:0;background:#f1c40f"></i></div>
+      <div class="hand-ind" id="hand${i}"><span>✋ Mano</span><span class="hand-bar"><i id="handb${i}"></i></span><b id="handt${i}">0 %</b></div>
       <div class="blabel"><span id="inf${i}">Golpes recibidos: 0</span><span>${sim.init && sim.init[i] && sim.init[i].damage ? 'daño previo ' + fmt(sim.init[i].damage) + ' %' : ''}</span></div></div>`).join('');
   }
   const colFor = (p) => (p < 20 ? '#2ecc71' : p < 45 ? '#f1c40f' : p < 70 ? '#ff8a1f' : '#ff3b4a');
+  function updateHandHud(wear) {
+    if (!wear) return;
+    [0, 1].forEach((i) => {
+      const w = clamp(wear[i] || 0, 0, 100), b = g('handb' + i), t = g('handt' + i);
+      if (b) { b.style.width = w + '%'; b.style.background = w >= 75 ? '#ff3b4a' : w >= 55 ? '#ff8a1f' : w >= 35 ? '#f1c40f' : '#2ecc71'; }
+      if (t) t.textContent = fmt(w) + ' %' + (w >= 75 ? ' ⚠ grave' : w >= 55 ? ' ⚠ moderado' : w >= 35 ? ' · cargada' : '');
+    });
+  }
   function updateHud(state, received) {
     [0, 1].forEach((i) => {
       const vit = clamp(100 - state.dmg[i], 0, 100), bur = clamp(state.burden[i], 0, 100);
@@ -397,7 +412,7 @@
     if (!ev || !ev.tactic) { el.classList.add('hidden'); return; }
     const S = sim.fighters[ev.striker], t = ev.tactic, cr = ev.crowd;
     el.classList.remove('hidden');
-    el.innerHTML = `<span class="tac-pill tac-${t.id}">${t.icon} <b>${esc(t.label)}</b> · ${esc(S.name)}: ${esc(t.reason)}</span>${cr ? `<span class="crowd-pill">${cr.icon} ${esc(cr.label)}</span>` : ''}`;
+    el.innerHTML = `<span class="tac-pill tac-${t.id}">${t.icon} <b>${esc(t.label)}</b> · ${esc(S.name)}: ${esc(t.reason)}</span>${ev.aim ? `<span class="aim-pill">${ev.aim.icon} ${esc(ev.aim.label)}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} ${esc(sim.fighters[ev.receiver].name)}: ${esc(ev.stance.label)}</span>` : ''}${cr ? `<span class="crowd-pill">${cr.icon} ${esc(cr.label)}</span>` : ''}`;
   }
   function narr(t) { $('#narr').innerHTML = t; }
   function pop(worldX, worldY, text, color) {
@@ -425,11 +440,13 @@
     const ckRev = o.checkRevealed == null ? 3 : o.checkRevealed;
     const ckDone = o.checkDone !== false;
     const recDone = o.recovDone !== false;
+    const kdDone = o.kdDone !== false, revDone = o.reviewDone !== false;
     const r = ev.report, S = sim.fighters[ev.striker], R = sim.fighters[ev.receiver], s = r.symptoms;
     const sym = (on, txt, mid) => `<span class="sym ${on ? 'on' : ''} ${on && mid ? 'mid' : ''}">${on ? '⚠ ' : '✓ '}${txt}</span>`;
     const ck = ev.check;
     $('#report').innerHTML = `<h2>🩺 Informe médico <span>· cachetada ${ev.n}/${ev.totalSlaps}</span></h2>
-      <div class="rhead"><div class="t">Receptor: ${esc(R.name)}</div><div class="s">Golpeó ${esc(S.name)} · ronda ${ev.round} · ${ev.loc} (${ev.side}) · preparación ${ev.setup} s${ev.tactic ? ` · <span class="tac-inline tac-${ev.tactic.id}">${ev.tactic.icon} ${esc(ev.tactic.label)}</span>` : ''}</div></div>
+      <div class="rhead"><div class="t">Receptor: ${esc(R.name)}</div><div class="s">Golpeó ${esc(S.name)} · ronda ${ev.round} · ${ev.loc} (${ev.side}) · preparación ${ev.setup} s${ev.tactic ? ` · <span class="tac-inline tac-${ev.tactic.id}">${ev.tactic.icon} ${esc(ev.tactic.label)}</span>` : ''}</div>
+        ${ev.aim || ev.stance ? `<div class="s aim-line">${ev.aim ? `<span class="aim-pill">${ev.aim.icon} Puntería: <b>${esc(ev.aim.label)}</b> (${esc(ev.aim.desc)})</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} Postura de ${esc(R.name)}: <b>${esc(ev.stance.label)}</b> (${esc(ev.stance.desc)})</span>` : ''}</div>` : ''}</div>
       ${VIS ? `<div class="sec"><h3>🎯 Mapa de impacto</h3>${VIS.impactMapSVG(VIS.zonesFromSlap(ev), { compact: true, title: 'Mapa de impacto de la cachetada' })}</div>` : ''}
       <div class="sec" style="margin-top:4px"><div class="blabel"><span>Riesgo de conmoción</span><b class="lv${lvl(r.concRisk, [20, 45, 70])}">${fmt(r.concRisk)} %</b></div>
         <div class="gauge"><i style="left:calc(${clamp(r.concRisk, 0, 100)}% - 2px)"></i></div></div>
@@ -462,7 +479,10 @@
         <div class="mini"><i style="width:${clamp(r.dmg, 0, 100)}%;background:${colFor(r.dmg)}"></i></div>
         <div class="kv"><div>Recuperación en el ring</div>${!recDone && !s.loc ? '<div class="doc-pend">⏳ En curso (ventana de 30 s)…</div>' : `<div class="lv${r.ringRec > 30 ? 3 : r.ringRec > 15 ? 2 : r.ringRec > 6 ? 1 : 0}">${s.loc ? 'No se recupera (inconsciente)' : r.ringRec > 30 ? 'No se recupera en 30 s' : '≈ ' + r.ringRec + ' s de los 30 s'}</div>`}
         <div>Resolución clínica estimada</div><div>${timeTxt(r.clinDays)}</div></div></div>
-      ${ev.outcome.kind !== 'continue' && ((recDone && ckDone) || s.loc) ? `<div class="sec"><h3>Desenlace</h3><p style="margin:6px 0 0"><b>${esc(ev.outcome.text)}</b></p></div>` : ''}
+      ${ev.review ? `<div class="sec" id="rep-review-sec"><h3>📺 Revisión arbitral</h3>${revDone ? `<p class="rev-verdict rev-${ev.review.verdict}" style="margin:6px 0 0"><b>${esc(ev.review.text)}</b><br><span class="muted">Posible ${esc(ev.review.suspected)}</span></p>` : `<p class="doc-pend" style="margin:6px 0 0">📺 Revisión arbitral en curso · analizando ${esc(ev.review.suspected)}…</p>`}</div>` : ''}
+      ${ev.knockdown ? `<div class="sec" id="rep-kd-sec"><h3>🥊 Knockdown · cuenta de protección</h3>${kdDone ? `<p style="margin:6px 0 0"><b>${ev.knockdown.koByCount ? '⛔ No se levanta al llegar a 10: KO (cuenta de 10)' : `✅ Se levanta en el ${ev.knockdown.countTo}: sigue el combate (ronda 10-8 para el golpeador) y chequeo médico obligatorio`}</b></p>` : '<p class="doc-pend" style="margin:6px 0 0">⏳ Cuenta de protección en curso… el resultado se conocerá al terminar la cuenta.</p>'}</div>` : ''}
+      ${ev.hand ? `<div class="sec" id="rep-hand-sec"><h3>✋ Mano y brazo del golpeador (${esc(S.name)})</h3><div class="kv"><div>Desgaste de mano/muñeca</div><div class="lv${ev.hand.after >= 75 ? 3 : ev.hand.after >= 55 ? 2 : ev.hand.after >= 35 ? 1 : 0}">${fmt(ev.hand.before)} % → ${fmt(ev.hand.after)} %</div><div>Potencia disponible</div><div>−${fmt(ev.hand.powerPct, 1)} % por desgaste</div><div>Estado de la mano</div><div class="lv${ev.hand.inj}">${esc(ev.hand.label)}${ev.hand.newInj ? ' · ⚠ nueva sobrecarga' : ''}</div></div></div>` : ''}
+      ${ev.outcome.kind !== 'continue' && ((recDone && ckDone) || s.loc) && kdDone && revDone ? `<div class="sec"><h3>Desenlace</h3><p style="margin:6px 0 0"><b>${esc(ev.outcome.text)}</b></p></div>` : ''}
       ${VIS ? `<div class="sec"><h3>📈 Riesgo de conmoción acumulado</h3>${VIS.concussionChartSVG(sim, ev.n)}</div>` : ''}
       <p class="tiny">Estimación aproximada de una simulación. No es consejo médico.</p>`;
   }
@@ -480,7 +500,8 @@
     $('#log').innerHTML = ''; $('#report').innerHTML = '<h2>🩺 Informe médico</h2><p class="muted">Tras cada cachetada aparecerá aquí el parte médico del receptor.</p>';
     $('#summary').innerHTML = '<div class="panel"><p class="muted">El resumen médico aparecerá cuando termine el combate.</p></div>';
     ['#btn-summary', '#btn-rematch', '#btn-replay', '#btn-tback', '#tactic-bar', '#title-banner'].forEach((b) => { const el = $(b); if (el) el.classList.add('hidden'); });
-    buildStage(); renderHuds(); updateHud(sim.events[0].state, [0, 0]); renderScorebar('Sorteo');
+    teleN = 0;
+    buildStage(); renderHuds(); updateHandHud([0, 0]); renderTelemetry(0); updateHud(sim.events[0].state, [0, 0]); renderScorebar('Sorteo');
     renderOdds(sim.events[0].preOdds || sim.events[0].odds); renderTacticBar(null);
     const tb = $('#title-banner');
     if (tb) {
@@ -667,16 +688,24 @@
     impactFx(ev, geo);
     updateHud(ev.state, (received[ri]++, received.slice()));
     renderOdds(ev.odds);
-    const livePending = !skipping && !r.symptoms.loc && !!ev.recov;
-    showReport(ev, livePending ? { checkRevealed: 0, checkDone: !ev.check, recovDone: false } : { checkRevealed: 3, checkDone: true, recovDone: true });
-    const c = ev.fouls.length ? ' ⚖️' : '';
+    const live = !skipping;
+    const kdPending = live && !!ev.knockdown;
+    const revPending = live && !!ev.review;
+    const livePending = live && !r.symptoms.loc && (!!ev.recov || kdPending);
+    const repState = { checkRevealed: livePending ? 0 : 3, checkDone: livePending ? !ev.check : true, recovDone: !livePending, kdDone: !kdPending, reviewDone: !revPending };
+    const updReport = (patch) => { Object.assign(repState, patch || {}); showReport(ev, repState); };
+    updReport();
+    updateHandHud(ev.handWear);
+    const reviewFoulHidden = revPending && ev.fouls.some((f) => f.review);
+    const c = ev.fouls.length && !reviewFoulHidden ? ' ⚖️' : '';
     const tacTag = ev.tactic ? ` · ${ev.tactic.icon} ${esc(ev.tactic.label)}` : '';
-    const foulHtml = ev.fouls.length ? `<small class="foul-log">${ev.fouls.map((f) => esc(f.text)).join(' ')}</small>` : '';
+    const foulHtml = ev.fouls.length && !reviewFoulHidden ? `<small class="foul-log">${ev.fouls.map((f) => esc(f.text)).join(' ')}</small>` : '';
+    const aimTag = `${ev.aim ? ` · ${ev.aim.icon} ${esc(ev.aim.label)}` : ''}${ev.stance ? ` · ${ev.stance.icon} ${esc(ev.stance.label)}` : ''}`;
     const commLine = ev.commentary ? `<br><span class="comm-txt">${ev.crowd ? ev.crowd.icon + ' ' : ''}${esc(ev.commentary)}</span>` : '';
-    const baseMeta = `${esc(ev.headline)}${tacTag} · daño +${fmt(r.dmgInc, 1)}${r.lac ? ' · laceración' : ''}${r.eardrum ? ' · tímpano' : ''}${r.fracture ? ' · posible fractura' : ''}`;
+    const baseMeta = `${esc(ev.headline)}${tacTag}${aimTag} · daño +${fmt(r.dmgInc, 1)}${r.lac ? ' · laceración' : ''}${r.eardrum ? ' · tímpano' : ''}${r.fracture ? ' · posible fractura' : ''}`;
     const recMeta = !livePending && ev.recov && ev.recov.readyAt != null ? ' · recuperación ' + ev.recov.readyAt + ' s' : (livePending ? ' · ⏳ evaluación en curso…' : '');
     const logLi = addLog(`<b>${ev.isOT ? '⚡ OT' : 'R' + ev.round} · #${ev.n}</b> ${esc(ev.text)}${c}<small class="slap-meta">${baseMeta}${recMeta}</small>${foulHtml}${ev.commentary ? `<small class="comm-log">${ev.crowd ? ev.crowd.icon + ' ' : ''}${esc(ev.commentary)}</small>` : ''}`, 'slap ' + (si ? 'b' : 'a'), ev);
-    narr(`💥 ${esc(ev.text)}${ev.fouls.length ? `<br><span class="foul-narr">${ev.fouls.map((f) => esc(f.text)).join(' ')}</span>` : ''}${commLine}<br><span class="muted">${esc(ev.headline)}</span>`);
+    narr(`💥 ${esc(ev.text)}${ev.fouls.length && !reviewFoulHidden ? `<br><span class="foul-narr">${ev.fouls.map((f) => esc(f.text)).join(' ')}</span>` : ''}${commLine}<br><span class="muted">${esc(ev.headline)}</span>`);
     if (!skipping) {
       if (ev.fouls.length) {
         if (AUD.crowd) AUD.crowd('boo');
@@ -691,12 +720,77 @@
       if (ev.check && AUD.speak && !r.symptoms.loc) AUD.speak(`Entra el médico de ring a revisar a ${R.name}.`);
     }
     await gameWait(0.7); if (run !== runId) return;
+    const pov2 = $('#prep-ov');
+    // v5.5: revisión arbitral en faltas al límite (sin adelantar el veredicto)
+    if (ev.review) {
+      if (!skipping && pov2) {
+        pov2.innerHTML = `<span class="prep-pill is-review">📺 REVISIÓN ARBITRAL EN CURSO · Analizando ${esc(ev.review.suspected)}…</span>`;
+        pov2.classList.remove('hidden');
+        await gameWait(1.5); if (run !== runId) { pov2.classList.add('hidden'); return; }
+        const v = ev.review.verdict;
+        pov2.innerHTML = `<span class="prep-pill ${v === 'valid' ? 'is-slap' : 'is-foul'}">${esc(ev.review.text)}</span>`;
+        if (v !== 'valid' && AUD.whistle) AUD.whistle();
+        setTimeout(() => { if (run === runId) pov2.classList.add('hidden'); }, Math.round(1400 / Math.max(1, speed)));
+      }
+      updReport({ reviewDone: true });
+      addLog(`${esc(ev.review.text)}<small>${esc(ev.review.detail)}</small>`, ev.review.verdict === 'valid' ? 'sys' : 'foul');
+      narr(`📺 ${esc(ev.review.text)}`);
+      if (reviewFoulHidden && logLi && ev.fouls.length) logLi.insertAdjacentHTML('beforeend', `<small class="foul-log">${ev.fouls.map((f) => esc(f.text)).join(' ')}</small>`);
+      if (!skipping) await gameWait(0.6);
+      if (run !== runId) return;
+    }
+    // v5.5: Knockdown con cuenta de protección de 10 s
+    const kdOv = $('#kd-ov');
+    if (ev.knockdown) {
+      const kd = ev.knockdown, rbk = g('body' + ri);
+      rbk.style.transition = 'transform .55s cubic-bezier(.5,0,.9,.6)';
+      rbk.style.transform = `translateX(${ri ? 10 : -10}px) translateY(34px) rotate(${ri ? 58 : -58}deg)`;
+      g('dizzy' + ri).classList.remove('hide');
+      narr(`🥊 ¡<b>${esc(R.name)}</b> cae a la lona! El árbitro inicia la cuenta de protección.`);
+      if (kdOv) { kdOv.classList.remove('hidden'); kdOv.innerHTML = `<div class="kd-lbl">🥊 KNOCKDOWN · CUENTA DE PROTECCIÓN</div><div class="kd-num" id="kd-num">1</div><div class="kd-dots">${Array.from({ length: 10 }, (_, i) => `<i data-k="${i + 1}"></i>`).join('')}</div>`; }
+      let lastK = 0;
+      await gameWait(kd.countTo, (t) => {
+        const k = Math.max(1, Math.min(kd.countTo, Math.ceil(t - 1e-6)));
+        if (k !== lastK) {
+          lastK = k;
+          const num = $('#kd-num'); if (num) num.textContent = String(k);
+          if (kdOv) kdOv.querySelectorAll('.kd-dots i').forEach((d) => d.classList.toggle('on', +d.dataset.k <= k));
+          if (!skipping) { if (AUD.countBeep) AUD.countBeep(k); else AUD.beep(700 + k * 40, 0.08, 0.12); }
+        }
+      });
+      if (run !== runId) { if (kdOv) kdOv.classList.add('hidden'); return; }
+      updReport({ kdDone: true });
+      if (kd.koByCount) {
+        if (kdOv) { kdOv.classList.add('kd-ko'); const l = kdOv.querySelector('.kd-lbl'); if (l) l.textContent = '⛔ ¡10! KO (CUENTA DE 10)'; }
+        g('eyes' + ri).classList.add('hide'); g('eyesx' + ri).classList.remove('hide');
+        rbk.style.transform = `translateX(${ri ? 26 : -26}px) rotate(${ri ? 86 : -86}deg)`;
+        if (!skipping && AUD.koBell) AUD.koBell();
+        addLog(`🥊 Cuenta de protección: ${esc(R.name)} no se levanta al llegar a 10 · KO (cuenta de 10)`, 'sys');
+        teleN = ev.n; renderTelemetry();
+        await gameWait(2.5); if (run !== runId) return;
+      } else {
+        if (kdOv) { kdOv.classList.add('kd-up'); const l = kdOv.querySelector('.kd-lbl'); if (l) l.textContent = `✅ ¡SE LEVANTA EN EL ${kd.countTo}!`; }
+        rbk.style.transition = 'transform .7s ease-out'; rbk.style.transform = '';
+        g('fg' + ri).classList.add('stagger');
+        narr(`✅ <b>${esc(R.name)}</b> se levanta en el ${kd.countTo}, tambaleándose. Chequeo médico obligatorio.`);
+        addLog(`🥊 Cuenta de protección: ${esc(R.name)} se levanta en el ${kd.countTo} · ronda 10-8 para ${esc(S.name)} · chequeo médico obligatorio`, 'sys');
+        teleN = ev.n; renderTelemetry();
+        await gameWait(1.2); if (run !== runId) return;
+      }
+      if (kdOv) { kdOv.classList.add('hidden'); kdOv.classList.remove('kd-ko', 'kd-up'); }
+      if (kd.koByCount) {
+        if (logLi) { const sm = logLi.querySelector('.slap-meta'); if (sm) sm.innerHTML = `${baseMeta} · 🥊 KO (cuenta de 10)`; }
+        updReport({ kdDone: true, checkRevealed: 3, checkDone: true, recovDone: true });
+      }
+    } else { teleN = ev.n; renderTelemetry(); }
     const s = r.symptoms, rb = g('body' + ri), head = g('head' + ri);
     head.classList.add('back'); head.style.transform = '';
     arm.classList.remove('swing', 'wind'); arm.style.transform = ''; sbody.style.transform = '';
-    rb.style.transform = '';
+    if (!(ev.knockdown && ev.knockdown.koByCount)) rb.style.transform = '';
     // 3) Recuperación del receptor (tiempo real, ventana de 30 s)
-    if (s.loc) {
+    if (ev.knockdown && ev.knockdown.koByCount) {
+      hideTimer();
+    } else if (s.loc) {
       hideTimer();
       g('eyes' + ri).classList.add('hide'); g('eyesx' + ri).classList.remove('hide');
       rb.style.transition = 'transform .8s cubic-bezier(.5,0,.9,.6)'; rb.style.transform = 'translateX(-28px) rotate(-86deg)';
@@ -718,13 +812,13 @@
           ready = true; g('fg' + ri).classList.remove('stagger'); g('dizzy' + ri).classList.add('hide');
           doneTimer(`✅ Recuperad${ao(R)} en ${rc.readyAt} s`);
           if (!ev.check) narr(`✅ ${esc(R.name)} se recupera en ${rc.readyAt} s y vuelve a poner las manos a la espalda.`);
-          showReport(ev, { checkRevealed: shown, checkDone: !ev.check || verdict, recovDone: true });
+          updReport({ checkRevealed: shown, checkDone: !ev.check || verdict, recovDone: true });
         }
         if (ev.check) {
           let changed = false;
           while (shown < 3 && t >= ev.check.dur * 0.3 * (shown + 1)) { docItem(shown, ev.check.items[shown]); shown++; changed = true; }
           if (!verdict && t >= ev.check.dur) { verdict = true; docVerdict(ev.check); changed = true; }
-          if (changed) showReport(ev, { checkRevealed: shown, checkDone: verdict, recovDone: ready || verdict });
+          if (changed) updReport({ checkRevealed: shown, checkDone: verdict, recovDone: ready || verdict });
         }
         const rem = 30 - t;
         if (!ready && !skipping && rem <= 5 && Math.ceil(rem) !== lastBeep) { lastBeep = Math.ceil(rem); AUD.beep(rem <= 1 ? 1400 : 1000, 0.07, 0.1); }
@@ -733,13 +827,14 @@
       timings.push({ phase: 'rec', game: rc.end, wall: (performance.now() - t1) / 1000, speed, skip: skipping });
       if (rc.result === 'tko') { setTimer(0); doneTimer('⛔ ¡TIEMPO!'); }
       if (rc.result === 'doc') doneTimer('⛔ Parada médica');
-      showReport(ev, { checkRevealed: 3, checkDone: true, recovDone: true });
+      updReport({ checkRevealed: 3, checkDone: true, recovDone: true });
       if (logLi) {
         const sm = logLi.querySelector('.slap-meta');
         if (sm) {
           const recTxt = rc.readyAt != null ? ` · recuperación ${rc.readyAt} s` : (rc.result === 'tko' ? ' · no se recupera (30 s)' : '');
           const ckTxt = ev.check ? (ev.check.stop ? ' · médico: parada (TKO)' : ' · médico: apto') : '';
-          sm.innerHTML = `${baseMeta}${recTxt}${ckTxt}`;
+          const kdTxt = ev.knockdown && ev.knockdown.rose ? ` · 🥊 knockdown (se levanta en el ${ev.knockdown.countTo})` : '';
+          sm.innerHTML = `${baseMeta}${recTxt}${ckTxt}${kdTxt}`;
         }
       }
     }
@@ -981,7 +1076,9 @@
           <div>Laceración</div><div>${s.lac}</div>
           <div>Oído</div><div class="lv${s.eardrum ? 3 : 0}">${s.eardrum ? 'Sospecha de perforación timpánica' : s.tinnitus ? 'Zumbido transitorio' : 'Sin hallazgos'}</div>
           <div>Mandíbula / ATM</div><div>${s.tmj}</div><div>Dientes</div><div>${s.dental}</div>
-          <div>Cervicales</div><div>${s.cerv}</div></div></div>
+          <div>Cervicales</div><div>${s.cerv}</div>
+          <div>✋ Mano/muñeca del golpeador</div><div class="lv${s.handInj || 0}">${esc(s.handInjLabel || 'Sin molestias')} · desgaste ${s.handWear || 0} %</div>
+          <div>Knockdowns sufridos</div><div class="lv${s.knockdowns ? 2 : 0}">${s.knockdowns || 0}</div></div></div>
         ${s.notes.length ? `<ul class="notes">${s.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p class="muted" style="font-size:.85rem">Sin hallazgos que requieran seguimiento específico; revisión médica de rutina antes de volver a competir.</p>'}
       </div>`;
     };

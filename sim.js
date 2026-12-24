@@ -130,7 +130,7 @@
 
   // Física de un impacto. S = golpeador, R = receptor (objetos de estado)
   function physics(S, R, o) {
-    const sd = 1 - 0.10 * (o.dmgS || 0) / 100;
+    const sd = (1 - 0.10 * (o.dmgS || 0) / 100) * (o.wearF == null ? 1 : o.wearF);
     const v = S.d.baseSpeed * o.speedF * sd * (o.club ? 1.10 : 1) * (o.step ? 1.06 : 1);
     const nk = R.d.neckStr * o.brace;
     const headEff = R.d.headMass * (1 + 0.75 * nk);
@@ -173,7 +173,7 @@
       ear: { izquierda: n0(init.earL, 3), derecha: n0(init.earR, 3) },
       sideDamage: { L: n0(init.sideDmgL, 100), R: n0(init.sideDmgR, 100) },
       sideInj: { L: { swelling: 0, bruise: 0, cut: 0, jaw: 0 }, R: { swelling: 0, bruise: 0, cut: 0, jaw: 0 } },
-      slapsThrown: 0, slapsTaken: 0, hist: [],
+      slapsThrown: 0, slapsTaken: 0, hist: [], handWear: 0, handInj: 0, knockdowns: 0,
       inj: { lacSide: null, lacLoc: null, tmjSide: null, lacMax: 0, eardrum: false, tinnitus: 0, tmj: 0, fracture: false, dental: 0, cervMax: 0, cervHits: 0, disorient: 0, balance: 0, loc: false, fencing: false, concEvents: 0, facial: { cheekSwell: 0, eyeShut: 0, splitLip: 0, noseBleed: 0, jawBruise: 0, side: 'izquierda' } },
       maxF: 0, maxG: 0, maxAlpha: 0, sumF: 0, maxRisk: 0
     };
@@ -432,6 +432,89 @@
     return { commentary: bits.join(' '), crowd };
   }
 
+
+  /* ===== v5.5: desgaste de mano, puntería/postura, knockdown y revisión arbitral ===== */
+  const HAND_LBL = ['Sin molestias', 'Sobrecarga ligera de mano/muñeca', 'Sobrecarga moderada de mano/muñeca', 'Lesión grave de mano/muñeca'];
+  const wearFactor = (w) => 1 - 0.18 * Math.pow(clamp(w || 0, 0, 100) / 100, 1.3);
+  function applyHandWear(S, F, rng) {
+    let inc = 3 + F / 900;
+    if (F > 2600) inc += 4 + (F - 2600) / 220;
+    if (F > 3200) inc += 6 + (F - 3200) / 140;
+    S.handWear = clamp(S.handWear + inc, 0, 100);
+    const prev = S.handInj;
+    let inj = S.handWear >= 80 ? 3 : S.handWear >= 60 ? 2 : S.handWear >= 40 ? 1 : 0;
+    if (F > 3400 && rng.chance(clamp((F - 3400) / 4000, 0, 0.35))) inj = Math.max(inj, 2);
+    if (F > 4200 && rng.chance(0.12)) inj = 3;
+    S.handInj = Math.max(S.handInj, inj);
+    return { after: S.handWear, inj: S.handInj, newInj: S.handInj > prev, powerPct: Math.round((1 - wearFactor(S.handWear)) * 1000) / 10, label: HAND_LBL[S.handInj] };
+  }
+  const AIMS = {
+    jaw: { id: 'jaw', icon: '🎯', label: 'Mandíbula', desc: 'busca el KO' },
+    cheek: { id: 'cheek', icon: '🎯', label: 'Pómulo / Mejilla', desc: 'golpe limpio' }
+  };
+  const STANCES = {
+    tense: { id: 'tense', icon: '🛡', label: 'Cuello tenso', desc: 'absorbe la rotación' },
+    yield: { id: 'yield', icon: '↩', label: 'Ceder giro', desc: 'acompaña el impacto' }
+  };
+  function chooseAim(S, R, tactic, rng) {
+    let pJaw = tactic.id === 'ko' ? 0.74 : tactic.id === 'safe' ? 0.22 : 0.46;
+    pJaw += (S.handWear || 0) / 400;
+    return rng.chance(clamp(pJaw, 0.1, 0.85)) ? AIMS.jaw : AIMS.cheek;
+  }
+  function chooseStance(R, rng) {
+    const pTense = clamp(0.5 + (R.f.chin - 5) * 0.04 + (R.f.exp - 3) * 0.03 - R.damage / 300, 0.2, 0.8);
+    return rng.chance(pTense) ? STANCES.tense : STANCES.yield;
+  }
+  function applyAimStance(ph, aim, stance) {
+    const a0 = ph.aLin, al0 = ph.alpha;
+    if (aim.id === 'jaw') { ph.alpha *= 1.14; ph.aLin *= 1.03; }
+    else { ph.alpha *= 0.95; }
+    if (stance.id === 'tense') { ph.alpha *= 0.88; ph.aLin *= 1.05; ph.F *= 1.03; ph.pressure *= 1.03; }
+    else { ph.aLin *= 0.90; ph.alpha *= 1.05; }
+    const c0 = 0.5 * a0 / 52 + 0.5 * al0 / 3100, c1 = 0.5 * ph.aLin / 52 + 0.5 * ph.alpha / 3100;
+    if (c0 > 0) ph.ceff *= c1 / c0;
+    return ph;
+  }
+  function makeKnockdown(R, rep, outcome, rng) {
+    const sym = rep.symptoms;
+    if (sym.loc || outcome.kind === 'DQ') return null;
+    const hard = rep.concRisk >= 52 || rep.aLin >= 36 || (rep.dmgInc >= 16 && sym.disorient);
+    const trig = hard && (sym.balance || (sym.disorient && rep.concRisk >= 52)) && rng.chance(clamp(0.45 + (rep.concRisk - 50) * 0.008, 0.35, 0.8));
+    if (!trig) return null;
+    const pKo = clamp(0.05 + (rep.concRisk - 55) * 0.011 + (rep.aLin - 36) * 0.012 + R.damage / 420 - (R.f.chin - 5) * 0.025, 0.04, 0.6);
+    const koByCount = rng.chance(pKo);
+    const rose = !koByCount;
+    const countTo = rose ? rng.int(6, 9) : 10;
+    R.knockdowns++;
+    return { countTo, rose, koByCount, count: countTo };
+  }
+  function makeReview(S, R, o, rng) {
+    const { fouls, flinch, aim, stance, force } = o;
+    const high = force >= 2800 || (aim && aim.id === 'jaw');
+    const p = clamp((high ? 0.15 : 0.07) + (stance && stance.id === 'yield' ? 0.03 : 0) + (aim && aim.id === 'jaw' ? 0.02 : 0), 0.05, 0.22);
+    if (!rng.chance(p)) return null;
+    const kinds = [['stepping', 'Stepping (pie de apoyo)'], ['clubbing', 'Clubbing (golpe ilegal)'], ['flinching', 'Flinching (encogimiento)']];
+    let k;
+    if (fouls.length) k = kinds.find((x) => x[0] === fouls[0].kind);
+    else if (flinch) k = kinds[2];
+    else k = rng.pick(kinds);
+    if (!k) k = kinds[0];
+    const byReceiver = k[0] === 'flinching';
+    const offender = byReceiver ? R : S;
+    let verdict;
+    if (fouls.length && !byReceiver) verdict = offender.fouls >= 3 ? 'dq' : 'deduct';
+    else if (byReceiver && flinch) verdict = R.fouls >= 3 ? 'dq' : R.flinches >= 2 ? 'deduct' : 'repeat';
+    else verdict = rng.chance(0.55) ? 'valid' : 'deduct';
+    const TXT = {
+      valid: '✅ Revisión arbitral: golpe válido, sin falta',
+      repeat: '🔄 Revisión arbitral: Flinching confirmado, se repite el golpe',
+      deduct: '⚖️ Revisión arbitral: falta confirmada (−1 punto)',
+      dq: '🟥 Revisión arbitral: falta grave / 3.ª falta — Descalificación'
+    };
+    return { suspected: k[1], kind: k[0], verdict, text: TXT[verdict], penalty: verdict === 'deduct' ? -1 : 0, offender: byReceiver ? 'receiver' : 'striker',
+      detail: `El árbitro revisa la acción por posible ${k[1]} de ${offender.f.name}. ${TXT[verdict]}.` };
+  }
+
   // Simulación completa
   function simulateFight(rawA, rawB, opts) {
     opts = opts || {};
@@ -463,12 +546,13 @@
     const roundCards = [];
     for (let r = 1; r <= rounds && !ended; r++) {
       const eff = [0, 0], effSym = [0, 0], rForce = [0, 0], rTech = [0, 0], rVis = [0, 0];
-      const ded = [0, 0];
+      const ded = [0, 0], kdRound = [0, 0];
       for (let k = 0; k < 2 && !ended; k++) {
         const si = order[k], ri = 1 - si, S = P[si], R = P[ri];
         const refTag = (cnt) => cnt >= 3 ? '3.ª falta · ¡DESCALIFICACIÓN (DQ)!' : cnt === 2 ? '2.ª falta · Última advertencia del árbitro (−1 pt)' : '1.ª falta · Aviso oficial del árbitro (−1 pt)';
         // v5.3: Protocolo oficial de Flinching (encogimiento del receptor antes del impacto)
-        const flinchProb = clamp(0.032 + (6 - R.f.exp) * 0.012 + R.damage * 0.0015 + R.inj.concEvents * 0.045, 0.02, 0.30);
+        const stance = chooseStance(R, rng);
+        const flinchProb = clamp((0.032 + (6 - R.f.exp) * 0.012 + R.damage * 0.0015 + R.inj.concEvents * 0.045) * (stance.id === 'yield' ? 1.6 : 0.85), 0.02, 0.36);
         let flinch = false;
         if (rng.chance(flinchProb)) {
           flinch = true;
@@ -500,7 +584,8 @@
         const tactic = chooseTactic(S, R, { r, rounds, scoreDiff: sScoreDiff, myFouls: S.fouls }, rng);
         const fouls = [];
         const e = S.f.exp;
-        const fatigueF = 1 + clamp(S.damage / 110, 0, 0.55);
+        const aim = chooseAim(S, R, tactic, rng);
+        const fatigueF = (1 + clamp(S.damage / 110, 0, 0.55)) * (aim.id === 'jaw' ? 1.45 : 0.8) * (1 + S.handWear / 150);
         const club = rng.chance(clamp((0.034 + (6 - e) * 0.009) * tactic.foulF * fatigueF, 0.008, 0.30));
         const step = rng.chance(clamp((0.036 + (6 - e) * 0.009) * tactic.foulF * fatigueF, 0.008, 0.28));
         if (club) {
@@ -514,16 +599,22 @@
           fouls.push({ by: si, kind: 'stepping', count: S.fouls, penalty: -1, refCall: rt, text: `⚖️ FALTA — Falta de pie (Stepping) de ${S.f.name} (levantó el pie de apoyo). ${rt}.` });
         }
 
-        const loc = pickLoc(rng, S, tactic.accBonus);
+        let loc = pickLoc(rng, S, tactic.accBonus + (aim.id === 'cheek' ? 0.08 : -0.04) - S.handWear / 500 - S.handInj * 0.03);
+        if (aim.id === 'jaw' && loc.id !== 'mandibula' && rng.chance(0.55)) loc = LOCS[1];
+        if (aim.id === 'cheek' && loc.id !== 'mejilla' && rng.chance(0.55)) loc = LOCS[0];
         const windQ = clamp(1 + 0.06 * rng.normal(), 0.85, 1.15);
-        const brace = clamp(R.d.brace + 0.1 * rng.normal(), 0.5, 1.2) * (flinch ? 0.6 : 1);
+        const brace = clamp(R.d.brace + 0.1 * rng.normal(), 0.5, 1.2) * (flinch ? 0.6 : 1) * (stance.id === 'tense' ? 1.08 : 0.96);
         const dmgBeforeS = S.damage;
-        const ph = physics(S, R, { speedF: windQ * tactic.speedF, brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage });
+        const wearBefore = S.handWear;
+        const ph = physics(S, R, { speedF: windQ * tactic.speedF, brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage, wearF: wearFactor(wearBefore) });
+        applyAimStance(ph, aim, stance);
         remSlaps[si] = Math.max(0, remSlaps[si] - 1);
         const dmgBefore = R.damage;
         const side = S.f.dom === 'D' ? 'izquierda' : 'derecha'; // mano derecha golpea la mejilla izquierda del rival
         const rep = medical(S, R, ph, { loc, brace, side }, rng);
         S.slapsThrown++; R.slapsTaken++;
+        const hand = applyHandWear(S, rep.force, rng);
+        hand.before = wearBefore;
         S.maxF = Math.max(S.maxF, rep.force); S.maxG = Math.max(S.maxG, rep.aLin); S.maxAlpha = Math.max(S.maxAlpha, rep.alpha);
         S.sumF += rep.force; R.maxRisk = Math.max(R.maxRisk, rep.concRisk);
         const windTxt = windQ > 1.06 ? 'una preparación explosiva' : windQ < 0.94 ? 'una preparación algo titubeante' : 'una preparación firme';
@@ -573,9 +664,42 @@
           outcome = { kind: 'DQ', winner: si, text: `${R.f.name} acumula 3 faltas y es descalificad${ao(R.f)}.` };
         }
 
+        // v5.5: Knockdown con cuenta de protección de 10 s
+        const knockdown = makeKnockdown(R, rep, outcome, rng);
+        if (knockdown) {
+          if (knockdown.koByCount) {
+            outcome = { kind: 'KO', koByCount: true, winner: si, text: `🥊 KO (cuenta de 10): ${R.f.name} cae a la lona y no logra levantarse antes del 10. ${S.f.name} gana por KO (cuenta de 10).` };
+            if (check) check.stop = true;
+          } else {
+            kdRound[ri] = Math.max(kdRound[ri] || 0, knockdown.countTo);
+            if (!check) {
+              const sv = rep.sev;
+              const eyesOk = sv + 0.10 * rng.normal() <= 1.08, balOk = sv + 0.08 * rng.normal() <= 1.12, qOk = sv + 0.10 * rng.normal() <= 1.14;
+              check = { items: [
+                { k: 'ojos', label: 'Seguimiento ocular', ok: eyesOk, txt: eyesOk ? 'Sigue la luz con ambos ojos sin nistagmo.' : 'Le cuesta seguir el dedo; mirada lenta/nistagmo.' },
+                { k: 'equilibrio', label: 'Equilibrio (tándem)', ok: balOk, txt: balOk ? 'Mantiene el equilibrio con los ojos cerrados.' : 'Se tambalea al caminar en línea.' },
+                { k: 'preguntas', label: 'Preguntas de orientación', ok: qOk, txt: qOk ? 'Responde con claridad a las preguntas.' : 'Duda y responde de forma confusa.' }], extra: 'Evaluación obligatoria tras knockdown.', fails: [eyesOk, balOk, qOk].filter((x) => !x).length, dur: Math.round(clamp(12 + 6 * rng(), 12, 20)), stop: false, afterKnockdown: true };
+              if (check.fails >= 2 && outcome.kind === 'continue') { check.stop = true; outcome = { kind: 'TKO_DOC', winner: si, text: `🩺 Tras el knockdown, el médico de ring detiene el combate por fallar la evaluación neurológica (${check.fails}/3 pruebas). ${S.f.name} gana por TKO médico.` }; }
+            }
+            knockdown.checkMandatory = true;
+          }
+        }
+        const review = makeReview(S, R, { fouls, flinch, aim, stance, force: rep.force }, rng);
+        if (review && review.verdict === 'deduct' && !fouls.length && !(review.kind === 'flinching' && flinch) && outcome.kind !== 'KO') {
+          const off = review.offender === 'receiver' ? R : S, oi = review.offender === 'receiver' ? ri : si;
+          off.fouls++; ded[oi]++;
+          review.applied = true;
+          fouls.push({ by: oi, kind: review.kind, count: off.fouls, penalty: -1, review: true, text: `⚖️ ${review.text} · ${off.f.name} (${review.suspected}).` });
+          if (off.fouls >= 3 && outcome.kind === 'continue') { review.verdict = 'dq'; review.text = '🟥 Revisión arbitral: falta grave / 3.ª falta — Descalificación'; }
+        }
+        if (review && review.verdict === 'dq' && outcome.kind === 'continue') {
+          const oi = review.offender === 'receiver' ? ri : si;
+          outcome = { kind: 'DQ', winner: 1 - oi, text: `🟥 ${review.text.replace(/^🟥 /, '')}: ${P[oi].f.name} es descalificad${ao(P[oi].f)}.` };
+        }
+
         // Fase de recuperación en tiempo real (ventana de 30 s)
         let recov = null;
-        if (!sym.loc) {
+        if (!sym.loc && !(knockdown && knockdown.koByCount)) {
           const stopAt = outcome.kind === 'TKO_DOC' ? (check ? check.dur : Math.min(Math.max(rep.ringRec, 8), 30)) : null;
           const end = stopAt != null ? stopAt : rep.ringRec > 30 ? 30 : Math.max(rep.ringRec, check ? check.dur : 0);
           recov = { window: 30, readyAt: rep.ringRec <= 30 && (stopAt == null || rep.ringRec <= stopAt) ? rep.ringRec : null, end, result: outcome.kind === 'TKO_DOC' ? 'doc' : outcome.kind === 'TKO_REC' ? 'tko' : 'ok' };
@@ -591,6 +715,7 @@
         let line;
         const nm = (x) => x.f.name;
         if (sym.loc) line = `${nm(R)} cae inconsciente`;
+        else if (knockdown) line = `${nm(R)} cae a la lona: ¡el árbitro inicia la cuenta de protección!`;
         else if (sym.balance) line = `${nm(R)} pierde el equilibrio${sym.disorient ? ' y queda desorientad' + ao(R.f) : ''}; se recupera en ≈${rep.ringRec} s`;
         else if (sym.disorient) line = `${nm(R)} queda desorientad${ao(R.f)} unos segundos (≈${rep.ringRec} s)`;
         else line = `${nm(R)} aguanta bien el golpe`;
@@ -602,6 +727,7 @@
         ev.push({
           type: 'slap', n, round: r, k, totalSlaps: rounds * 2, striker: si, receiver: ri, loc: loc.label, locId: loc.id,
           side, faceSide: side === 'izquierda' ? 'L' : 'R', windQ, windTxt, brace, club, step, flinch, fouls, tactic, report: rep, setup, check, recov,
+          aim, stance, knockdown, review, hand, handWear: [P[0].handWear, P[1].handWear],
           odds: postOdds, commentary: comm.commentary, crowd: comm.crowd,
           headline: `${fmt(rep.force)} N · ${fmt(rep.aLin)} g · conmoción ${fmt(rep.concRisk)} %`,
           text: `${nm(S)} golpea a ${nm(R)} en ${loc.label} (${side}) tras ${windTxt}: ${line}.`,
@@ -628,9 +754,13 @@
           a = Math.max(6, a - ded[0]); b = Math.max(6, b - ded[1]);
           return [a, b];
         });
+        let kdWinner = -1;
+        if (kdRound[0] && !kdRound[1]) kdWinner = 1; else if (kdRound[1] && !kdRound[0]) kdWinner = 0;
+        else if (kdRound[0] && kdRound[1] && kdRound[0] !== kdRound[1]) kdWinner = kdRound[0] > kdRound[1] ? 1 : 0;
+        if (kdWinner >= 0) cards.forEach((c) => { c[kdWinner] = 10; c[1 - kdWinner] = Math.min(c[1 - kdWinner], 8); });
         cards.forEach((c) => { scoreDiff0 += c[0] - c[1]; });
-        roundCards.push({ round: r, cards, ded: ded.slice() });
-        ev.push({ type: 'round', round: r, cards, ded, judgeNames: JUDGE_NAMES, text: roundText(P, cards, r, ded), state: snap() });
+        roundCards.push({ round: r, cards, ded: ded.slice(), knockdown: kdWinner >= 0, kdCounts: kdRound.slice() });
+        ev.push({ type: 'round', round: r, cards, ded, knockdown: kdWinner >= 0, kdCounts: kdRound.slice(), judgeNames: JUDGE_NAMES, text: roundText(P, cards, r, ded) + (kdWinner >= 0 ? ` 🥊 Knockdown: ronda 10-8 para ${P[kdWinner].f.name}.` : ''), state: snap() });
       }
     }
 
@@ -740,7 +870,7 @@
     let result;
     if (ended) {
       const o = ended.outcome;
-      const method = o.kind === 'KO' ? 'KO' : o.kind === 'DQ' ? 'DQ' : o.kind === 'TKO_DOC' ? 'TKO médico' : 'TKO';
+      const method = o.kind === 'KO' ? (o.koByCount ? 'KO (cuenta de 10)' : 'KO') : o.kind === 'DQ' ? 'DQ' : o.kind === 'TKO_DOC' ? 'TKO médico' : 'TKO';
       result = { method, detail: o.kind, winner: o.winner, text: o.text, round: ended.round, slap: n, overtime };
     } else {
       const wins = sc.wins, a = sc.a, b = sc.b;
@@ -791,6 +921,8 @@
     if (I.lacMax >= 2) notes.push('Herida en labio/mejilla: limpieza, valorar sutura y profilaxis antitetánica.');
     days += [0, 0, 10, 30][I.cervMax];
     if (I.cervMax >= 2) notes.push('Estrés cervical significativo: valoración de columna cervical.');
+    if (p.handInj >= 1) { days += [0, 3, 10, 28][p.handInj]; notes.push(`${HAND_LBL[p.handInj]} por los impactos lanzados: reposo y valoración traumatológica de mano/muñeca.`); }
+    if (p.knockdowns > 0) { days += 14 * Math.min(p.knockdowns, 2); notes.push(`Sufrió ${p.knockdowns} knockdown${p.knockdowns === 1 ? '' : 's'}: protocolo de conmoción y revisión neurológica.`); }
     const stopped = result.detail === 'TKO_DOC' || result.detail === 'TKO_REC' || result.detail === 'KO' || result.detail === 'DQ';
     const received = p.slapsTaken > 0;
     if (result.winner !== i && stopped && result.detail !== 'DQ') days += 14;
@@ -805,7 +937,7 @@
       bruise: BRUISE[grade(p.tissue, [0.12, 0.5, 1.1])], swell: SWELL[grade(p.tissue * (0.8 + p.f.bodyFat / 100), [0.15, 0.6, 1.2])],
       lac: LAC[I.lacMax], eardrum: I.eardrum, tinnitus: I.tinnitus, tmj: ['Sin afectación', 'Sobrecarga leve de ATM', 'Subluxación/dolor de ATM', 'Sospecha de fractura mandibular'][I.tmj],
       dental: ['Sin daño dental', 'Posible astillado dental', 'Posible luxación/avulsión dental'][I.dental],
-      cerv: CERV[I.cervMax], inj: I, fouls: p.fouls,
+      cerv: CERV[I.cervMax], inj: I, fouls: p.fouls, handWear: Math.round(p.handWear), handInj: p.handInj, handInjLabel: HAND_LBL[p.handInj], knockdowns: p.knockdowns,
       face: { before: faceOf(p, true), after: faceOf(p, false) },
       sideDamage: Object.assign({}, p.sideDamage), sideInj: { L: Object.assign({}, p.sideInj.L), R: Object.assign({}, p.sideInj.R) },
       carry: { damage: p.damage, tisL: p.tis.izquierda, tisR: p.tis.derecha, earL: p.ear.izquierda, earR: p.ear.derecha, sideDmgL: p.sideDamage.L, sideDmgR: p.sideDamage.R },

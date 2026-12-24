@@ -177,5 +177,47 @@
     </div>`;
   }
 
-  return { impactMapSVG, concussionChartSVG, zonesFromSlap, zonesFromFight, heatCol, heatLbl };
+
+  /* v5.5: telemetría biomecánica en vivo (solo golpes ya completados) */
+  function telemetrySVG(sim, uptoN, names) {
+    const W = 640, H = 230, L = 44, R = 40, T = 18, B = 150;
+    const slaps = (sim && sim.events ? sim.events : []).filter((e) => e.type === 'slap' && (uptoN == null || e.n <= uptoN));
+    const total = Math.max(6, (sim && sim.rounds ? sim.rounds * 2 : 6) + ((sim && sim.events || []).some((e) => e.isOT) ? 2 : 0), ...slaps.map((e) => e.n));
+    const maxN = Math.max(5000, ...slaps.map((e) => e.report.force)) * 1.08;
+    const maxG = Math.max(60, ...slaps.map((e) => e.report.aLin)) * 1.08;
+    const x = (n) => L + (n - 0.5) * (W - L - R) / total;
+    const yN = (v) => B - clamp(v, 0, maxN) / maxN * (B - T);
+    const yG = (v) => B - clamp(v, 0, maxG) / maxG * (B - T);
+    const col = (i) => (i ? '#4d8dff' : '#ff4d5e');
+    const bw = Math.max(6, Math.min(22, (W - L - R) / total * 0.42));
+    let out = `<svg class="tele-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Telemetría biomecánica en vivo" data-points="${slaps.length}">`;
+    out += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${B - T}" fill="#0e1320" rx="6"/>`;
+    [0, 0.5, 1].forEach((f) => { const yy = B - f * (B - T); out += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#2a3350" stroke-width="1"/><text x="${L - 5}" y="${yy + 3}" text-anchor="end" font-size="9" fill="#9aa7bd">${fmt(maxN * f)}</text><text x="${W - R + 5}" y="${yy + 3}" font-size="9" fill="#c9b6ff">${fmt(maxG * f)}</text>`; });
+    const y35 = yG(35);
+    out += `<line class="tele-thr" x1="${L}" x2="${W - R}" y1="${y35}" y2="${y35}" stroke="#ff3b4a" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${W - R - 4}" y="${y35 - 4}" text-anchor="end" font-size="9" font-weight="700" fill="#ff6b78">umbral crítico ≈ 35 g</text>`;
+    slaps.forEach((e) => {
+      const cx = x(e.n), f = e.report.force, gg = e.report.aLin;
+      out += `<rect class="tele-bar" data-n="${e.n}" x="${cx - bw / 2}" y="${yN(f)}" width="${bw}" height="${B - yN(f)}" fill="${col(e.striker)}" opacity=".78" rx="2"><title>#${e.n} · ${esc(names ? names[e.striker] : '')} · ${fmt(f)} N</title></rect>`;
+      out += `<circle class="tele-g" data-n="${e.n}" cx="${cx}" cy="${yG(gg)}" r="4.2" fill="#fff" stroke="${gg >= 35 ? '#ff3b4a' : col(e.striker)}" stroke-width="2.2"><title>${fmt(gg, 1)} g</title></circle>`;
+      out += `<text x="${cx}" y="${B + 12}" text-anchor="middle" font-size="9" fill="#9aa7bd">${e.isOT ? 'OT' : e.n}</text>`;
+      const marks = [];
+      if (e.knockdown) marks.push('KD');
+      if (e.review || (e.fouls && e.fouls.length) || e.flinch) marks.push('FL');
+      if (e.outcome && e.outcome.kind !== 'continue') marks.push(e.outcome.kind === 'DQ' ? 'DQ' : e.outcome.kind === 'KO' ? 'KO' : 'TKO');
+      if (marks.length) out += `<text class="tele-mark" x="${cx}" y="${T - 6}" text-anchor="middle" font-size="9" font-weight="800" fill="${marks.includes('KO') || marks.includes('TKO') ? '#ff6b78' : '#ffd166'}">${marks.join('·')}</text>`;
+    });
+    // curvas de vitalidad
+    const VT = B + 20, VB = H - 8;
+    const yV = (v) => VB - clamp(v, 0, 100) / 100 * (VB - VT);
+    out += `<line x1="${L}" x2="${W - R}" y1="${VB}" y2="${VB}" stroke="#2a3350"/>`;
+    [0, 1].forEach((i) => {
+      const pts = [[L, yV(100 - ((sim.init && sim.init[i] && sim.init[i].damage) || 0))]];
+      slaps.forEach((e) => { if (e.state && e.state.dmg) pts.push([x(e.n), yV(100 - e.state.dmg[i])]); });
+      out += `<polyline class="tele-vit" data-side="${i}" points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${col(i)}" stroke-width="2"/>`;
+    });
+    out += `<text x="${L}" y="${VT - 2}" font-size="9" fill="#9aa7bd">Vitalidad (%)</text>`;
+    out += `</svg>`;
+    return out;
+  }
+  return { telemetrySVG, impactMapSVG, concussionChartSVG, zonesFromSlap, zonesFromFight, heatCol, heatLbl };
 });
