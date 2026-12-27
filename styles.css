@@ -904,3 +904,13 @@ select{max-width:100%;text-overflow:ellipsis}
 .hbadge.is-eye{background:rgba(168,85,247,.18);color:#d8b4fe;border-color:rgba(192,132,252,.45)}
 .groggy-pill{background:rgba(255,180,50,.16);color:#ffd166;border:1px solid rgba(255,209,102,.45);padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:700}
 .weak-pill{background:rgba(255,77,94,.18);color:#ff8a95;border:1px solid rgba(255,77,94,.5);padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:700}
+
+/* v5.7 */
+.neck-ind{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:.78rem}
+.neck-bar{flex:1;height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden}
+.neck-bar i{display:block;height:100%;width:100%;background:#2ecc71;transition:width .35s ease,background .35s ease}
+.hbadge.is-adr{background:rgba(250,204,21,.20);color:#fde047;border-color:rgba(250,204,21,.6);box-shadow:0 0 8px rgba(250,204,21,.18)}
+.windup-pill{background:rgba(99,179,237,.15);color:#93c5fd;border:1px solid rgba(147,197,253,.4);padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:700}
+.adr-pill{background:rgba(250,204,21,.20);color:#fde047;border:1px solid rgba(250,204,21,.6);padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:800}
+.prep-pill.is-towel{background:linear-gradient(135deg,#f8fafc,#cbd5e1);color:#0f172a;border:2px solid #94a3b8}
+.log li.corner-stop{border-left:3px solid #e2e8f0;background:rgba(226,232,240,.08)}

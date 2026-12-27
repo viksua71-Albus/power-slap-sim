@@ -95,11 +95,12 @@ with sync_playwright() as p:
     page.wait_for_selector('#btn-start')
     # Fill both slots with strong/balanced fighters so slap #1 triggers #doc without LOC!
     check_seed = page.evaluate('''() => {
-      const a = { name: 'Víctor Martillo', sex: 'M', age: 30, weight: 104, height: 189, dom: 'D', exp: 5 };
-      const b = { name: 'Raúl Zurdo', sex: 'M', age: 28, weight: 99, height: 185, dom: 'I', exp: 5 };
+      const L = window.PCareer.list();
+      const a = L.find(x => x.data.name === 'Víctor Martillo').data;
+      const b = L.find(x => x.data.name === 'Raúl Zurdo').data;
       for (let seed = 1; seed < 400; seed++) {
         const s = window.PSim.simulateFight(a, b, { rounds: 3, seed });
-        const sl = s.events.find(e => e.type === 'slap');
+        const sl = s.events[1] && s.events[1].type === 'slap' ? s.events[1] : null;
         if (sl && sl.check && !sl.report.symptoms.loc && sl.recov && sl.recov.end >= 8) return seed;
       }
       return 7;
@@ -145,7 +146,8 @@ with sync_playwright() as p:
     page.click('#speed-seg [data-speed="4"]')
     page.wait_for_function('''() => {
       const rep = document.querySelector('#report');
-      return rep && !rep.innerHTML.includes('En curso') && (rep.innerHTML.includes('Puede continuar') || rep.innerHTML.includes('Detiene el combate'));
+      const lm = document.querySelector('#log li.slap .slap-meta')?.textContent || '';
+      return rep && !rep.innerHTML.includes('En curso') && !lm.includes('evaluación en curso') && (rep.innerHTML.includes('Puede continuar') || rep.innerHTML.includes('Detiene el combate'));
     }''', timeout=15000)
     post_state = page.evaluate('''() => {
       const repHtml = document.querySelector('#report').innerHTML;

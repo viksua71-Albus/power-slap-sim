@@ -368,6 +368,7 @@
       <div class="blabel"><span>Riesgo de conmoción acumulado</span><b id="bur${i}">0 %</b></div><div class="bar"><i id="burb${i}" style="width:0;background:#f1c40f"></i></div>
       <div class="hand-ind" id="hand${i}"><span id="handl${i}">✋ Mano ${f.dom === 'I' ? 'I' : 'D'}</span><span class="hand-bar"><i id="handb${i}"></i></span><b id="handt${i}">0 %</b></div>
       <div class="chin-ind" id="chin${i}"><span>🦴 Mandíbula</span><span class="chin-bar"><i id="chinb${i}"></i></span><b id="chint${i}">100 %</b></div>
+      <div class="neck-ind" id="neck${i}"><span>🔩 Cuello</span><span class="neck-bar"><i id="neckb${i}"></i></span><b id="neckt${i}">100 %</b></div>
       <div class="hud-badges" id="badges${i}"></div>
       <div class="blabel"><span id="inf${i}">Golpes recibidos: 0</span><span>${sim.init && sim.init[i] && sim.init[i].damage ? 'daño previo ' + fmt(sim.init[i].damage) + ' %' : ''}</span></div></div>`).join('');
   }
@@ -393,10 +394,15 @@
       const cb = g('chinb' + i), ct = g('chint' + i);
       if (cb) { cb.style.width = ci + '%'; cb.style.background = ci < 40 ? '#ff3b4a' : ci < 65 ? '#f1c40f' : '#2ecc71'; }
       if (ct) ct.textContent = fmt(ci) + ' %' + (ci < 40 ? ' ⚠ frágil' : ci < 65 ? ' · tocada' : '');
+      const ns = state.neck ? clamp(state.neck[i], 0, 100) : 100;
+      const nb = g('neckb' + i), nt = g('neckt' + i);
+      if (nb) { nb.style.width = ns + '%'; nb.style.background = ns < 40 ? '#ff3b4a' : ns < 65 ? '#f1c40f' : '#2ecc71'; }
+      if (nt) nt.textContent = fmt(ns) + ' %' + (ns < 40 ? ' ⚠ al límite' : ns < 65 ? ' · fatigado' : '');
       const bg = g('badges' + i);
       if (bg) {
         const pills = [];
         const hideGroggy = ho.hideGroggyFor === i;
+        if (!hideGroggy && state.adrenaline && state.adrenaline[i]) pills.push('<span class="hbadge is-adr">⚡ ADRENALINA</span>');
         if (!hideGroggy && state.groggy && state.groggy[i]) pills.push('<span class="hbadge is-groggy">😵 Groggy (recup. al límite)</span>');
         if (state.weakHand && state.weakHand[i]) pills.push('<span class="hbadge is-weak">🩹 MANO DÉBIL</span>');
         const eyeM = state.eyeSw && state.eyeSw[i] ? Math.max(state.eyeSw[i].L || 0, state.eyeSw[i].R || 0) : 0;
@@ -433,7 +439,7 @@
     if (!ev || !ev.tactic) { el.classList.add('hidden'); return; }
     const S = sim.fighters[ev.striker], t = ev.tactic, cr = ev.crowd;
     el.classList.remove('hidden');
-    el.innerHTML = `<span class="tac-pill tac-${t.id}">${t.icon} <b>${esc(t.label)}</b> · ${esc(S.name)}: ${esc(t.reason)}</span>${ev.strikerGroggy ? `<span class="groggy-pill">😵 Groggy (−${ev.strikerGroggy.penPct} % pot.)</span>` : ''}${ev.weakHand ? `<span class="weak-pill">🩹 MANO DÉBIL (${ev.strikerHand} · −22 % pot.)</span>` : ''}${ev.aim ? `<span class="aim-pill">${ev.aim.icon} ${esc(ev.aim.label)}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} ${esc(sim.fighters[ev.receiver].name)}: ${esc(ev.stance.label)}</span>` : ''}${cr ? `<span class="crowd-pill">${cr.icon} ${esc(cr.label)}</span>` : ''}`;
+    el.innerHTML = `<span class="tac-pill tac-${t.id}">${t.icon} <b>${esc(t.label)}</b> · ${esc(S.name)}: ${esc(t.reason)}</span>${ev.windup ? `<span class="windup-pill">✋ ${esc(ev.windup.label)}</span>` : ''}${ev.strikerAdrenaline ? `<span class="adr-pill">⚡ ADRENALINA (+${ev.strikerAdrenaline.boostPct} % pot.)</span>` : ''}${ev.strikerGroggy ? `<span class="groggy-pill">😵 Groggy (−${ev.strikerGroggy.penPct} % pot.)</span>` : ''}${ev.weakHand ? `<span class="weak-pill">🩹 MANO DÉBIL (${ev.strikerHand} · −22 % pot.)</span>` : ''}${ev.aim ? `<span class="aim-pill">${ev.aim.icon} ${esc(ev.aim.label)}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} ${esc(sim.fighters[ev.receiver].name)}: ${esc(ev.stance.label)}</span>` : ''}${cr ? `<span class="crowd-pill">${cr.icon} ${esc(cr.label)}</span>` : ''}`;
   }
   function narr(t) { $('#narr').innerHTML = t; }
   function pop(worldX, worldY, text, color) {
@@ -466,7 +472,7 @@
     const sym = (on, txt, mid) => `<span class="sym ${on ? 'on' : ''} ${on && mid ? 'mid' : ''}">${on ? '⚠ ' : '✓ '}${txt}</span>`;
     const ck = ev.check;
     $('#report').innerHTML = `<h2>🩺 Informe médico <span>· cachetada ${ev.n}/${ev.totalSlaps}</span></h2>
-      <div class="rhead"><div class="t">Receptor: ${esc(R.name)}</div><div class="s">Golpeó ${esc(S.name)} · ronda ${ev.round} · ${ev.loc} (${ev.side}) · preparación ${ev.setup} s${ev.tactic ? ` · <span class="tac-inline tac-${ev.tactic.id}">${ev.tactic.icon} ${esc(ev.tactic.label)}</span>` : ''}</div>
+      <div class="rhead"><div class="t">Receptor: ${esc(R.name)}</div><div class="s">Golpeó ${esc(S.name)} · ronda ${ev.round} · ${ev.loc} (${ev.side}) · ${ev.windup ? `✋ ${esc(ev.windup.label)} · ` : ''}prep. ${ev.setup} s${ev.tactic ? ` · <span class="tac-inline tac-${ev.tactic.id}">${ev.tactic.icon} ${esc(ev.tactic.label)}</span>` : ''}${ev.strikerAdrenaline ? ` · <span class="adr-pill">⚡ ADRENALINA (+${ev.strikerAdrenaline.boostPct} %)</span>` : ''}</div>
         ${ev.aim || ev.stance ? `<div class="s aim-line">${ev.aim ? `<span class="aim-pill">${ev.aim.icon} Puntería: <b>${esc(ev.aim.label)}</b> (${esc(ev.aim.desc)})</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} Postura de ${esc(R.name)}: <b>${esc(ev.stance.label)}</b> (${esc(ev.stance.desc)})</span>` : ''}</div>` : ''}</div>
       ${VIS ? `<div class="sec"><h3>🎯 Mapa de impacto</h3>${VIS.impactMapSVG(VIS.zonesFromSlap(ev), { compact: true, title: 'Mapa de impacto de la cachetada' })}</div>` : ''}
       <div class="sec" style="margin-top:4px"><div class="blabel"><span>Riesgo de conmoción</span><b class="lv${lvl(r.concRisk, [20, 45, 70])}">${fmt(r.concRisk)} %</b></div>
@@ -488,7 +494,8 @@
         <div>Inflamación (${ev.side})</div><div class="lv${r.swell}">${r.swellTxt}</div>
         <div>Laceración labio/mejilla</div><div class="lv${r.lac}">${r.lacTxt}</div>
         <div>Oído · riesgo de perforación</div><div class="lv${r.eardrum ? 3 : 0}">${fmt(r.earRisk, 1)} % ${r.eardrum ? '· ⚠ sospecha de perforación timpánica' : '· sin lesión'}</div>
-        <div>Zumbido (acúfenos)</div><div class="lv${r.tinnitus ? 1 : 0}">${r.tinnitus ? 'Transitorio' : 'No'}</div></div></div>
+        <div>Zumbido (acúfenos)</div><div class="lv${r.tinnitus ? 1 : 0}">${r.tinnitus ? 'Transitorio' : 'No'}</div>
+        <div>👂 Equilibrio vestibular</div><div class="lv${r.vestibularHit ? 3 : 0}">${r.vestibularHit ? '⚠ Vértigo vestibular agudo (impacto en oído)' : 'Estable'}</div></div></div>
       <div class="sec"><h3>Mandíbula / ATM y dientes</h3><div class="kv">
         <div>Riesgo de lesión de ATM</div><div class="lv${lvl(r.tmjRisk, [20, 45, 70])}">${fmt(r.tmjRisk)} %</div>
         <div>🦴 Integridad de mandíbula</div><div class="lv${r.chinIntegrity < 40 ? 3 : r.chinIntegrity < 65 ? 2 : 0}">${r.chinBefore != null ? r.chinBefore + ' % → ' : ''}${r.chinIntegrity != null ? r.chinIntegrity + ' %' : '100 %'}${r.chinIntegrity < 40 ? ' · ⚠ umbral KO reducido' : r.chinIntegrity < 65 ? ' · debilitada' : ''}</div>
@@ -496,11 +503,11 @@
         <div>Mandíbula / ATM</div><div class="lv${r.tmj}">${['Sin afectación', 'Sobrecarga leve', 'Subluxación / dolor', 'Sospecha de fractura (' + fmt(r.fractRisk, 1) + ' %)'][r.tmj]}</div>
         <div>Riesgo dental</div><div class="lv${lvl(r.dentalRisk, [15, 35, 60])}">${fmt(r.dentalRisk)} %</div>
         <div>Dientes</div><div class="lv${r.dental ? 2 : 0}">${['Sin daño', 'Posible astillado', 'Posible luxación / pérdida'][r.dental]}</div></div></div>
-      <div class="sec"><h3>Columna cervical</h3><div class="kv"><div>Estrés cervical</div><div class="lv${r.cerv}">${r.cervTxt}</div></div></div>
+      <div class="sec"><h3>Columna cervical</h3><div class="kv"><div>🔩 Estabilidad de cuello</div><div class="lv${(r.neckStability != null ? r.neckStability : 100) < 40 ? 3 : (r.neckStability != null ? r.neckStability : 100) < 65 ? 2 : 0}">${r.neckBefore != null ? r.neckBefore + ' % → ' : ''}${r.neckStability != null ? r.neckStability + ' %' : '100 %'}${(r.neckStability != null ? r.neckStability : 100) < 40 ? ' · ⚠ cuello fatigado (+rad/s²)' : (r.neckStability != null ? r.neckStability : 100) < 65 ? ' · debilitado' : ''}</div><div>Estrés cervical</div><div class="lv${r.cerv}">${r.cervTxt}</div></div></div>
       <div class="sec"><h3>Daño acumulado y recuperación</h3>
         <div class="blabel"><span>Daño de este golpe: +${fmt(r.dmgInc, 1)}</span><b>${fmt(r.dmg)} / 100</b></div>
         <div class="mini"><i style="width:${clamp(r.dmg, 0, 100)}%;background:${colFor(r.dmg)}"></i></div>
-        <div class="kv"><div>Recuperación en el ring</div>${!recDone && !s.loc ? '<div class="doc-pend">⏳ En curso (ventana de 60 s)…</div>' : `<div class="lv${r.ringRec > 60 ? 3 : r.ringRec > 42 ? 2 : r.ringRec > 18 ? 1 : 0}">${s.loc ? 'No se recupera (inconsciente)' : r.ringRec > 60 ? 'No se recupera en 60 s' : '≈ ' + r.ringRec + ' s de los 60 s' + (r.ringRec > 42 ? ' · 😵 al límite (Groggy en su turno)' : '')}</div>`}${recDone && ev.receiverGroggy ? `<div>Estado para su turno</div><div class="lv2">😵 Groggy (−${ev.receiverGroggy.penPct} % pot. · ${esc(ev.receiverGroggy.reason)})</div>` : ''}
+        <div class="kv"><div>Recuperación en el ring</div>${!recDone && !s.loc ? '<div class="doc-pend">⏳ En curso (ventana de 60 s)…</div>' : `<div class="lv${r.ringRec > 60 ? 3 : r.ringRec > 42 ? 2 : r.ringRec > 18 ? 1 : 0}">${s.loc ? 'No se recupera (inconsciente)' : r.ringRec > 60 ? 'No se recupera en 60 s' : '≈ ' + r.ringRec + ' s de los 60 s' + (r.ringRec > 42 ? ' · 😵 al límite (Groggy en su turno)' : '')}</div>`}${recDone && ev.receiverGroggy ? `<div>Estado para su turno</div><div class="lv2">😵 Groggy (−${ev.receiverGroggy.penPct} % pot. · ${esc(ev.receiverGroggy.reason)})</div>` : ''}${recDone && ev.receiverAdrenaline ? `<div>Descarga de adrenalina</div><div class="lv1">⚡ ADRENALINA (+${ev.receiverAdrenaline.boostPct} % pot. próximo golpe · ${esc(ev.receiverAdrenaline.reason)})</div>` : ''}
         <div>Resolución clínica estimada</div><div>${timeTxt(r.clinDays)}</div></div></div>
       ${ev.review ? `<div class="sec" id="rep-review-sec"><h3>📺 Revisión arbitral</h3>${revDone ? `<p class="rev-verdict rev-${ev.review.verdict}" style="margin:6px 0 0"><b>${esc(ev.review.text)}</b><br><span class="muted">Posible ${esc(ev.review.suspected)}</span></p>` : `<p class="doc-pend" style="margin:6px 0 0">📺 Revisión arbitral en curso · analizando ${esc(ev.review.suspected)}…</p>`}</div>` : ''}
       ${ev.knockdown ? `<div class="sec" id="rep-kd-sec"><h3>🥊 Knockdown · cuenta de protección</h3>${kdDone ? `<p style="margin:6px 0 0"><b>${ev.knockdown.koByCount ? '⛔ No se levanta al llegar a 10: KO (cuenta de 10)' : `✅ Se levanta en el ${ev.knockdown.countTo}: sigue el combate (ronda 10-8 para el golpeador) y chequeo médico obligatorio`}</b></p>` : '<p class="doc-pend" style="margin:6px 0 0">⏳ Cuenta de protección en curso… el resultado se conocerá al terminar la cuenta.</p>'}</div>` : ''}
@@ -665,10 +672,24 @@
       await playSlap(ev); if (run !== runId) return;
     } else if (ev.type === 'round') {
       roundsDone.push(ev); renderScorebar(`Fin de la ronda ${ev.round}`);
+      if (ev.state) updateHud(ev.state, null);
       addLog(`📝 ${esc(ev.text)}`, 'sys');
       narr(`📝 Los jueces entregan las tarjetas. ${esc(ev.text)}`);
       hideTimer(); hideDoc();
       await gameWait(4); if (run !== runId) return;
+    } else if (ev.type === 'corner_stop') {
+      if (ev.state) updateHud(ev.state, null);
+      renderScorebar('🏳️ Parada de esquina');
+      addLog(esc(ev.text), 'sys corner-stop');
+      narr(`<b>${esc(ev.text)}</b>`);
+      const povC = $('#prep-ov');
+      if (!skipping && povC) {
+        povC.innerHTML = `<span class="prep-pill is-towel">🏳️ ¡TIRAN LA TOALLA! · Parada de esquina</span>`;
+        povC.classList.remove('hidden');
+        if (AUD.bell) AUD.bell();
+        await gameWait(2.2); if (run !== runId) { povC.classList.add('hidden'); return; }
+        povC.classList.add('hidden');
+      } else { await gameWait(1.2); if (run !== runId) return; }
     } else if (ev.type === 'end') {
       await endFight(ev); if (run !== runId) return;
     }
@@ -704,10 +725,14 @@
     // Protocolo oficial visual de golpeo en vivo (✋ PREPARA… → 💥 ¡SLAP!)
     const pov = $('#prep-ov');
     if (!skipping && pov) {
-      pov.innerHTML = `<span class="prep-pill is-prep">✋ PREPARA…</span>`;
-      pov.classList.remove('hidden');
-      await sleep(Math.round(360 / Math.max(1, speed)));
-      if (run !== runId) { pov.classList.add('hidden'); return; }
+      const wc = ev.windup ? ev.windup.count : 2;
+      for (let wi = 1; wi <= wc; wi++) {
+        const tag = wc === 1 ? '✋ AMAGO 1 (SECO)…' : (wi === 3 ? '✋ AMAGO 3 (IMPULSO)…' : `✋ AMAGO ${wi}…`);
+        pov.innerHTML = `<span class="prep-pill is-prep">${tag}</span>`;
+        pov.classList.remove('hidden');
+        await sleep(Math.round((wc === 1 ? 260 : 210) / Math.max(1, speed)));
+        if (run !== runId) { pov.classList.add('hidden'); return; }
+      }
       pov.innerHTML = `<span class="prep-pill is-slap">💥 ¡SLAP!</span>`;
       setTimeout(() => { if (run === runId) pov.classList.add('hidden'); }, Math.round(320 / Math.max(1, speed)));
     }
@@ -732,7 +757,10 @@
     const foulHtml = ev.fouls.length && !reviewFoulHidden ? `<small class="foul-log">${ev.fouls.map((f) => esc(f.text)).join(' ')}</small>` : '';
     const aimTag = `${ev.aim ? ` · ${ev.aim.icon} ${esc(ev.aim.label)}` : ''}${ev.stance ? ` · ${ev.stance.icon} ${esc(ev.stance.label)}` : ''}`;
     const commLine = ev.commentary ? `<br><span class="comm-txt">${ev.crowd ? ev.crowd.icon + ' ' : ''}${esc(ev.commentary)}</span>` : '';
-    const baseMeta = `${esc(ev.headline)}${tacTag}${aimTag} · daño +${fmt(r.dmgInc, 1)}${r.lac ? ' · laceración' : ''}${r.eardrum ? ' · tímpano' : ''}${r.fracture ? ' · posible fractura' : ''}`;
+    const windTag = ev.windup ? ` · ✋ ${esc(ev.windup.short)}` : '';
+    const adrTag = ev.strikerAdrenaline ? ` · ⚡ Adrenalina (+${ev.strikerAdrenaline.boostPct} %)` : '';
+    const vestTag = r.vestibularHit ? ' · 👂 vértigo vestibular' : '';
+    const baseMeta = `${esc(ev.headline)}${tacTag}${windTag}${adrTag}${aimTag} · daño +${fmt(r.dmgInc, 1)}${vestTag}${r.lac ? ' · laceración' : ''}${r.eardrum ? ' · tímpano' : ''}${r.fracture ? ' · posible fractura' : ''}`;
     const recMeta = !livePending && ev.recov && ev.recov.readyAt != null ? ' · recuperación ' + ev.recov.readyAt + ' s' : (livePending ? ' · ⏳ evaluación en curso…' : '');
     const logLi = addLog(`<b>${ev.isOT ? '⚡ OT' : 'R' + ev.round} · #${ev.n}</b> ${esc(ev.text)}${c}<small class="slap-meta">${baseMeta}${recMeta}</small>${foulHtml}${ev.commentary ? `<small class="comm-log">${ev.crowd ? ev.crowd.icon + ' ' : ''}${esc(ev.commentary)}</small>` : ''}`, 'slap ' + (si ? 'b' : 'a'), ev);
     narr(`💥 ${esc(ev.text)}${ev.fouls.length && !reviewFoulHidden ? `<br><span class="foul-narr">${ev.fouls.map((f) => esc(f.text)).join(' ')}</span>` : ''}${commLine}<br><span class="muted">${esc(ev.headline)}</span>`);
@@ -867,10 +895,11 @@
         if (sm) {
           const recTxt = rc.readyAt != null ? ` · recuperación ${rc.readyAt} s` : (rc.result === 'tko' ? ` · no se recupera (${winSec} s)` : '');
           const grTxt = ev.receiverGroggy ? ` · 😵 Groggy (−${ev.receiverGroggy.penPct} % pot.)` : '';
+          const adrRecTxt = ev.receiverAdrenaline ? ` · ⚡ Adrenalina activada (+${ev.receiverAdrenaline.boostPct} %)` : '';
           const whTxt = ev.handSwitch ? ` · 🩹 cambio forzado a mano ${ev.hand.activeHand}` : '';
           const ckTxt = ev.check ? (ev.check.stop ? ' · médico: parada (TKO)' : ' · médico: apto') : '';
           const kdTxt = ev.knockdown && ev.knockdown.rose ? ` · 🥊 knockdown (se levanta en el ${ev.knockdown.countTo})` : '';
-          sm.innerHTML = `${baseMeta}${recTxt}${grTxt}${whTxt}${ckTxt}${kdTxt}`;
+          sm.innerHTML = `${baseMeta}${recTxt}${grTxt}${adrRecTxt}${whTxt}${ckTxt}${kdTxt}`;
         }
       }
     }
@@ -925,7 +954,7 @@
     const my = runId;
     try {
       let ev = sim.events[idx++]; await playEvent(ev);
-      while (my === runId && idx < sim.events.length && (sim.events[idx].type === 'round' || sim.events[idx].type === 'end')) { ev = sim.events[idx++]; await playEvent(ev); }
+      while (my === runId && idx < sim.events.length && (sim.events[idx].type === 'round' || sim.events[idx].type === 'corner_stop' || sim.events[idx].type === 'end')) { ev = sim.events[idx++]; await playEvent(ev); }
     } catch (e) { console.error(e); }
     if (my === runId) { busy = false; setButtons(); }
   }
@@ -1114,6 +1143,8 @@
           <div>Mandíbula / ATM</div><div>${s.tmj}</div><div>Dientes</div><div>${s.dental}</div>
           <div>Cervicales</div><div>${s.cerv}</div>
           <div>🦴 Integridad de mandíbula</div><div class="lv${(s.chinIntegrity != null ? s.chinIntegrity : 100) < 40 ? 3 : (s.chinIntegrity != null ? s.chinIntegrity : 100) < 65 ? 2 : 0}">${s.chinIntegrity != null ? s.chinIntegrity : 100} %</div>
+          <div>🔩 Estabilidad de cuello</div><div class="lv${(s.neckStability != null ? s.neckStability : 100) < 40 ? 3 : (s.neckStability != null ? s.neckStability : 100) < 65 ? 2 : 0}">${s.neckStability != null ? s.neckStability : 100} %</div>
+          <div>👂 Impactos vestibulares</div><div class="lv${s.vestibularHits ? 2 : 0}">${s.vestibularHits || 0}${s.cornerStopped ? ' · 🏳️ Parada de esquina' : ''}</div>
           <div>👁 Inflamación ocular máx.</div><div class="lv${Math.max(s.eyeSwellingL || 0, s.eyeSwellingR || 0) >= 85 ? 3 : Math.max(s.eyeSwellingL || 0, s.eyeSwellingR || 0) >= 55 ? 2 : 0}">Izq. ${s.eyeSwellingL || 0} % · Der. ${s.eyeSwellingR || 0} %</div>
           <div>✋ Mano/muñeca del golpeador</div><div class="lv${s.weakHandForced ? 3 : (s.handInj || 0)}">${s.weakHandForced ? '🩹 Cambio forzado a mano débil (' + s.activeHand + ')' : esc(s.handInjLabel || 'Sin molestias')} · desgaste ${s.handWear || 0} %</div>
           <div>Knockdowns sufridos</div><div class="lv${s.knockdowns ? 2 : 0}">${s.knockdowns || 0}</div></div></div>

@@ -19,7 +19,7 @@ Repositorio **público** → Settings → Pages → «Deploy from a branch» →
 
 > Aviso: simulación de entretenimiento. Los valores médicos son aproximados y **no son consejo médico**.
 
-## Novedades v5.6
+## Novedades v5.7
 - **Knockdown con cuenta de protección de 10 s:** caída parcial a la lona, cuenta visible del árbitro con pitidos; si se levanta, ronda 10-8 y chequeo médico obligatorio; si no, KO (cuenta de 10). Sin spoilers en `#report`/`#log` hasta que termina la cuenta.
 - **Desgaste real de mano y brazo del golpeador (`handWear`)** proporcional a los Newtons, con pérdida de potencia y riesgo de sobrecarga de muñeca/mano visible en HUD, informe y parte final.
 - **Puntería y postura automáticas:** 🎯 Mandíbula / 🎯 Pómulo-Mejilla y 🛡 Cuello tenso / ↩ Ceder giro, mostradas en la arena, informe y registro.
@@ -104,3 +104,10 @@ Archivos nuevos: `bulk.js`, `tests/headless-v32.py`.
 - **Cambio forzado a mano no dominante (`🩹 MANO DÉBIL`):** lesión aguda de mano en combate que fuerza el cambio de mano (−22 % potencia, mayor riesgo de Clubbing e impacto en el lado contrario de la cara).
 - **Inflamación progresiva del ojo (*Eye Swelling*, 0–100 %):** cierre visual progresivo en `faces.js`, penalización de puntería (≥ 55 %) y TKO médico por visión obstruida (≥ 85 %) respetando el protocolo sin spoilers.
 - **Combates titulares a 5 rondas:** toggle `🏆 Combate titular (5 rondas)` en la pestaña Combate (y automático en Gran Final / Defensa del Cinturón) con tarjetas `R1..R5` (+ `⚡ OT`) y telemetría adaptada.
+
+## Novedades v5.7
+- **Regla oficial de amagos (*Wind-up* de 1, 2 o 3):** 1 amago seco sorprende y aumenta el riesgo de *Flinching*; 3 amagos aportan un extra real de velocidad/potencia (+5 %) telegrafiando mejor el ritmo.
+- **Fatiga real de cuello (*Neck Stability*, 100 % → 0 %):** indicador `🔩 Cuello` en el HUD; al bajar la estabilidad pierde eficacia *Cuello tenso*, sube la aceleración rotacional (`rad/s²`) y crece el riesgo de esguince cervical.
+- **Impacto en oído y equilibrio vestibular (*Equilibrium Hit*):** los golpes al oído/mandíbula trasera pueden provocar vértigo vestibular agudo, fallo en equilibrio tándem en `#doc` (sin spoilers), Knockdown por pérdida de equilibrio o TKO médico vestibular sin pérdida de conciencia.
+- **Descarga de adrenalina al límite (`⚡ ADRENALINA`):** sobrevivir a un Knockdown o ronda 10-8 en estado crítico puede disparar +8–12 % de potencia en el siguiente golpe, a costa de mayor exposición defensiva si vuelve a encajar.
+- **Parada de esquina / Tirar la toalla (`🏳️ TKO (Parada de esquina)`):** entre rondas, ante castigo severo multi-sistema y desventaja clara en tarjetas, la esquina puede detener el combate para evitar lesiones neurológicas graves.

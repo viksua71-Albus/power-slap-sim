@@ -177,9 +177,12 @@
       sideInj: { L: { swelling: 0, bruise: 0, cut: 0, jaw: 0 }, R: { swelling: 0, bruise: 0, cut: 0, jaw: 0 } },
       slapsThrown: 0, slapsTaken: 0, hist: [], handWear: 0, handInj: 0, knockdowns: 0,
       chinIntegrity: clamp(100 - n0(init.damage, 90) * 0.35, 25, 100),
+      neckStability: clamp(100 - n0(init.damage, 90) * 0.28, 30, 100),
       groggy: false, groggyPen: 0, groggyReason: '',
+      adrenaline: null, adrenalineExposed: false,
       activeHand: f.dom, weakHandForced: false, weakHandRound: null,
       eyeSwellingL: n0(init.eyeSwL, 100), eyeSwellingR: n0(init.eyeSwR, 100),
+      vestibularHits: 0, cornerStopped: false,
       inj: { lacSide: null, lacLoc: null, tmjSide: null, lacMax: 0, eardrum: false, tinnitus: 0, tmj: 0, fracture: false, dental: 0, cervMax: 0, cervHits: 0, disorient: 0, balance: 0, loc: false, fencing: false, concEvents: 0, facial: { cheekSwell: 0, eyeShut: 0, splitLip: 0, noseBleed: 0, jawBruise: 0, side: 'izquierda' } },
       maxF: 0, maxG: 0, maxAlpha: 0, sumF: 0, maxRisk: 0
     };
@@ -197,11 +200,19 @@
   // Informe médico de una cachetada
   function medical(S, R, ph, o, rng) {
     const loc = o.loc;
-    const ceff = ph.ceff;
+    const expF = o.adrenalineExposed ? 1.11 : 1.0;
+    const ceff = ph.ceff * expF;
     const s = ceff + 0.12 * rng.normal();   // latente de gravedad (comparte ruido entre síntomas)
     const concRisk = 100 * logistic(5 * (ceff - 1.0));
     const locRisk = 100 * (1 - Phi((1.20 - ceff) / 0.12));
-    const disorient = s > 0.72, balance = s > 0.88, loc_ = s > 1.20;
+    // v5.7: Impacto en oído y equilibrio vestibular (Equilibrium Hit)
+    const vestProb = loc.id === 'oido' ? clamp(0.28 + 0.34 * ceff + (ph.F - 2400) / 9000, 0.18, 0.82)
+      : (loc.id === 'mandibula' && ph.alpha >= 2600) ? clamp(0.06 + (ph.alpha - 2600) / 14000, 0.04, 0.24) : 0;
+    const vestibularHit = !!(vestProb > 0 && rng.chance(vestProb));
+    if (vestibularHit) R.vestibularHits++;
+    const disorient = s > 0.72 || (vestibularHit && rng.chance(0.55));
+    const balance = s > 0.88 || vestibularHit;
+    const loc_ = s > 1.20;
     const fencing = loc_ && rng.chance(clamp(0.45 + 0.4 * (s - 1.2), 0.3, 0.9));
 
     // Tejidos blandos (acumulativos)
@@ -229,8 +240,15 @@
     const dentalRisk = clamp(tmjRisk * 0.55 * (loc.id === 'boca' ? 1.6 : loc.id === 'mandibula' ? 1.1 : 0.6), 0, 95);
     const dental = rng.chance(dentalRisk / 100) ? (rng.chance(0.25) ? 2 : 1) : 0;
 
+    // v5.7: Fatiga real de cuello (Neck Stability, 100% -> 0%) y riesgo de esguince cervical
+    const neckBefore = R.neckStability == null ? 100 : R.neckStability;
+    const neckCircF = clamp(42 / Math.max(32, R.f.neck || 40), 0.78, 1.28);
+    const tenseTax = o.stance && o.stance.id === 'tense' ? 1.28 : 0.92;
+    const neckLoss = clamp((ph.alpha / 145 + ph.aLin * 0.18) * neckCircF * tenseTax, 3, 32);
+    R.neckStability = clamp(neckBefore - neckLoss, 0, 100);
+    const neckFatigueMult = 1 + (100 - R.neckStability) / 140;
     // Columna cervical
-    const cervRatio = (ph.aLin / 52) * (0.5 + 0.5 * ph.alpha / 3100) / (R.d.neckStr * (0.85 + 0.15 * o.brace)) * (1 + 0.3 * R.damage / 100);
+    const cervRatio = (ph.aLin / 52) * (0.5 + 0.5 * ph.alpha / 3100) / (R.d.neckStr * (0.85 + 0.15 * o.brace)) * (1 + 0.3 * R.damage / 100) * neckFatigueMult;
     const cerv = grade(cervRatio, [0.55, 1.2, 1.9]);
 
     // v5.6: Degradación real de mandíbula (Chin Integrity, 100% -> 0%)
@@ -298,6 +316,8 @@
       cerv, cervRatio,
       dmgInc, dmg: R.damage, ringRec, clinDays, sev: s, tissue: R.tissue,
       chinBefore: Math.round(chinBefore), chinIntegrity: Math.round(R.chinIntegrity), chinLoss: Math.round(chinLoss),
+      neckBefore: Math.round(neckBefore), neckStability: Math.round(R.neckStability), neckLoss: Math.round(neckLoss),
+      vestibularHit: !!vestibularHit,
       eyeSwellingL: Math.round(R.eyeSwellingL), eyeSwellingR: Math.round(R.eyeSwellingR), eyeSwellingSide: Math.round(R[eyeKey]),
       bruiseTxt: BRUISE[bruise], swellTxt: SWELL[swell], lacTxt: LAC[lac], cervTxt: CERV[cerv]
     };
@@ -489,12 +509,40 @@
     const pTense = clamp(0.5 + (R.f.chin - 5) * 0.04 + (R.f.exp - 3) * 0.03 - R.damage / 300, 0.2, 0.8);
     return rng.chance(pTense) ? STANCES.tense : STANCES.yield;
   }
-  function applyAimStance(ph, aim, stance) {
+  // v5.7: Regla oficial de amagos (Wind-up de 1, 2 o 3)
+  const WINDUPS = {
+    1: { count: 1, label: '1 amago (seco)', short: '1 amago', speedF: 0.965, flinchF: 1.58, braceBonus: -0.06, desc: 'golpe seco sorpresa (+riesgo de flinching)' },
+    2: { count: 2, label: '2 amagos (estándar)', short: '2 amagos', speedF: 1.00, flinchF: 1.00, braceBonus: 0, desc: 'cadencia equilibrada' },
+    3: { count: 3, label: '3 amagos (impulso máx.)', short: '3 amagos', speedF: 1.05, flinchF: 0.65, braceBonus: 0.08, desc: '+5 % velocidad/potencia, telegrafía el ritmo' }
+  };
+  function chooseWindup(S, R, tactic, r, rng) {
+    const oppHurt = R.damage >= 38 || R.chinIntegrity < 65 || R.groggy;
+    const u = rng();
+    if (tactic.id === 'ko') {
+      if (u < 0.56) return WINDUPS[3];
+      if (u < 0.82 && oppHurt) return WINDUPS[1];
+      return WINDUPS[2];
+    }
+    if (tactic.id === 'safe') {
+      if (oppHurt && u < 0.44) return WINDUPS[1];
+      if (u < 0.78) return WINDUPS[2];
+      return WINDUPS[1];
+    }
+    if (oppHurt && u < 0.36) return WINDUPS[1];
+    if (S.damage >= 48 && u < 0.34) return WINDUPS[1];
+    if (r >= 3 && u > 0.66) return WINDUPS[3];
+    return u < 0.24 ? WINDUPS[1] : u > 0.72 ? WINDUPS[3] : WINDUPS[2];
+  }
+  function applyAimStance(ph, aim, stance, neckStab) {
     const a0 = ph.aLin, al0 = ph.alpha;
+    const ns = neckStab == null ? 100 : clamp(neckStab, 0, 100);
     if (aim.id === 'jaw') { ph.alpha *= 1.14; ph.aLin *= 1.03; }
     else { ph.alpha *= 0.95; }
-    if (stance.id === 'tense') { ph.alpha *= 0.88; ph.aLin *= 1.05; ph.F *= 1.03; ph.pressure *= 1.03; }
-    else { ph.aLin *= 0.90; ph.alpha *= 1.05; }
+    if (stance.id === 'tense') {
+      const tenseAlphaF = 0.88 + (100 - ns) / 100 * 0.13;
+      ph.alpha *= tenseAlphaF; ph.aLin *= 1.05; ph.F *= 1.03; ph.pressure *= 1.03;
+    } else { ph.aLin *= 0.90; ph.alpha *= 1.05; }
+    if (ns < 80) ph.alpha *= (1 + (80 - ns) / 360);
     const c0 = 0.5 * a0 / 52 + 0.5 * al0 / 3100, c1 = 0.5 * ph.aLin / 52 + 0.5 * ph.alpha / 3100;
     if (c0 > 0) ph.ceff *= c1 / c0;
     return ph;
@@ -505,15 +553,16 @@
     const ci = R.chinIntegrity == null ? 100 : R.chinIntegrity;
     const crThr = ci < 40 ? 38 : ci < 65 ? 45 : 52;
     const gThr = ci < 40 ? 29 : ci < 65 ? 33 : 36;
-    const hard = rep.concRisk >= crThr || rep.aLin >= gThr || (rep.dmgInc >= 15 && sym.disorient);
-    const trig = hard && (sym.balance || (sym.disorient && rep.concRisk >= crThr)) && rng.chance(clamp(0.45 + (rep.concRisk - crThr) * 0.009 + (ci < 40 ? 0.16 : ci < 65 ? 0.08 : 0), 0.35, 0.86));
+    const vestKd = !!(rep.vestibularHit && sym.balance && rng.chance(0.42));
+    const hard = vestKd || rep.concRisk >= crThr || rep.aLin >= gThr || (rep.dmgInc >= 15 && sym.disorient);
+    const trig = vestKd || (hard && (sym.balance || (sym.disorient && rep.concRisk >= crThr)) && rng.chance(clamp(0.45 + (rep.concRisk - crThr) * 0.009 + (ci < 40 ? 0.16 : ci < 65 ? 0.08 : 0), 0.35, 0.86)));
     if (!trig) return null;
-    const pKo = clamp(0.05 + (rep.concRisk - 52) * 0.011 + (rep.aLin - 35) * 0.012 + R.damage / 420 + (ci < 40 ? 0.18 : ci < 65 ? 0.07 : 0) - (R.f.chin - 5) * 0.025, 0.04, 0.68);
+    const pKo = vestKd ? clamp(0.10 + R.damage / 500, 0.08, 0.32) : clamp(0.05 + (rep.concRisk - 52) * 0.011 + (rep.aLin - 35) * 0.012 + R.damage / 420 + (ci < 40 ? 0.18 : ci < 65 ? 0.07 : 0) - (R.f.chin - 5) * 0.025, 0.04, 0.68);
     const koByCount = rng.chance(pKo);
     const rose = !koByCount;
     const countTo = rose ? rng.int(6, 9) : 10;
     R.knockdowns++;
-    return { countTo, rose, koByCount, count: countTo };
+    return { countTo, rose, koByCount, count: countTo, reason: vestKd ? 'vértigo vestibular (pérdida de equilibrio)' : 'impacto contundente' };
   }
   function makeReview(S, R, o, rng) {
     const { fouls, flinch, aim, stance, force } = o;
@@ -554,7 +603,9 @@
     const snap = () => ({
       dmg: P.map((p) => p.damage), burden: P.map((p) => 100 * (1 - p.noConc)),
       chin: P.map((p) => Math.round(p.chinIntegrity)),
+      neck: P.map((p) => Math.round(p.neckStability)),
       groggy: P.map((p) => !!p.groggy),
+      adrenaline: P.map((p) => !!(p.adrenaline && p.adrenaline.active)),
       activeHand: P.map((p) => p.activeHand),
       weakHand: P.map((p) => !!p.weakHandForced),
       eyeSw: P.map((p) => ({ L: Math.round(p.eyeSwellingL), R: Math.round(p.eyeSwellingR) }))
@@ -586,7 +637,10 @@
         const refTag = (cnt) => cnt >= 3 ? '3.ª falta · ¡DESCALIFICACIÓN (DQ)!' : cnt === 2 ? '2.ª falta · Última advertencia del árbitro (−1 pt)' : '1.ª falta · Aviso oficial del árbitro (−1 pt)';
         // v5.3: Protocolo oficial de Flinching (encogimiento del receptor antes del impacto)
         const stance = chooseStance(R, rng);
-        const flinchProb = clamp((0.032 + (6 - R.f.exp) * 0.012 + R.damage * 0.0015 + R.inj.concEvents * 0.045) * (stance.id === 'yield' ? 1.6 : 0.85), 0.02, 0.36);
+        const sScoreDiff = si === 0 ? scoreDiff0 : -scoreDiff0;
+        const tactic = chooseTactic(S, R, { r, rounds, scoreDiff: sScoreDiff, myFouls: S.fouls }, rng);
+        const windup = chooseWindup(S, R, tactic, r, rng);
+        const flinchProb = clamp((0.032 + (6 - R.f.exp) * 0.012 + R.damage * 0.0015 + R.inj.concEvents * 0.045 + (R.groggy ? 0.05 : 0)) * (stance.id === 'yield' ? 1.6 : 0.85) * windup.flinchF, 0.02, 0.44);
         let flinch = false;
         if (rng.chance(flinchProb)) {
           flinch = true;
@@ -614,8 +668,6 @@
           }
         }
         n++;
-        const sScoreDiff = si === 0 ? scoreDiff0 : -scoreDiff0;
-        const tactic = chooseTactic(S, R, { r, rounds, scoreDiff: sScoreDiff, myFouls: S.fouls }, rng);
         const fouls = [];
         const e = S.f.exp;
         const aim = chooseAim(S, R, tactic, rng);
@@ -643,17 +695,23 @@
         if (aim.id === 'jaw' && loc.id !== 'mandibula' && rng.chance(0.55)) loc = LOCS[1];
         if (aim.id === 'cheek' && loc.id !== 'mejilla' && rng.chance(0.55)) loc = LOCS[0];
         const windQ = clamp(1 + 0.06 * rng.normal(), 0.85, 1.15);
-        const brace = clamp(R.d.brace + 0.1 * rng.normal(), 0.5, 1.2) * (flinch ? 0.6 : 1) * (stance.id === 'tense' ? 1.08 : 0.96);
+        const brace = clamp(R.d.brace + windup.braceBonus + 0.1 * rng.normal(), 0.5, 1.25) * (flinch ? 0.6 : 1) * (stance.id === 'tense' ? 1.08 : 0.96);
         const dmgBeforeS = S.damage;
         const wearBefore = S.handWear;
         const groggySpdF = S.groggy ? (1 - S.groggyPen) : 1.0;
         const weakSpdF = weakHandBefore ? 0.78 : 1.0;
-        const ph = physics(S, R, { speedF: windQ * tactic.speedF * groggySpdF * weakSpdF, brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage, chinInt: R.chinIntegrity, wearF: weakHandBefore ? 1.0 : wearFactor(wearBefore) });
-        applyAimStance(ph, aim, stance);
+        // v5.7: Descarga de adrenalina puntual (+8-12% velocidad/potencia, deja al golpeador más expuesto si encaja)
+        const strikerAdrenaline = S.adrenaline && S.adrenaline.active ? Object.assign({}, S.adrenaline) : null;
+        const adrSpdF = strikerAdrenaline ? (1 + strikerAdrenaline.boostPct / 100) : 1.0;
+        if (strikerAdrenaline) { S.adrenaline = null; S.adrenalineExposed = true; }
+        const receiverExposed = !!R.adrenalineExposed;
+        if (receiverExposed) R.adrenalineExposed = false;
+        const ph = physics(S, R, { speedF: windQ * windup.speedF * tactic.speedF * groggySpdF * weakSpdF * adrSpdF, brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage, chinInt: R.chinIntegrity, wearF: weakHandBefore ? 1.0 : wearFactor(wearBefore) });
+        applyAimStance(ph, aim, stance, R.neckStability);
         remSlaps[si] = Math.max(0, remSlaps[si] - 1);
         const dmgBefore = R.damage;
         const side = strikerHand === 'D' ? 'izquierda' : 'derecha'; // mano derecha golpea la mejilla izquierda del rival (cambia si mano débil forzada)
-        const rep = medical(S, R, ph, { loc, brace, side }, rng);
+        const rep = medical(S, R, ph, { loc, brace, side, stance, adrenalineExposed: receiverExposed }, rng);
         S.slapsThrown++; R.slapsTaken++;
         const hand = applyHandWear(S, rep.force, rng);
         hand.before = wearBefore;
@@ -666,18 +724,18 @@
         const sym = rep.symptoms;
         // Revisión del médico de ring si el receptor está tocado
         const maxEyeR = Math.max(R.eyeSwellingL, R.eyeSwellingR);
-        const hurt = !sym.loc && (sym.disorient || sym.balance || rep.concRisk >= 45 || rep.lac >= 2 || rep.cerv >= 2 || rep.eardrum || rep.fracture || rep.tmj >= 2 || maxEyeR >= 85);
+        const hurt = !sym.loc && (sym.disorient || sym.balance || rep.vestibularHit || rep.concRisk >= 45 || rep.lac >= 2 || rep.cerv >= 2 || rep.eardrum || rep.fracture || rep.tmj >= 2 || maxEyeR >= 85);
         let check = null;
         if (hurt) {
           const sv = rep.sev;
           const eyesOk = sv + 0.10 * rng.normal() <= 1.06;
-          const balOk = !(sym.balance && sv > 0.98 && rng.chance(0.7)) && sv + 0.08 * rng.normal() <= 1.12;
+          const balOk = rep.vestibularHit ? rng.chance(0.28) : (!(sym.balance && sv > 0.98 && rng.chance(0.7)) && sv + 0.08 * rng.normal() <= 1.12);
           const qOk = sv + 0.10 * rng.normal() <= 1.12;
           const Q = rng.pick([['¿Dónde estás?', 'en el ring'], ['¿En qué ronda estamos?', 'ronda ' + r], ['¿Cómo te llamas?', R.f.name.split(' ')[0]], ['¿Quién te ha golpeado?', S.f.name.split(' ')[0]]]);
           const eyeVisOk = maxEyeR < 85 ? true : (maxEyeR < 94 && rng.chance(0.32));
           const items = [
             { k: 'ojos', label: maxEyeR >= 85 ? 'Visión y ojo cerrado' : 'Seguimiento ocular', ok: maxEyeR >= 85 ? eyeVisOk : eyesOk, txt: maxEyeR >= 85 ? (eyeVisOk ? 'El ojo está muy inflamado pero aún distingue dedos.' : 'Ojo cerrado por inflamación severa: visión obstruida.') : (eyesOk ? 'Sigue la luz con ambos ojos sin nistagmo.' : 'Le cuesta seguir el dedo; mirada lenta/nistagmo.') },
-            { k: 'equilibrio', label: 'Equilibrio (tándem)', ok: balOk, txt: balOk ? 'Mantiene el equilibrio con los ojos cerrados.' : 'Se tambalea al caminar en línea.' },
+            { k: 'equilibrio', label: 'Equilibrio (tándem)', ok: balOk, txt: balOk ? 'Mantiene el equilibrio con los ojos cerrados.' : (rep.vestibularHit ? 'Vértigo vestibular agudo tras impacto en el oído: pierde la línea al instante.' : 'Se tambalea al caminar en línea.') },
             { k: 'preguntas', label: 'Preguntas de orientación', ok: qOk, txt: qOk ? `${Q[0]} → «${Q[1]}». Correcto.` : `${Q[0]} → duda y responde de forma confusa.` }
           ];
           const extra = rep.eardrum ? 'Sangrado/dolor en el oído.' : rep.fracture ? 'Dolor y deformidad mandibular.' : rep.lac === 3 ? 'Herida profunda sangrante.' : rep.cerv === 3 ? 'Dolor cervical intenso.' : rep.lac === 2 ? 'Corte en el labio/mejilla: se controla el sangrado.' : null;
@@ -688,7 +746,8 @@
         let outcome = { kind: 'continue' };
         const eyeObstructed = maxEyeR >= 85 && check && !check.items[0].ok;
         const eyeTrauma = eyeObstructed || (R.inj.facial && R.inj.facial.eyeShut >= 2 && (R.inj.facial.cheekSwell >= 2 || R.inj.facial.splitLip >= 1 || R.inj.facial.noseBleed >= 1));
-        const doc = (check && check.fails >= 2) || eyeTrauma || rep.eardrum || rep.fracture || rep.lac === 3 || rep.cerv === 3 ||
+        const vestStop = !!(rep.vestibularHit && check && !check.items[1].ok && (rep.eardrum || rep.tinnitus || check.fails >= 2 || rng.chance(0.45)));
+        const doc = vestStop || (check && check.fails >= 2) || eyeTrauma || rep.eardrum || rep.fracture || rep.lac === 3 || rep.cerv === 3 ||
           (sym.disorient && sym.balance && rep.ceff > 1.08) || R.damage >= 85 || (rep.concRisk >= 75 && sym.disorient);
         if (sym.loc) {
           if (club) outcome = { kind: 'DQ', winner: ri, text: `⚖️ ¡DESCALIFICACIÓN! ${S.f.name} deja KO a ${R.f.name} con un golpe ilegal (Clubbing). ${R.f.name} gana por DQ.` };
@@ -698,7 +757,7 @@
           rep.ringRec = Math.min(rep.ringRec, 25);
           if (S.fouls >= 3) outcome = { kind: 'DQ', winner: ri, text: `⚖️ ¡DESCALIFICACIÓN! ${S.f.name} acumula 3 faltas tras un golpe ilegal (Clubbing). ${R.f.name} gana por DQ.` };
         } else if (doc) {
-          const why = eyeObstructed ? 'visión obstruida (ojo cerrado por inflamación severa)' : eyeTrauma ? 'ojo cerrado por hematoma periorbital y trauma facial severo' : rep.eardrum ? 'sospecha de perforación timpánica' : rep.fracture ? 'sospecha de fractura mandibular' : rep.lac === 3 ? 'herida profunda' : rep.cerv === 3 ? 'lesión cervical severa' : check && check.fails >= 2 ? 'fallar la evaluación neurológica (' + check.fails + '/3 pruebas)' : 'signos de conmoción cerebral';
+          const why = vestStop ? 'afectación vestibular severa (vértigo e inestabilidad sin pérdida de conciencia)' : eyeObstructed ? 'visión obstruida (ojo cerrado por inflamación severa)' : eyeTrauma ? 'ojo cerrado por hematoma periorbital y trauma facial severo' : rep.eardrum ? 'sospecha de perforación timpánica' : rep.fracture ? 'sospecha de fractura mandibular' : rep.lac === 3 ? 'herida profunda' : rep.cerv === 3 ? 'lesión cervical severa' : check && check.fails >= 2 ? 'fallar la evaluación neurológica (' + check.fails + '/3 pruebas)' : 'signos de conmoción cerebral';
           if (check) check.stop = true;
           outcome = { kind: 'TKO_DOC', winner: si, text: `🩺 El médico de ring detiene el combate por ${why}. ${S.f.name} gana por TKO médico.` };
         } else if (rep.ringRec > 60) {
@@ -754,6 +813,9 @@
               R.groggy = true;
               R.groggyPen = clamp(0.12 + (knockdown.countTo - 6) * 0.02, 0.12, 0.18);
               R.groggyReason = `superviviente de Knockdown (cuenta de ${knockdown.countTo})`;
+              if ((R.damage >= 35 || R.chinIntegrity < 70) && rng.chance(0.80)) {
+                R.adrenaline = { active: true, boostPct: rng.int(8, 12), reason: 'supervivencia a Knockdown' };
+              }
             } else if (rep.ringRec > 42 && rep.ringRec <= 60) {
               R.groggy = true;
               R.groggyPen = clamp(0.10 + ((rep.ringRec - 42) / 18) * 0.08, 0.10, 0.18);
@@ -786,8 +848,10 @@
         ev.push({
           type: 'slap', n, round: r, k, totalSlaps: rounds * 2, striker: si, receiver: ri, loc: loc.label, locId: loc.id,
           side, faceSide: side === 'izquierda' ? 'L' : 'R', windQ, windTxt, brace, club, step, flinch, fouls, tactic, report: rep, setup, check, recov,
-          aim, stance, knockdown, review, hand, handWear: [P[0].handWear, P[1].handWear],
+          aim, stance, windup, knockdown, review, hand, handWear: [P[0].handWear, P[1].handWear],
           strikerGroggy, receiverGroggy: R.groggy ? { active: true, penPct: Math.round(R.groggyPen * 100), reason: R.groggyReason } : null,
+          strikerAdrenaline, receiverAdrenaline: R.adrenaline && R.adrenaline.active ? Object.assign({}, R.adrenaline) : null,
+          receiverExposed, vestibularHit: !!rep.vestibularHit, vestStop: !!vestStop,
           strikerHand, weakHand: weakHandBefore, handSwitch: !!(hand && hand.forcedSwitch),
           eyeObstructed: !!eyeObstructed,
           odds: postOdds, commentary: comm.commentary, crowd: comm.crowd,
@@ -822,7 +886,33 @@
         if (kdWinner >= 0) cards.forEach((c) => { c[kdWinner] = 10; c[1 - kdWinner] = Math.min(c[1 - kdWinner], 8); });
         cards.forEach((c) => { scoreDiff0 += c[0] - c[1]; });
         roundCards.push({ round: r, cards, ded: ded.slice(), knockdown: kdWinner >= 0, kdCounts: kdRound.slice() });
+        // v5.7: Adrenalina al sobrevivir una ronda 10-8 en contra con vitalidad/mandíbula crítica
+        const lost108 = [0, 1].find((idx) => cards.filter((c) => c[1 - idx] - c[idx] >= 2).length >= 2);
+        if (lost108 != null && !P[lost108].adrenaline && (P[lost108].damage >= 40 || P[lost108].chinIntegrity < 65) && rng.chance(0.70)) {
+          P[lost108].adrenaline = { active: true, boostPct: rng.int(8, 12), reason: `ronda ${r} (10-8 en contra)` };
+        }
         ev.push({ type: 'round', round: r, cards, ded, knockdown: kdWinner >= 0, kdCounts: kdRound.slice(), judgeNames: JUDGE_NAMES, text: roundText(P, cards, r, ded) + (kdWinner >= 0 ? ` 🥊 Knockdown: ronda 10-8 para ${P[kdWinner].f.name}.` : ''), state: snap() });
+        // v5.7: Parada de esquina / Tirar la toalla (Corner Stoppage) entre rondas
+        if (r < rounds && !ended) {
+          for (const li of [0, 1]) {
+            const behind = (li === 0 ? -scoreDiff0 : scoreDiff0);
+            const pL = P[li], reasons = [];
+            if (pL.chinIntegrity < 42) reasons.push(`mandíbula crítica (${Math.round(pL.chinIntegrity)} %)`);
+            if (Math.max(pL.eyeSwellingL, pL.eyeSwellingR) >= 72) reasons.push(`ojo muy inflamado (${Math.round(Math.max(pL.eyeSwellingL, pL.eyeSwellingR))} %)`);
+            if (pL.weakHandForced) reasons.push('mano dominante lesionada');
+            if (pL.neckStability < 42) reasons.push(`cuello al límite (${Math.round(pL.neckStability)} %)`);
+            if (pL.damage >= 66) reasons.push(`daño severo (${Math.round(pL.damage)} %)`);
+            if (behind >= 2 && reasons.length >= 2 && rng.chance(clamp(0.32 + (reasons.length - 2) * 0.22 + (behind >= 4 ? 0.18 : 0), 0.30, 0.85))) {
+              pL.cornerStopped = true;
+              const wi = 1 - li;
+              const stopTxt = `🏳️ PARADA DE ESQUINA: la esquina de ${pL.f.name} tira la toalla tras la ronda ${r} (${reasons.join(', ')}) para evitar una lesión grave. ${P[wi].f.name} gana por TKO (Parada de esquina).`;
+              const cornerOutcome = { kind: 'TKO_CORNER', winner: wi, text: stopTxt };
+              ev.push({ type: 'corner_stop', round: r, loser: li, winner: wi, reasons, state: snap(), text: stopTxt });
+              ended = { si: wi, ri: li, outcome: cornerOutcome, round: r };
+              break;
+            }
+          }
+        }
       }
     }
 
@@ -932,7 +1022,7 @@
     let result;
     if (ended) {
       const o = ended.outcome;
-      const method = o.kind === 'KO' ? (o.koByCount ? 'KO (cuenta de 10)' : 'KO') : o.kind === 'DQ' ? 'DQ' : o.kind === 'TKO_DOC' ? 'TKO médico' : 'TKO';
+      const method = o.kind === 'KO' ? (o.koByCount ? 'KO (cuenta de 10)' : 'KO') : o.kind === 'DQ' ? 'DQ' : o.kind === 'TKO_CORNER' ? 'TKO (Parada de esquina)' : o.kind === 'TKO_DOC' ? 'TKO médico' : 'TKO';
       result = { method, detail: o.kind, winner: o.winner, text: o.text, round: ended.round, slap: n, overtime };
     } else {
       const wins = sc.wins, a = sc.a, b = sc.b;
@@ -976,6 +1066,7 @@
     if (I.fencing) days += 5;
     days += p.damage * 0.35;
     if (I.eardrum) { days += 21; notes.push('Posible perforación timpánica: valoración otorrinolaringológica y audiometría.'); }
+    if (p.vestibularHits > 0) { days += 12 * Math.min(p.vestibularHits, 2); notes.push(`Afectación vestibular / equilibrio (${p.vestibularHits} impacto${p.vestibularHits === 1 ? '' : 's'} en oído): valoración ORL y pruebas vestibulares.`); }
     if (I.fracture) { days += 60; notes.push('Sospecha de fractura mandibular: radiografía/TAC maxilofacial.'); }
     else if (I.tmj >= 1) { days += I.tmj === 2 ? 14 : 7; notes.push('Dolor/sobrecarga de la articulación temporomandibular: reposo y valoración.'); }
     if (I.dental >= 1) { days += I.dental === 2 ? 10 : 4; notes.push('Posible daño dental: revisión odontológica.'); }
@@ -988,7 +1079,8 @@
     if (p.knockdowns > 0) { days += 14 * Math.min(p.knockdowns, 2); notes.push(`Sufrió ${p.knockdowns} knockdown${p.knockdowns === 1 ? '' : 's'}: protocolo de conmoción y revisión neurológica.`); }
     const stopped = result.detail === 'TKO_DOC' || result.detail === 'TKO_REC' || result.detail === 'KO' || result.detail === 'DQ';
     const received = p.slapsTaken > 0;
-    if (result.winner !== i && stopped && result.detail !== 'DQ') days += 14;
+    if (p.cornerStopped) { notes.push('🏳️ Parada preventiva de esquina (tiraron la toalla): se evitó castigo extremo y 30–60 días adicionales de baja neurológica.'); }
+    else if (result.winner !== i && stopped && result.detail !== 'DQ') days += 14;
     if (I.concEvents > 0) notes.push('Protocolo de retorno gradual (reposo cognitivo y físico, sin contacto hasta estar asintomátic' + (p.f.sex === 'F' ? 'a' : 'o') + ').');
     if (!received) days = 0; else days = Math.max(7, days);
     days = Math.round(Math.min(days, 365));
@@ -1001,7 +1093,9 @@
       lac: LAC[I.lacMax], eardrum: I.eardrum, tinnitus: I.tinnitus, tmj: ['Sin afectación', 'Sobrecarga leve de ATM', 'Subluxación/dolor de ATM', 'Sospecha de fractura mandibular'][I.tmj],
       dental: ['Sin daño dental', 'Posible astillado dental', 'Posible luxación/avulsión dental'][I.dental],
       cerv: CERV[I.cervMax], inj: I, fouls: p.fouls, handWear: Math.round(p.handWear), handInj: p.handInj, handInjLabel: HAND_LBL[p.handInj], knockdowns: p.knockdowns,
-      chinIntegrity: Math.round(p.chinIntegrity), weakHandForced: !!p.weakHandForced, activeHand: p.activeHand,
+      chinIntegrity: Math.round(p.chinIntegrity), neckStability: Math.round(p.neckStability == null ? 100 : p.neckStability),
+      vestibularHits: p.vestibularHits || 0, cornerStopped: !!p.cornerStopped,
+      weakHandForced: !!p.weakHandForced, activeHand: p.activeHand,
       eyeSwellingL: Math.round(p.eyeSwellingL), eyeSwellingR: Math.round(p.eyeSwellingR),
       face: { before: faceOf(p, true), after: faceOf(p, false) },
       sideDamage: Object.assign({}, p.sideDamage), sideInj: { L: Object.assign({}, p.sideInj.L), R: Object.assign({}, p.sideInj.R) },
