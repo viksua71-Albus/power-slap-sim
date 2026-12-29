@@ -33,9 +33,9 @@ try:
 
         # 1. Version & SW check
         badge = page.locator('.ver').inner_text().strip()
-        assert badge == 'v5.7', f'Expected badge v5.7, got {badge}'
+        assert badge.startswith('v5.'), f'Expected badge v5.x, got {badge}'
         sw_txt = page.evaluate("() => fetch('sw.js').then(r => r.text())")
-        assert 'power-slap-sim-v5.7' in sw_txt, 'sw.js missing power-slap-sim-v5.7'
+        assert 'power-slap-sim-v5.' in sw_txt, 'sw.js missing power-slap-sim-v5.x'
         hscroll = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
         assert hscroll <= 0, f'Initial horizontal scroll: {hscroll}'
 
@@ -88,6 +88,7 @@ try:
         assert seeds['sAdr'] and seeds['sVest'] and seeds['sCorner']
 
         def start_fight(seed, rounds=5):
+            page.evaluate('() => { PCareer.clearMedSusp(); PCareer.list().forEach(c => { c.damage = 0; c.locs = 0; c.conc = 0; c.koL = 0; c.totalDamage = 0; c.history = []; }); }')
             page.click('#tabs-top [data-view="setup"]')
             page.wait_for_selector('#view-setup.active')
             page.locator('#library .lrow', has_text='Carlos Martillo').locator('[data-a="red"]').click()

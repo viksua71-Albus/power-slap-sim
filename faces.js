@@ -33,7 +33,7 @@
     const sx = (k) => (k === 'L' ? -1 : 1);
     const cx = (k) => 100 + sx(k) * 32;
 
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" data-side-dmg-l="${Math.round((face.sideDamage && face.sideDamage.L) || 0)}" data-side-dmg-r="${Math.round((face.sideDamage && face.sideDamage.R) || 0)}" data-eye-sw-l="${eyeSwL}" data-eye-sw-r="${eyeSwR}" width="${opts.size || 200}" height="${Math.round((opts.size || 200) * 1.2)}" role="img" aria-label="${opts.alt || 'Cara'}">`;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" data-side-dmg-l="${Math.round((face.sideDamage && face.sideDamage.L) || 0)}" data-side-dmg-r="${Math.round((face.sideDamage && face.sideDamage.R) || 0)}" data-eye-sw-l="${eyeSwL}" data-eye-sw-r="${eyeSwR}" data-cut-sev="${Math.round(face.cutSev || 0)}" data-cut-zone="${face.cutZone || ''}" data-cut-side="${face.cutSide || ''}" width="${opts.size || 200}" height="${Math.round((opts.size || 200) * 1.2)}" role="img" aria-label="${opts.alt || 'Cara'}">`;
     s += `<defs><filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
       <filter id="${id}s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
       <radialGradient id="${id}red"><stop offset="0" stop-color="#e0453a" stop-opacity=".9"/><stop offset="1" stop-color="#e0453a" stop-opacity="0"/></radialGradient>
@@ -119,6 +119,26 @@
         const lx = cx(k) + sx(k) * 4;
         s += `<path d="M${lx - 7} 124q7 ${face.lac >= 2 ? -5 : -3} 14 1" stroke="#a3121f" stroke-width="${face.lac >= 3 ? 3 : face.lac === 2 ? 2.2 : 1.4}" fill="none" stroke-linecap="round"/>`;
         if (face.lac >= 2) s += `<path d="M${lx} 124q1 8 0 ${10 + face.lac * 3}" stroke="#b3121f" stroke-width="2" fill="none" stroke-linecap="round" opacity=".85"/>`;
+      }
+    }
+    // v5.8: Corte y sangrado progresivo (ceja, mejilla o labio, en el lado real impactado)
+    const cutSev = Math.round(face.cutSev || 0);
+    if (cutSev >= 18) {
+      const ck = face.cutSide === 'derecha' ? 'L' : 'R';
+      const cz = face.cutZone || 'mejilla';
+      const swC = cutSev >= 72 ? 3.2 : cutSev >= 45 ? 2.4 : 1.7;
+      if (cz === 'ceja') {
+        const bx = ck === 'L' ? 76 : 124;
+        s += `<path class="inj-cut inj-cut-ceja" d="M${bx - 8} 89q8 -3 16 1" stroke="#9b0d1b" stroke-width="${swC}" fill="none" stroke-linecap="round"/>`;
+        if (cutSev >= 35) s += `<path class="inj-blood" d="M${bx + sx(ck) * 2} 90q${sx(ck) * 2} 14 -1 ${22 + Math.round(cutSev * 0.25)}" stroke="#b81020" stroke-width="${cutSev >= 70 ? 2.6 : 1.9}" fill="none" stroke-linecap="round" opacity=".92"/><circle cx="${bx + sx(ck) * 1}" cy="${114 + Math.round(cutSev * 0.25)}" r="${cutSev >= 70 ? 2.4 : 1.7}" fill="#b81020"/>`;
+      } else if (cz === 'labio') {
+        const lx = mx + sx(ck) * 8;
+        s += `<path class="inj-cut inj-cut-labio" d="M${lx} 156l${sx(ck) * 2} 10" stroke="#9b0d1b" stroke-width="${swC}" stroke-linecap="round"/>`;
+        if (cutSev >= 35) s += `<path class="inj-blood" d="M${lx + sx(ck) * 2} 166q1 10 -1 ${14 + Math.round(cutSev * 0.2)}" stroke="#b81020" stroke-width="${cutSev >= 70 ? 2.5 : 1.8}" fill="none" stroke-linecap="round" opacity=".9"/>`;
+      } else {
+        const cxC = cx(ck) + sx(ck) * 4;
+        s += `<path class="inj-cut inj-cut-mejilla" d="M${cxC - 9} 126q9 -5 18 2" stroke="#9b0d1b" stroke-width="${swC}" fill="none" stroke-linecap="round"/>`;
+        if (cutSev >= 35) s += `<path class="inj-blood" d="M${cxC} 126q1 12 -1 ${14 + Math.round(cutSev * 0.24)}" stroke="#b81020" stroke-width="${cutSev >= 70 ? 2.5 : 1.8}" fill="none" stroke-linecap="round" opacity=".9"/>`;
       }
     }
     // v5.1: lesiones faciales específicas (pómulo inflamado, ojo cerrado, labio partido, hemorragia nasal, contusión mandibular)

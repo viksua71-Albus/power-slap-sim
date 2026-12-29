@@ -19,7 +19,7 @@ Repositorio **público** → Settings → Pages → «Deploy from a branch» →
 
 > Aviso: simulación de entretenimiento. Los valores médicos son aproximados y **no son consejo médico**.
 
-## Novedades v5.7
+## Novedades v5.8
 - **Knockdown con cuenta de protección de 10 s:** caída parcial a la lona, cuenta visible del árbitro con pitidos; si se levanta, ronda 10-8 y chequeo médico obligatorio; si no, KO (cuenta de 10). Sin spoilers en `#report`/`#log` hasta que termina la cuenta.
 - **Desgaste real de mano y brazo del golpeador (`handWear`)** proporcional a los Newtons, con pérdida de potencia y riesgo de sobrecarga de muñeca/mano visible en HUD, informe y parte final.
 - **Puntería y postura automáticas:** 🎯 Mandíbula / 🎯 Pómulo-Mejilla y 🛡 Cuello tenso / ↩ Ceder giro, mostradas en la arena, informe y registro.
@@ -111,3 +111,10 @@ Archivos nuevos: `bulk.js`, `tests/headless-v32.py`.
 - **Impacto en oído y equilibrio vestibular (*Equilibrium Hit*):** los golpes al oído/mandíbula trasera pueden provocar vértigo vestibular agudo, fallo en equilibrio tándem en `#doc` (sin spoilers), Knockdown por pérdida de equilibrio o TKO médico vestibular sin pérdida de conciencia.
 - **Descarga de adrenalina al límite (`⚡ ADRENALINA`):** sobrevivir a un Knockdown o ronda 10-8 en estado crítico puede disparar +8–12 % de potencia en el siguiente golpe, a costa de mayor exposición defensiva si vuelve a encajar.
 - **Parada de esquina / Tirar la toalla (`🏳️ TKO (Parada de esquina)`):** entre rondas, ante castigo severo multi-sistema y desventaja clara en tarjetas, la esquina puede detener el combate para evitar lesiones neurológicas graves.
+
+## Novedades v5.8
+- **Cortes y sangrado con cutman (`🩸 Corte`, 0–100 %):** laceraciones progresivas en ceja, mejilla o labio con intervención del cutman entre rondas, renderizado facial asimétrico en `faces.js` y `TKO (Corte)` evaluado en `#doc` sin spoilers (con puntos de sutura y días de baja).
+- **Corte de peso y deshidratación (`💧 Hidratación`):** deshidratación al pesaje según proximidad al límite de división y rehidratación post-pesaje variable; la deshidratación reduce el umbral de conmoción y la resistencia.
+- **Error de medición de distancia (*Range Finding*):** `📏 GOLPE CORTO` (punta de dedos, −24 % potencia) y `📏 GOLPE LARGO` (base de la mano, mayor riesgo de *Clubbing* con revisión arbitral sin spoilers).
+- **Protector bucal y oclusión (`🦷 Protector bucal`):** a medida o estándar (configurable en la ficha), con absorción diferenciada, desplazamiento (`🦷 PROTECTOR DESPLAZADO`) y pausa arbitral descontada de los 60 s.
+- **Historial de conmociones de carrera (`🧠 Carga de carrera`):** calculada desde IndexedDB (KO, TKO, conmociones previas), reduce permanentemente el umbral de conmoción y sobrevive a export/import JSON.

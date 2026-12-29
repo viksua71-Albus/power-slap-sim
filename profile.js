@@ -45,12 +45,14 @@
       <div><span>Cuello</span><b>${fmt(d.neck, 1)} cm</b></div>
       <div><span>Brazo</span><b>${fmt(d.reach, 1)} cm</b></div>
       <div><span>Mano</span><b>${fmt(d.handLen, 1)} cm</b></div>
+      <div><span>🦷 Protector bucal</span><b>${d.mouthguard === 'custom' ? 'A medida' : 'Estándar'}</b></div>
     </div></div>` : '<div class="fp-sec"><p class="muted" style="margin:0">Perfil histórico: los datos físicos ya no están en la biblioteca, pero su palmarés, ELO y rivalidades se conservan.</p></div>';
 
     const medHTML = car ? `<div class="fp-med-grid">
       <div><span>Daño actual</span><b>${fmt(window.PCareer && PCareer.currentDamage ? PCareer.currentDamage(car) : (car.damage || 0), 1)} %</b></div>
       <div><span>Conmociones</span><b>${car.conc || 0}</b></div>
       <div><span>Pérdidas de conciencia</span><b>${car.locs || 0}</b></div>
+      <div><span>🧠 Carga de carrera</span><b>${window.PCareer && PCareer.concussionLoad ? PCareer.concussionLoad(car) : 0} %</b></div>
       <div><span>Estado médico</span><b>${med ? `⛔ Baja ${med.daysLeft} d` : '✅ Apto'}</b></div>
     </div>` : `<div class="fp-med-grid"><div><span>Estado médico</span><b>${med ? `⛔ Baja ${med.daysLeft} d (hasta ${esc(med.untilStr)})` : '✅ Sin baja activa'}</b></div></div>`;
 

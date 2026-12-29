@@ -202,6 +202,7 @@
       out += `<text x="${cx}" y="${B + 12}" text-anchor="middle" font-size="9" fill="#9aa7bd">${e.isOT ? 'OT' : e.n}</text>`;
       const marks = [];
       if (e.knockdown) marks.push('KD');
+      if (e.range && e.range.id !== 'clean') marks.push(e.range.id === 'short' ? 'RC' : 'RL');
       if (e.review || (e.fouls && e.fouls.length) || e.flinch) marks.push('FL');
       if (e.n !== pendingN && e.outcome && e.outcome.kind !== 'continue') marks.push(e.outcome.kind === 'DQ' ? 'DQ' : e.outcome.kind === 'KO' ? 'KO' : 'TKO');
       if (marks.length) out += `<text class="tele-mark" x="${cx}" y="${T - 6}" text-anchor="middle" font-size="9" font-weight="800" fill="${marks.includes('KO') || marks.includes('TKO') ? '#ff6b78' : '#ffd166'}">${marks.join('·')}</text>`;

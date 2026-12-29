@@ -62,6 +62,7 @@
     const an = anthro(o.sex, o.height, o.weight);
     if (an) DERIVED.forEach((k) => { o[k] = an[k]; });
     o.exp = Math.round(o.exp); o.hand = Math.round(o.hand); o.chin = Math.round(o.chin); o.age = Math.round(o.age);
+    o.mouthguard = (f.mouthguard === 'custom' || f.mouthguard === 'standard') ? f.mouthguard : (o.exp >= 4 ? 'custom' : 'standard');
     return o;
   }
 
@@ -146,7 +147,11 @@
     const c = 0.5 * aLin / 52 + 0.5 * alpha / 3100;
     const ci = o.chinInt == null ? 100 : clamp(o.chinInt, 0, 100);
     const chinF = ci < 40 ? (0.72 + 0.004 * ci) : ci < 65 ? (0.88 + 0.0048 * (ci - 40)) : 1.0;
-    const thr = R.d.thr * (1 - 0.4 * (o.dmgR || 0) / 100) * chinF;
+    const hyd = o.hydration == null ? 100 : clamp(o.hydration, 55, 100);
+    const hydF = hyd < 88 ? clamp(1 - (88 - hyd) * 0.0048, 0.84, 1.0) : 1.0;
+    const ccl = clamp(+o.careerConcLoad || 0, 0, 100);
+    const careerF = clamp(1 - ccl * 0.0028, 0.72, 1.0);
+    const thr = R.d.thr * (1 - 0.4 * (o.dmgR || 0) / 100) * chinF * hydF * careerF;
     return { v, F, aLin, alpha, pressure, c, ceff: c / thr, nk, J, dt };
   }
 
@@ -165,6 +170,24 @@
     return DIVISIONS[DIVISIONS.length - 1];
   }
 
+  // v5.8: Corte de peso y deshidratación (Weight Cut) según proximidad al límite de división
+  function computeWeightCut(f, rng) {
+    const div = weightDivision(f.weight);
+    const margin = isFinite(div.max) ? Math.max(0.1, div.max - f.weight) : 12;
+    const cutPct = isFinite(div.max) ? clamp(margin <= 1.5 ? rng.range(5.0, 7.6) : margin <= 3.5 ? rng.range(3.0, 5.2) : margin <= 6.5 ? rng.range(1.2, 3.2) : rng.range(0.2, 1.4), 0, 8.5) : rng.range(0, 0.8);
+    const dehydWeighIn = Math.round(clamp(cutPct * 5.8 + rng.range(-3, 5), 0, 48));
+    const rehydPct = Math.round(clamp(rng.range(48, 92) - (cutPct >= 5.5 ? 10 : 0), 32, 96));
+    const hydration = Math.round(clamp(100 - dehydWeighIn * (1 - rehydPct / 100), 62, 100));
+    const label = hydration >= 92 ? 'Óptima' : hydration >= 83 ? 'Moderada' : hydration >= 74 ? 'Deshidratado' : 'Corte severo';
+    return { divLabel: div.label, cutPct: Math.round(cutPct * 10) / 10, dehydWeighIn, rehydPct, hydration, label };
+  }
+  // v5.8: Error de medición de distancia (Range Finding)
+  function chooseRangeFinding(S, rng) {
+    const errP = clamp(0.08 + (S.damage / 260) + (S.handWear / 320) + (S.weakHandForced ? 0.14 : 0) + (S.groggy ? 0.13 : 0) + (Math.max(S.eyeSwellingL, S.eyeSwellingR) >= 55 ? 0.08 : 0) + (5 - S.f.exp) * 0.018, 0.05, 0.56);
+    if (!rng.chance(errP)) return { id: 'clean', label: 'Medición limpia', short: 'distancia limpia', speedF: 1.0, clubMult: 1.0 };
+    if (rng.chance(0.52)) return { id: 'short', label: 'GOLPE CORTO (punta de dedos)', short: 'golpe corto', speedF: 0.76, clubMult: 0.5 };
+    return { id: 'long', label: 'GOLPE LARGO (base de la mano)', short: 'golpe largo', speedF: 1.03, clubMult: 2.35 };
+  }
   function newState(raw, init) {
     const f = normalize(raw);
     init = init || {};
@@ -183,6 +206,9 @@
       activeHand: f.dom, weakHandForced: false, weakHandRound: null,
       eyeSwellingL: n0(init.eyeSwL, 100), eyeSwellingR: n0(init.eyeSwR, 100),
       vestibularHits: 0, cornerStopped: false,
+      cutSev: 0, cutZone: null, cutSide: null, cutStitches: 0, cutmanSaves: 0,
+      mouthguard: f.mouthguard, mgDisplaced: false, mgDisplaceCount: 0,
+      hydration: 100, weightCut: null, careerConcLoad: n0(init.careerConcLoad, 100),
       inj: { lacSide: null, lacLoc: null, tmjSide: null, lacMax: 0, eardrum: false, tinnitus: 0, tmj: 0, fracture: false, dental: 0, cervMax: 0, cervHits: 0, disorient: 0, balance: 0, loc: false, fencing: false, concEvents: 0, facial: { cheekSwell: 0, eyeShut: 0, splitLip: 0, noseBleed: 0, jawBruise: 0, side: 'izquierda' } },
       maxF: 0, maxG: 0, maxAlpha: 0, sumF: 0, maxRisk: 0
     };
@@ -223,22 +249,47 @@
     const tSide = R.tis[side];
     const bruise = grade(tSide, [0.12, 0.5, 1.1]);
     const swell = grade(tSide * (0.8 + R.f.bodyFat / 100), [0.15, 0.6, 1.2]);
-    const lacRisk = clamp(0.02 + 0.12 * Math.pow(ph.F / 5000, 2) * loc.lac + 0.03 * tSide, 0, 0.7);
-    let lac = 0;
-    if (rng.chance(lacRisk)) lac = ph.F > 6500 ? 3 : ph.F > 4200 ? 2 : (rng.chance(0.5) ? 2 : 1);
-    if (lac === 3 && !rng.chance(0.5)) lac = 2;
+    // v5.8: Cortes y sangrado (Lacerations, 0-100%) escalado por fuerza, zona, handWear e hinchazón previa
+    const handWearS = (S && S.handWear) || 0;
+    const prevSw = (side === 'izquierda' ? (R.eyeSwellingL || 0) : (R.eyeSwellingR || 0)) / 100;
+    const cutProb = clamp(0.07 + 0.18 * Math.pow(ph.F / 4200, 1.7) * Math.max(0.65, loc.lac) + handWearS / 360 + prevSw * 0.22 + 0.04 * tSide + (R.cutSev > 0 && R.cutSide === side ? 0.28 : 0), 0.04, 0.84);
+    const cutBefore = R.cutSev || 0;
+    let cutOpened = false;
+    if (rng.chance(cutProb)) {
+      cutOpened = true;
+      const incCut = (R.cutSev > 0 && R.cutSide === side ? rng.range(18, 34) : rng.range(24, 46)) * clamp(ph.F / 3400, 0.75, 1.45);
+      R.cutSev = clamp(R.cutSev + incCut, 0, 100);
+      if (!R.cutZone) {
+        R.cutZone = loc.id === 'boca' ? 'labio' : (loc.id === 'mejilla' ? (rng.chance(0.52) ? 'ceja' : 'mejilla') : (rng.chance(0.45) ? 'labio' : 'mejilla'));
+      }
+      R.cutSide = side;
+      R.cutStitches = Math.max(R.cutStitches, R.cutSev >= 78 ? 8 : R.cutSev >= 55 ? 5 : R.cutSev >= 28 ? 3 : 0);
+    }
+    const lac = R.cutSev >= 72 ? 3 : R.cutSev >= 38 ? 2 : (cutOpened || R.cutSev >= 18 ? 1 : 0);
     const earRisk = clamp((ph.F - 3500) / 25000, 0, 0.12) * (loc.ear >= 1 ? 1 : 0.05);
     const eardrum = rng.chance(earRisk);
     const tinnitus = loc.ear >= 1 ? rng.chance(clamp(0.25 + 0.5 * ceff, 0.2, 0.9)) : false;
 
-    // Mandíbula / ATM / dientes
-    const jawLoad = ph.F * loc.jaw / (5000 * (0.8 + 0.04 * R.f.chin) * (1 + 0.1 * (R.d.neckStr - 1)));
+    // v5.8: Protector bucal y oclusión (a medida vs estándar + desplazamiento por impacto)
+    const mgWasDisplaced = !!R.mgDisplaced;
+    const mgAbsorb = mgWasDisplaced ? 1.32 : (R.mouthguard === 'custom' ? 0.78 : 1.0);
+    const jawLoad = ph.F * loc.jaw * mgAbsorb / (5000 * (0.8 + 0.04 * R.f.chin) * (1 + 0.1 * (R.d.neckStr - 1)));
     const tmjRisk = 100 * logistic(5 * (jawLoad - 1.2));
     const fractRisk = 100 * logistic(8 * (jawLoad - 1.95));
     const fracture = rng.chance(fractRisk / 100);
     const tmj = fracture ? 3 : rng.chance(tmjRisk / 100) ? (rng.chance(0.3) ? 2 : 1) : 0;
-    const dentalRisk = clamp(tmjRisk * 0.55 * (loc.id === 'boca' ? 1.6 : loc.id === 'mandibula' ? 1.1 : 0.6), 0, 95);
+    const dentalRisk = clamp(tmjRisk * 0.55 * (mgWasDisplaced ? 1.45 : R.mouthguard === 'custom' ? 0.76 : 1.0) * (loc.id === 'boca' ? 1.6 : loc.id === 'mandibula' ? 1.1 : 0.6), 0, 95);
     const dental = rng.chance(dentalRisk / 100) ? (rng.chance(0.25) ? 2 : 1) : 0;
+    const mgDispProb = (ph.F >= 2900 || loc.id === 'mandibula' || loc.id === 'boca') ? clamp(((ph.F - 2400) / 5200) * (R.mouthguard === 'custom' ? 0.45 : 0.85) * (loc.id === 'mandibula' || loc.id === 'boca' ? 1.35 : 0.8), 0.04, 0.52) : 0;
+    const mgDisplacedNow = !!(mgDispProb > 0 && rng.chance(mgDispProb));
+    let mgPauseSec = 0;
+    if (mgDisplacedNow) {
+      R.mgDisplaceCount++;
+      if (rng.chance(0.55)) { mgPauseSec = rng.int(4, 9); R.mgDisplaced = false; }
+      else { R.mgDisplaced = true; }
+    } else if (mgWasDisplaced) {
+      R.mgDisplaced = false;
+    }
 
     // v5.7: Fatiga real de cuello (Neck Stability, 100% -> 0%) y riesgo de esguince cervical
     const neckBefore = R.neckStability == null ? 100 : R.neckStability;
@@ -253,7 +304,8 @@
 
     // v5.6: Degradación real de mandíbula (Chin Integrity, 100% -> 0%)
     const chinBefore = R.chinIntegrity;
-    const chinLoss = clamp((ph.aLin * 0.24 + ph.F / 420) * (loc.id === 'mandibula' ? 1.42 : 0.92) * (1.15 - 0.03 * R.f.chin), 2, 30);
+    const hydTax = R.hydration < 86 ? (1 + (86 - R.hydration) / 140) : 1.0;
+    const chinLoss = clamp((ph.aLin * 0.24 + ph.F / 420) * (loc.id === 'mandibula' ? 1.42 : 0.92) * (1.15 - 0.03 * R.f.chin) * (R.mouthguard === 'custom' && !mgWasDisplaced ? 0.92 : 1.0) * hydTax, 2, 32);
     R.chinIntegrity = clamp(R.chinIntegrity - chinLoss, 0, 100);
     // v5.6: Inflamación progresiva del ojo (Eye Swelling, 0-100%) en el lado real impactado
     const eyeKey = side === 'izquierda' ? 'eyeSwellingL' : 'eyeSwellingR';
@@ -276,7 +328,7 @@
     if (loc_) ringRec = 65 + Math.round(rng.range(10, 55));
     else if (s >= 0.62) ringRec = 6 + 52 * Math.pow(clamp((s - 0.62) / 0.62, 0, 1.4), 1.35) + (balance ? 8 : 0) + rng.range(-2, 4);
     else ringRec = rng.range(2, 6);
-    ringRec = Math.max(1, Math.round(ringRec));
+    ringRec = Math.max(1, Math.round(ringRec + mgPauseSec));
     const clinDays = clamp(0.2 + 16 * Math.pow(Math.max(0, ceff - 0.45), 1.4) * (1 + R.damage / 100), 0, 60);
 
     // Actualiza lesiones acumuladas
@@ -318,6 +370,8 @@
       chinBefore: Math.round(chinBefore), chinIntegrity: Math.round(R.chinIntegrity), chinLoss: Math.round(chinLoss),
       neckBefore: Math.round(neckBefore), neckStability: Math.round(R.neckStability), neckLoss: Math.round(neckLoss),
       vestibularHit: !!vestibularHit,
+      cutBefore: Math.round(cutBefore), cutSev: Math.round(R.cutSev), cutZone: R.cutZone, cutSide: R.cutSide, cutOpened, cutStitches: R.cutStitches,
+      mgDisplaced: mgDisplacedNow, mgActiveDisplaced: !!R.mgDisplaced, mgPauseSec, mouthguard: R.mouthguard,
       eyeSwellingL: Math.round(R.eyeSwellingL), eyeSwellingR: Math.round(R.eyeSwellingR), eyeSwellingSide: Math.round(R[eyeKey]),
       bruiseTxt: BRUISE[bruise], swellTxt: SWELL[swell], lacTxt: LAC[lac], cervTxt: CERV[cerv]
     };
@@ -599,6 +653,7 @@
     const rng = makeRng(seed);
     const init = opts.init || [];
     const P = [newState(rawA, init[0]), newState(rawB, init[1])];
+    P.forEach((p) => { p.weightCut = computeWeightCut(p.f, rng); p.hydration = p.weightCut.hydration; });
     const ev = [];
     const snap = () => ({
       dmg: P.map((p) => p.damage), burden: P.map((p) => 100 * (1 - p.noConc)),
@@ -608,7 +663,10 @@
       adrenaline: P.map((p) => !!(p.adrenaline && p.adrenaline.active)),
       activeHand: P.map((p) => p.activeHand),
       weakHand: P.map((p) => !!p.weakHandForced),
-      eyeSw: P.map((p) => ({ L: Math.round(p.eyeSwellingL), R: Math.round(p.eyeSwellingR) }))
+      eyeSw: P.map((p) => ({ L: Math.round(p.eyeSwellingL), R: Math.round(p.eyeSwellingR) })),
+      cut: P.map((p) => ({ sev: Math.round(p.cutSev), zone: p.cutZone, side: p.cutSide })),
+      mgDisplaced: P.map((p) => !!p.mgDisplaced),
+      hydration: P.map((p) => p.hydration)
     });
 
     // Sorteo
@@ -618,6 +676,7 @@
     const tossOdds = estimateOdds(P, { rem: [rounds, rounds], scoreDiff: 0, fouls: [0, 0], firstStriker: winToss });
     ev.push({
       type: 'toss', winner: winToss, heads, rounds, preOdds, odds: tossOdds,
+      weightCut: P.map((p) => p.weightCut), careerConcLoad: P.map((p) => p.careerConcLoad), mouthguards: P.map((p) => p.mouthguard),
       text: `Sorteo con moneda: sale ${heads ? 'cara' : 'cruz'}. ${P[winToss].f.name} gana el sorteo y golpeará primero.`,
       state: snap()
     });
@@ -676,7 +735,8 @@
         const strikerHand = S.activeHand;
         const groggyFoulF = S.groggy ? 1.38 : 1.0;
         const fatigueF = (1 + clamp(S.damage / 110, 0, 0.55)) * (aim.id === 'jaw' ? 1.45 : 0.8) * (1 + S.handWear / 150) * groggyFoulF;
-        const club = rng.chance(clamp((0.034 + (6 - e) * 0.009) * tactic.foulF * fatigueF * (weakHandBefore ? 1.55 : 1), 0.008, 0.36));
+        const range = chooseRangeFinding(S, rng);
+        const club = rng.chance(clamp((0.034 + (6 - e) * 0.009) * tactic.foulF * fatigueF * (weakHandBefore ? 1.55 : 1) * range.clubMult, 0.008, 0.52));
         const step = rng.chance(clamp((0.036 + (6 - e) * 0.009) * tactic.foulF * fatigueF, 0.008, 0.32));
         if (club) {
           S.fouls++; ded[si]++;
@@ -706,7 +766,7 @@
         if (strikerAdrenaline) { S.adrenaline = null; S.adrenalineExposed = true; }
         const receiverExposed = !!R.adrenalineExposed;
         if (receiverExposed) R.adrenalineExposed = false;
-        const ph = physics(S, R, { speedF: windQ * windup.speedF * tactic.speedF * groggySpdF * weakSpdF * adrSpdF, brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage, chinInt: R.chinIntegrity, wearF: weakHandBefore ? 1.0 : wearFactor(wearBefore) });
+        const ph = physics(S, R, { speedF: windQ * windup.speedF * range.speedF * tactic.speedF * groggySpdF * weakSpdF * adrSpdF, brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage, chinInt: R.chinIntegrity, hydration: R.hydration, careerConcLoad: R.careerConcLoad, wearF: weakHandBefore ? 1.0 : wearFactor(wearBefore) });
         applyAimStance(ph, aim, stance, R.neckStability);
         remSlaps[si] = Math.max(0, remSlaps[si] - 1);
         const dmgBefore = R.damage;
@@ -724,7 +784,8 @@
         const sym = rep.symptoms;
         // Revisión del médico de ring si el receptor está tocado
         const maxEyeR = Math.max(R.eyeSwellingL, R.eyeSwellingR);
-        const hurt = !sym.loc && (sym.disorient || sym.balance || rep.vestibularHit || rep.concRisk >= 45 || rep.lac >= 2 || rep.cerv >= 2 || rep.eardrum || rep.fracture || rep.tmj >= 2 || maxEyeR >= 85);
+        const cutThreat = R.cutSev >= 66;
+        const hurt = !sym.loc && (sym.disorient || sym.balance || rep.vestibularHit || cutThreat || rep.concRisk >= 45 || rep.lac >= 2 || rep.cerv >= 2 || rep.eardrum || rep.fracture || rep.tmj >= 2 || maxEyeR >= 85);
         let check = null;
         if (hurt) {
           const sv = rep.sev;
@@ -738,7 +799,11 @@
             { k: 'equilibrio', label: 'Equilibrio (tándem)', ok: balOk, txt: balOk ? 'Mantiene el equilibrio con los ojos cerrados.' : (rep.vestibularHit ? 'Vértigo vestibular agudo tras impacto en el oído: pierde la línea al instante.' : 'Se tambalea al caminar en línea.') },
             { k: 'preguntas', label: 'Preguntas de orientación', ok: qOk, txt: qOk ? `${Q[0]} → «${Q[1]}». Correcto.` : `${Q[0]} → duda y responde de forma confusa.` }
           ];
-          const extra = rep.eardrum ? 'Sangrado/dolor en el oído.' : rep.fracture ? 'Dolor y deformidad mandibular.' : rep.lac === 3 ? 'Herida profunda sangrante.' : rep.cerv === 3 ? 'Dolor cervical intenso.' : rep.lac === 2 ? 'Corte en el labio/mejilla: se controla el sangrado.' : null;
+          const cutStop = !!(R.cutSev >= 82 || (R.cutSev >= 72 && R.cutZone === 'ceja' && rng.chance(0.55)));
+          if (cutThreat) {
+            items[2] = { k: 'corte', label: 'Control de corte y hemorragia', ok: !cutStop, txt: cutStop ? `Corte profundo en ${R.cutZone} (${Math.round(R.cutSev)} %): hemorragia activa incontrolable.` : `Corte en ${R.cutZone} (${Math.round(R.cutSev)} %): sangrado controlado por ahora.` };
+          }
+          const extra = cutStop ? `Hemorragia severa en ${R.cutZone} (${Math.round(R.cutSev)} %): se requiere sutura urgente.` : rep.eardrum ? 'Sangrado/dolor en el oído.' : rep.fracture ? 'Dolor y deformidad mandibular.' : rep.lac === 3 ? 'Herida profunda sangrante.' : rep.cerv === 3 ? 'Dolor cervical intenso.' : rep.lac === 2 ? 'Corte en el labio/mejilla: se controla el sangrado.' : null;
           const fails = items.filter((x) => !x.ok).length;
           check = { items, extra, fails, dur: Math.round(clamp(Math.max(10, Math.min(rep.ringRec, 30) * 0.8) + 4 * rng(), 10, 27)), stop: false };
         }
@@ -747,7 +812,8 @@
         const eyeObstructed = maxEyeR >= 85 && check && !check.items[0].ok;
         const eyeTrauma = eyeObstructed || (R.inj.facial && R.inj.facial.eyeShut >= 2 && (R.inj.facial.cheekSwell >= 2 || R.inj.facial.splitLip >= 1 || R.inj.facial.noseBleed >= 1));
         const vestStop = !!(rep.vestibularHit && check && !check.items[1].ok && (rep.eardrum || rep.tinnitus || check.fails >= 2 || rng.chance(0.45)));
-        const doc = vestStop || (check && check.fails >= 2) || eyeTrauma || rep.eardrum || rep.fracture || rep.lac === 3 || rep.cerv === 3 ||
+        const cutStopDoc = !!(check && check.items[2] && check.items[2].k === 'corte' && !check.items[2].ok);
+        const doc = cutStopDoc || vestStop || (check && check.fails >= 2) || eyeTrauma || rep.eardrum || rep.fracture || rep.lac === 3 || rep.cerv === 3 ||
           (sym.disorient && sym.balance && rep.ceff > 1.08) || R.damage >= 85 || (rep.concRisk >= 75 && sym.disorient);
         if (sym.loc) {
           if (club) outcome = { kind: 'DQ', winner: ri, text: `⚖️ ¡DESCALIFICACIÓN! ${S.f.name} deja KO a ${R.f.name} con un golpe ilegal (Clubbing). ${R.f.name} gana por DQ.` };
@@ -757,9 +823,10 @@
           rep.ringRec = Math.min(rep.ringRec, 25);
           if (S.fouls >= 3) outcome = { kind: 'DQ', winner: ri, text: `⚖️ ¡DESCALIFICACIÓN! ${S.f.name} acumula 3 faltas tras un golpe ilegal (Clubbing). ${R.f.name} gana por DQ.` };
         } else if (doc) {
-          const why = vestStop ? 'afectación vestibular severa (vértigo e inestabilidad sin pérdida de conciencia)' : eyeObstructed ? 'visión obstruida (ojo cerrado por inflamación severa)' : eyeTrauma ? 'ojo cerrado por hematoma periorbital y trauma facial severo' : rep.eardrum ? 'sospecha de perforación timpánica' : rep.fracture ? 'sospecha de fractura mandibular' : rep.lac === 3 ? 'herida profunda' : rep.cerv === 3 ? 'lesión cervical severa' : check && check.fails >= 2 ? 'fallar la evaluación neurológica (' + check.fails + '/3 pruebas)' : 'signos de conmoción cerebral';
+          const why = cutStopDoc ? `corte grave sin controlar en ${R.cutZone} (${Math.round(R.cutSev)} %)` : vestStop ? 'afectación vestibular severa (vértigo e inestabilidad sin pérdida de conciencia)' : eyeObstructed ? 'visión obstruida (ojo cerrado por inflamación severa)' : eyeTrauma ? 'ojo cerrado por hematoma periorbital y trauma facial severo' : rep.eardrum ? 'sospecha de perforación timpánica' : rep.fracture ? 'sospecha de fractura mandibular' : rep.lac === 3 ? 'herida profunda' : rep.cerv === 3 ? 'lesión cervical severa' : check && check.fails >= 2 ? 'fallar la evaluación neurológica (' + check.fails + '/3 pruebas)' : 'signos de conmoción cerebral';
           if (check) check.stop = true;
-          outcome = { kind: 'TKO_DOC', winner: si, text: `🩺 El médico de ring detiene el combate por ${why}. ${S.f.name} gana por TKO médico.` };
+          if (cutStopDoc) outcome = { kind: 'TKO_CUT', winner: si, text: `🩸 El médico de ring detiene el combate por ${why}. ${S.f.name} gana por TKO (Corte).` };
+          else outcome = { kind: 'TKO_DOC', winner: si, text: `🩺 El médico de ring detiene el combate por ${why}. ${S.f.name} gana por TKO médico.` };
         } else if (rep.ringRec > 60) {
           outcome = { kind: 'TKO_REC', winner: si, text: `${R.f.name} no se recupera en 60 s (≈${rep.ringRec} s). ${S.f.name} gana por TKO.` };
         } else if (S.fouls >= 3) {
@@ -804,9 +871,10 @@
         // Fase de recuperación en tiempo real (ventana de 30 s)
         let recov = null;
         if (!sym.loc && !(knockdown && knockdown.koByCount)) {
-          const stopAt = outcome.kind === 'TKO_DOC' ? (check ? check.dur : Math.min(Math.max(rep.ringRec, 8), 60)) : null;
+          const isDocStop = outcome.kind === 'TKO_DOC' || outcome.kind === 'TKO_CUT';
+          const stopAt = isDocStop ? (check ? check.dur : Math.min(Math.max(rep.ringRec, 8), 60)) : null;
           const end = stopAt != null ? stopAt : rep.ringRec > 60 ? 60 : Math.max(rep.ringRec, check ? check.dur : 0);
-          recov = { window: 60, readyAt: rep.ringRec <= 60 && (stopAt == null || rep.ringRec <= stopAt) ? rep.ringRec : null, end, result: outcome.kind === 'TKO_DOC' ? 'doc' : outcome.kind === 'TKO_REC' ? 'tko' : 'ok' };
+          recov = { window: 60, readyAt: rep.ringRec <= 60 && (stopAt == null || rep.ringRec <= stopAt) ? rep.ringRec : null, end, result: isDocStop ? 'doc' : outcome.kind === 'TKO_REC' ? 'tko' : 'ok' };
           // v5.6: penalización real Groggy por recuperación al límite (>42 s de 60 s) o sobrevivir a Knockdown
           if (outcome.kind === 'continue') {
             if (knockdown && knockdown.rose) {
@@ -848,7 +916,7 @@
         ev.push({
           type: 'slap', n, round: r, k, totalSlaps: rounds * 2, striker: si, receiver: ri, loc: loc.label, locId: loc.id,
           side, faceSide: side === 'izquierda' ? 'L' : 'R', windQ, windTxt, brace, club, step, flinch, fouls, tactic, report: rep, setup, check, recov,
-          aim, stance, windup, knockdown, review, hand, handWear: [P[0].handWear, P[1].handWear],
+          aim, stance, windup, range, knockdown, review, hand, handWear: [P[0].handWear, P[1].handWear], cutStopDoc: !!cutStopDoc,
           strikerGroggy, receiverGroggy: R.groggy ? { active: true, penPct: Math.round(R.groggyPen * 100), reason: R.groggyReason } : null,
           strikerAdrenaline, receiverAdrenaline: R.adrenaline && R.adrenaline.active ? Object.assign({}, R.adrenaline) : null,
           receiverExposed, vestibularHit: !!rep.vestibularHit, vestStop: !!vestStop,
@@ -892,6 +960,27 @@
           P[lost108].adrenaline = { active: true, boostPct: rng.int(8, 12), reason: `ronda ${r} (10-8 en contra)` };
         }
         ev.push({ type: 'round', round: r, cards, ded, knockdown: kdWinner >= 0, kdCounts: kdRound.slice(), judgeNames: JUDGE_NAMES, text: roundText(P, cards, r, ded) + (kdWinner >= 0 ? ` 🥊 Knockdown: ronda 10-8 para ${P[kdWinner].f.name}.` : ''), state: snap() });
+        // v5.8: Intervención del cutman entre rondas para cerrar cortes activos
+        if (r < rounds && !ended) {
+          for (const ci of [0, 1]) {
+            const pC = P[ci];
+            if (pC.cutSev >= 22) {
+              const before = Math.round(pC.cutSev);
+              const good = rng.chance(pC.cutSev >= 72 ? 0.45 : 0.72);
+              const drop = good ? rng.range(16, 32) : rng.range(4, 11);
+              pC.cutSev = clamp(pC.cutSev - drop, 8, 100);
+              const after = Math.round(pC.cutSev);
+              if (good) pC.cutmanSaves++;
+              ev.push({
+                type: 'cutman', round: r, fighter: ci, zone: pC.cutZone, side: pC.cutSide,
+                before, after, ok: good, state: snap(),
+                text: good
+                  ? `🩹 Cutman controla el corte en ${pC.cutZone} de ${pC.f.name} (${before} % → ${after} %) con adrenalina y vaselina.`
+                  : `🩸 El cutman intenta cerrar el corte en ${pC.cutZone} de ${pC.f.name}, pero sigue sangrando (${before} % → ${after} %).`
+              });
+            }
+          }
+        }
         // v5.7: Parada de esquina / Tirar la toalla (Corner Stoppage) entre rondas
         if (r < rounds && !ended) {
           for (const li of [0, 1]) {
@@ -1022,7 +1111,7 @@
     let result;
     if (ended) {
       const o = ended.outcome;
-      const method = o.kind === 'KO' ? (o.koByCount ? 'KO (cuenta de 10)' : 'KO') : o.kind === 'DQ' ? 'DQ' : o.kind === 'TKO_CORNER' ? 'TKO (Parada de esquina)' : o.kind === 'TKO_DOC' ? 'TKO médico' : 'TKO';
+      const method = o.kind === 'KO' ? (o.koByCount ? 'KO (cuenta de 10)' : 'KO') : o.kind === 'DQ' ? 'DQ' : o.kind === 'TKO_CUT' ? 'TKO (Corte)' : o.kind === 'TKO_CORNER' ? 'TKO (Parada de esquina)' : o.kind === 'TKO_DOC' ? 'TKO médico' : 'TKO';
       result = { method, detail: o.kind, winner: o.winner, text: o.text, round: ended.round, slap: n, overtime };
     } else {
       const wins = sc.wins, a = sc.a, b = sc.b;
@@ -1077,7 +1166,11 @@
     if (p.weakHandForced) { days += 14; notes.push(`Lesión aguda de mano dominante en combate (forzado a cambiar a mano ${p.activeHand === 'I' ? 'izquierda' : 'derecha'}): inmovilización y valoración traumatológica.`); }
     else if (p.handInj >= 1) { days += [0, 3, 10, 28][p.handInj]; notes.push(`${HAND_LBL[p.handInj]} por los impactos lanzados: reposo y valoración traumatológica de mano/muñeca.`); }
     if (p.knockdowns > 0) { days += 14 * Math.min(p.knockdowns, 2); notes.push(`Sufrió ${p.knockdowns} knockdown${p.knockdowns === 1 ? '' : 's'}: protocolo de conmoción y revisión neurológica.`); }
-    const stopped = result.detail === 'TKO_DOC' || result.detail === 'TKO_REC' || result.detail === 'KO' || result.detail === 'DQ';
+    if (p.cutStitches > 0) { days += p.cutStitches >= 8 ? 18 : p.cutStitches >= 5 ? 12 : 7; notes.push(`🩸 Laceración facial en ${p.cutZone || 'mejilla'} (≈${p.cutStitches} puntos de sutura): cura estéril y retirada de puntos en 7–10 días.`); }
+    if (p.mgDisplaceCount > 0) { notes.push(`🦷 El protector bucal (${p.mouthguard === 'custom' ? 'a medida' : 'estándar'}) se desplazó ${p.mgDisplaceCount} ${p.mgDisplaceCount === 1 ? 'vez' : 'veces'} durante el combate.`); }
+    if (p.hydration < 82) { notes.push(`💧 Deshidratación acusada tras el corte de peso (hidratación ${p.hydration} %): rehidratación oral/IV y control renal.`); }
+    if (p.careerConcLoad >= 25) { notes.push(`🧠 Carga neurológica de carrera acumulada (${p.careerConcLoad} %): seguimiento neurológico estricto.`); }
+    const stopped = result.detail === 'TKO_DOC' || result.detail === 'TKO_CUT' || result.detail === 'TKO_REC' || result.detail === 'KO' || result.detail === 'DQ';
     const received = p.slapsTaken > 0;
     if (p.cornerStopped) { notes.push('🏳️ Parada preventiva de esquina (tiraron la toalla): se evitó castigo extremo y 30–60 días adicionales de baja neurológica.'); }
     else if (result.winner !== i && stopped && result.detail !== 'DQ') days += 14;
@@ -1095,6 +1188,9 @@
       cerv: CERV[I.cervMax], inj: I, fouls: p.fouls, handWear: Math.round(p.handWear), handInj: p.handInj, handInjLabel: HAND_LBL[p.handInj], knockdowns: p.knockdowns,
       chinIntegrity: Math.round(p.chinIntegrity), neckStability: Math.round(p.neckStability == null ? 100 : p.neckStability),
       vestibularHits: p.vestibularHits || 0, cornerStopped: !!p.cornerStopped,
+      cutSev: Math.round(p.cutSev || 0), cutZone: p.cutZone, cutSide: p.cutSide, cutStitches: p.cutStitches || 0,
+      hydration: p.hydration, weightCut: p.weightCut, mouthguard: p.mouthguard, mgDisplaceCount: p.mgDisplaceCount || 0,
+      careerConcLoad: Math.round(p.careerConcLoad || 0),
       weakHandForced: !!p.weakHandForced, activeHand: p.activeHand,
       eyeSwellingL: Math.round(p.eyeSwellingL), eyeSwellingR: Math.round(p.eyeSwellingR),
       face: { before: faceOf(p, true), after: faceOf(p, false) },
@@ -1120,6 +1216,7 @@
       eyeL: Math.max(eye(tL, eL), before ? 0 : (p.eyeSwellingL >= 85 ? 2 : p.eyeSwellingL >= 55 ? 1 : 0)),
       eyeR: Math.max(eye(tR, eR), before ? 0 : (p.eyeSwellingR >= 85 ? 2 : p.eyeSwellingR >= 55 ? 1 : 0)),
       eyeSwellingL: before ? 0 : Math.round(p.eyeSwellingL || 0), eyeSwellingR: before ? 0 : Math.round(p.eyeSwellingR || 0),
+      cutSev: before ? 0 : Math.round(p.cutSev || 0), cutZone: before ? null : p.cutZone, cutSide: before ? null : p.cutSide,
       lac: before ? 0 : I.lacMax, lacSide: I.lacSide, lacLoc: I.lacLoc,
       tmj: before ? 0 : I.tmj, tmjSide: I.tmjSide, dental: before ? 0 : I.dental,
       eardrum: !before && I.eardrum, eardrumSide: I.eardrumSide,

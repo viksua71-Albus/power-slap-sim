@@ -205,7 +205,9 @@
       { lbl: 'Récord (V-D-E)', va: sa.rec, vb: sb.rec, na: (opts.carA ? opts.carA.w : 0) - (opts.carA ? opts.carA.l : 0), nb: (opts.carB ? opts.carB.w : 0) - (opts.carB ? opts.carB.l : 0) },
       { lbl: '% KO', va: `${sa.koPct} %`, vb: `${sb.koPct} %`, na: sa.koPct, nb: sb.koPct },
       { lbl: 'Racha actual', va: sa.streak > 0 ? `🔥 ${sa.streak}` : '0', vb: sb.streak > 0 ? `🔥 ${sb.streak}` : '0', na: sa.streak, nb: sb.streak },
-      { lbl: 'ELO (P4P)', va: `${Math.round(opts.eloA || 1000)}`, vb: `${Math.round(opts.eloB || 1000)}`, na: +(opts.eloA || 1000), nb: +(opts.eloB || 1000) }
+      { lbl: 'ELO (P4P)', va: `${Math.round(opts.eloA || 1000)}`, vb: `${Math.round(opts.eloB || 1000)}`, na: +(opts.eloA || 1000), nb: +(opts.eloB || 1000) },
+      { lbl: '🦷 Protector bucal', va: a.mouthguard === 'custom' ? 'A medida' : 'Estándar', vb: b.mouthguard === 'custom' ? 'A medida' : 'Estándar', na: a.mouthguard === 'custom' ? 2 : 1, nb: b.mouthguard === 'custom' ? 2 : 1 },
+      { lbl: '🧠 Carga de carrera', va: `${(typeof window !== 'undefined' && window.PCareer && PCareer.concussionLoad && opts.carA) ? PCareer.concussionLoad(opts.carA) : 0} %`, vb: `${(typeof window !== 'undefined' && window.PCareer && PCareer.concussionLoad && opts.carB) ? PCareer.concussionLoad(opts.carB) : 0} %`, na: 0, nb: 0 }
     ];
 
     const h2hBanner = h2h && h2h.total >= 1

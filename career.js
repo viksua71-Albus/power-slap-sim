@@ -65,6 +65,15 @@
     return clamp(100 * (1 - Math.exp(-(0.05 * c.conc + 0.16 * c.locs + 0.003 * c.totalDamage + 0.01 * c.fightsN) * ageF)), 0, 99);
   }
   function chronic(c) { return clamp(1.5 * c.locs + 0.5 * c.conc, 0, 30); }
+  // v5.8: Carga neurológica de carrera (0-100) desde historial guardado (KO, TKO, conmociones)
+  function concussionLoad(c) {
+    if (!c) return 0;
+    const hist = Array.isArray(c.history) ? c.history : [];
+    const tkoL = hist.filter((h) => h && (h.res === 'L' || /^d/i.test(String(h.res || ''))) && /^(KO|TKO)/i.test(String(h.method || ''))).length;
+    const koL = Math.max(c.koL || 0, tkoL);
+    const raw = (c.locs || 0) * 14 + (c.conc || 0) * 5.5 + koL * 8 + (c.totalDamage || 0) * 0.035;
+    return Math.round(clamp(raw, 0, 100));
+  }
   // v5.2: recuperación del daño en tiempo real (calendario real)
   function healedDamage(c, now) {
     const ch = chronic(c), base = +c.damage || 0;
@@ -127,7 +136,7 @@
       const ts = C.suspendedUntilTs(c);
       return ts > Date.now() ? Math.max(1, Math.ceil((ts - Date.now()) / DAY_MS)) : 0;
     },
-    brainRisk, chronic, syncRealTimeHeal,
+    brainRisk, chronic, concussionLoad, syncRealTimeHeal,
     currentDamage: (c, now) => (c ? healedDamage(c, now || Date.now()) : 0),
     // Descansar cura daño residual/fatiga, pero NO altera las bajas médicas en tiempo real
     rest(days) {

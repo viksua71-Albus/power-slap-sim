@@ -914,3 +914,11 @@ select{max-width:100%;text-overflow:ellipsis}
 .adr-pill{background:rgba(250,204,21,.20);color:#fde047;border:1px solid rgba(250,204,21,.6);padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:800}
 .prep-pill.is-towel{background:linear-gradient(135deg,#f8fafc,#cbd5e1);color:#0f172a;border:2px solid #94a3b8}
 .log li.corner-stop{border-left:3px solid #e2e8f0;background:rgba(226,232,240,.08)}
+
+/* v5.8 */
+.hbadge.is-cut{background:rgba(220,38,38,.20);color:#fca5a5;border-color:rgba(248,113,113,.55)}
+.hbadge.is-mg{background:rgba(251,146,60,.18);color:#fdba74;border-color:rgba(251,146,60,.5)}
+.hbadge.is-hyd{background:rgba(56,189,248,.14);color:#7dd3fc;border-color:rgba(56,189,248,.4)}
+.range-pill{background:rgba(244,114,182,.16);color:#f9a8d4;border:1px solid rgba(244,114,182,.45);padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:700}
+.log li.cutman{border-left:3px solid #f87171;background:rgba(248,113,113,.07)}
+.hud-meta-v58{font-size:.73rem;color:var(--muted);margin-top:2px;display:flex;flex-wrap:wrap;gap:6px}
