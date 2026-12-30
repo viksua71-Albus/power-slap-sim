@@ -371,6 +371,7 @@
       <div class="hand-ind" id="hand${i}"><span id="handl${i}">✋ Mano ${f.dom === 'I' ? 'I' : 'D'}</span><span class="hand-bar"><i id="handb${i}"></i></span><b id="handt${i}">0 %</b></div>
       <div class="chin-ind" id="chin${i}"><span>🦴 Mandíbula</span><span class="chin-bar"><i id="chinb${i}"></i></span><b id="chint${i}">100 %</b></div>
       <div class="neck-ind" id="neck${i}"><span>🔩 Cuello</span><span class="neck-bar"><i id="neckb${i}"></i></span><b id="neckt${i}">100 %</b></div>
+      <div class="shoulder-ind" id="shoulder${i}"><span>💪 Hombro</span><span class="shoulder-bar"><i id="shoulderb${i}" style="width:100%"></i></span><b id="shouldert${i}">100 %</b></div>
       <div class="hud-badges" id="badges${i}"></div>
       <div class="blabel"><span id="inf${i}">Golpes recibidos: 0</span><span>${sim.init && sim.init[i] && sim.init[i].damage ? 'daño previo ' + fmt(sim.init[i].damage) + ' %' : ''}</span></div></div>`).join('');
   }
@@ -400,6 +401,10 @@
       const nb = g('neckb' + i), nt = g('neckt' + i);
       if (nb) { nb.style.width = ns + '%'; nb.style.background = ns < 40 ? '#ff3b4a' : ns < 65 ? '#f1c40f' : '#2ecc71'; }
       if (nt) nt.textContent = fmt(ns) + ' %' + (ns < 40 ? ' ⚠ al límite' : ns < 65 ? ' · fatigado' : '');
+      const sh = state.shoulder ? clamp(state.shoulder[i], 0, 100) : 100;
+      const sb = g('shoulderb' + i), st = g('shouldert' + i);
+      if (sb) { sb.style.width = sh + '%'; sb.style.background = sh < 40 ? '#ff3b4a' : sh < 65 ? '#f1c40f' : '#2ecc71'; }
+      if (st) st.textContent = fmt(sh) + ' %' + (sh < 40 ? ' ⚠ sobrecargado' : sh < 65 ? ' · fatigado' : '');
       const bg = g('badges' + i);
       if (bg) {
         const pills = [];
@@ -444,7 +449,7 @@
     if (!ev || !ev.tactic) { el.classList.add('hidden'); return; }
     const S = sim.fighters[ev.striker], t = ev.tactic, cr = ev.crowd;
     el.classList.remove('hidden');
-    el.innerHTML = `<span class="tac-pill tac-${t.id}">${t.icon} <b>${esc(t.label)}</b> · ${esc(S.name)}: ${esc(t.reason)}</span>${ev.windup ? `<span class="windup-pill">✋ ${esc(ev.windup.label)}</span>` : ''}${ev.range && ev.range.id !== 'clean' ? `<span class="range-pill">📏 ${esc(ev.range.label)}</span>` : ''}${ev.strikerAdrenaline ? `<span class="adr-pill">⚡ ADRENALINA (+${ev.strikerAdrenaline.boostPct} % pot.)</span>` : ''}${ev.strikerGroggy ? `<span class="groggy-pill">😵 Groggy (−${ev.strikerGroggy.penPct} % pot.)</span>` : ''}${ev.weakHand ? `<span class="weak-pill">🩹 MANO DÉBIL (${ev.strikerHand} · −22 % pot.)</span>` : ''}${ev.aim ? `<span class="aim-pill">${ev.aim.icon} ${esc(ev.aim.label)}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} ${esc(sim.fighters[ev.receiver].name)}: ${esc(ev.stance.label)}</span>` : ''}${cr ? `<span class="crowd-pill">${cr.icon} ${esc(cr.label)}</span>` : ''}`;
+    el.innerHTML = `<span class="tac-pill tac-${t.id}">${t.icon} <b>${esc(t.label)}</b> · ${esc(S.name)}: ${esc(t.reason)}</span>${ev.windup ? `<span class="windup-pill">✋ ${esc(ev.windup.label)}</span>` : ''}${ev.range && ev.range.id !== 'clean' ? `<span class="range-pill">📏 ${esc(ev.range.label)}</span>` : ''}${ev.traj ? `<span class="traj-pill">Trayectoria ${ev.traj.icon} ${esc(ev.traj.label)}</span>` : ''}${ev.patternRead && ev.patternRead.read ? `<span class="read-pill">${ev.patternRead.broken ? '👁️ LECTURA ROTA (varió)' : '👁️ PATRÓN LEÍDO'}</span>` : ''}${ev.strikerAdrenaline ? `<span class="adr-pill">⚡ ADRENALINA (+${ev.strikerAdrenaline.boostPct} % pot.)</span>` : ''}${ev.strikerGroggy ? `<span class="groggy-pill">😵 Groggy (−${ev.strikerGroggy.penPct} % pot.)</span>` : ''}${ev.weakHand ? `<span class="weak-pill">🩹 MANO DÉBIL (${ev.strikerHand} · −22 % pot.)</span>` : ''}${ev.aim ? `<span class="aim-pill">${ev.aim.icon} ${esc(ev.aim.label)}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} ${esc(sim.fighters[ev.receiver].name)}: ${esc(ev.stance.label)}</span>` : ''}${cr ? `<span class="crowd-pill">${cr.icon} ${esc(cr.label)}</span>` : ''}`;
   }
   function narr(t) { $('#narr').innerHTML = t; }
   function pop(worldX, worldY, text, color) {
@@ -478,7 +483,7 @@
     const ck = ev.check;
     $('#report').innerHTML = `<h2>🩺 Informe médico <span>· cachetada ${ev.n}/${ev.totalSlaps}</span></h2>
       <div class="rhead"><div class="t">Receptor: ${esc(R.name)}</div><div class="s">Golpeó ${esc(S.name)} · ronda ${ev.round} · ${ev.loc} (${ev.side}) · ${ev.windup ? `✋ ${esc(ev.windup.label)} · ` : ''}prep. ${ev.setup} s${ev.tactic ? ` · <span class="tac-inline tac-${ev.tactic.id}">${ev.tactic.icon} ${esc(ev.tactic.label)}</span>` : ''}${ev.strikerAdrenaline ? ` · <span class="adr-pill">⚡ ADRENALINA (+${ev.strikerAdrenaline.boostPct} %)</span>` : ''}</div>
-        ${ev.aim || ev.stance || (ev.range && ev.range.id !== 'clean') ? `<div class="s aim-line">${ev.aim ? `<span class="aim-pill">${ev.aim.icon} Puntería: <b>${esc(ev.aim.label)}</b> (${esc(ev.aim.desc)})</span>` : ''}${ev.range && ev.range.id !== 'clean' ? `<span class="range-pill">📏 ${esc(ev.range.label)}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} Postura de ${esc(R.name)}: <b>${esc(ev.stance.label)}</b> (${esc(ev.stance.desc)})</span>` : ''}</div>` : ''}</div>
+        ${ev.aim || ev.stance || (ev.range && ev.range.id !== 'clean') ? `<div class="s aim-line">${ev.aim ? `<span class="aim-pill">${ev.aim.icon} Puntería: <b>${esc(ev.aim.label)}</b> (${esc(ev.aim.desc)})</span>` : ''}${ev.range && ev.range.id !== 'clean' ? `<span class="range-pill">📏 ${esc(ev.range.label)}</span>` : ''}${ev.traj ? `<span class="traj-pill">Trayectoria ${ev.traj.icon} <b>${esc(ev.traj.label)}</b> (${esc(ev.traj.desc)})</span>` : ''}${ev.patternRead && ev.patternRead.read ? `<span class="read-pill">${ev.patternRead.broken ? '👁️ Lectura rota: el golpeador varió su patrón' : `👁️ PATRÓN LEÍDO: ${esc(R.name)} anticipó el golpe y mejoró su preparación (−flinching)`}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} Postura de ${esc(R.name)}: <b>${esc(ev.stance.label)}</b> (${esc(ev.stance.desc)})</span>` : ''}</div>` : ''}</div>
       ${VIS ? `<div class="sec"><h3>🎯 Mapa de impacto</h3>${VIS.impactMapSVG(VIS.zonesFromSlap(ev), { compact: true, title: 'Mapa de impacto de la cachetada' })}</div>` : ''}
       <div class="sec" style="margin-top:4px"><div class="blabel"><span>Riesgo de conmoción</span><b class="lv${lvl(r.concRisk, [20, 45, 70])}">${fmt(r.concRisk)} %</b></div>
         <div class="gauge"><i style="left:calc(${clamp(r.concRisk, 0, 100)}% - 2px)"></i></div></div>
@@ -554,7 +559,7 @@
     }
     if (mh) mh.textContent = sim.rounds === 5 ? '5 rondas · Campeonato / Defensa del Cinturón' : '3 rondas · combate normal';
     if (tb) {
-      if (fightCtx.mode === 'challenge') { tb.innerHTML = `🏆 <b>COMBATE DE DESAFÍO POR EL TÍTULO (5 RONDAS)</b> · ${esc(sim.fighters[0].name)} vs 🔒 ${esc(sim.fighters[1].name)}`; tb.classList.remove('hidden'); }
+      if (fightCtx.mode === 'challenge') { tb.innerHTML = `⭐ <b>SUPERPELEA / EXHIBICIÓN ESPECIAL (5 RONDAS) · NO VALE TÍTULO</b> · ${esc(sim.fighters[0].name)} vs 🔒 ${esc(sim.fighters[1].name)}`; tb.classList.remove('hidden'); }
       else if (sim.rounds === 5) { tb.innerHTML = `🏆 <b>COMBATE TITULAR · CAMPEONATO A 5 RONDAS</b> · ${esc(sim.fighters[0].name)} vs ${esc(sim.fighters[1].name)}`; tb.classList.remove('hidden'); }
       else tb.classList.add('hidden');
     }
@@ -568,7 +573,7 @@
       if (isBig && AUD.crowd) AUD.crowd('drumroll');
       if (AUD.speak) {
         const remTxt = fightCtx.preH2H && fightCtx.preH2H.total >= 1 ? ' ¡Combate de revancha!' : '';
-        const ctxIntro = fightCtx.mode === 'challenge' ? 'Desafío por el título. ' : fightCtx.mode === 'tourney' ? `${fightCtx.label}. ` : '';
+        const ctxIntro = fightCtx.mode === 'challenge' ? 'Superpelea / exhibición especial: no está el título en juego. ' : fightCtx.mode === 'tourney' ? `${fightCtx.label}. ` : '';
         AUD.speak(`${ctxIntro}${sim.fighters[0].name} contra ${sim.fighters[1].name}.${remTxt}`, 'high');
       }
     }
@@ -751,7 +756,7 @@
         await sleep(Math.round((wc === 1 ? 260 : 210) / Math.max(1, speed)));
         if (run !== runId) { pov.classList.add('hidden'); return; }
       }
-      pov.innerHTML = `<span class="prep-pill is-slap">💥 ¡SLAP!</span>`;
+      pov.innerHTML = `<span class="prep-pill is-slap">💥 ¡SLAP!</span>${ev.traj ? ` <span class="prep-pill traj-pill">Trayectoria ${ev.traj.icon} ${esc(ev.traj.label)}</span>` : ''}${ev.patternRead && ev.patternRead.read && !ev.patternRead.broken ? ' <span class="prep-pill read-pill">👁️ PATRÓN LEÍDO</span>' : ''}`;
       setTimeout(() => { if (run === runId) pov.classList.add('hidden'); }, Math.round(320 / Math.max(1, speed)));
     }
     // 2) Golpe
@@ -779,9 +784,12 @@
     const adrTag = ev.strikerAdrenaline ? ` · ⚡ Adrenalina (+${ev.strikerAdrenaline.boostPct} %)` : '';
     const vestTag = r.vestibularHit ? ' · 👂 vértigo vestibular' : '';
     const rfTag = ev.range && ev.range.id !== 'clean' ? ` · 📏 ${esc(ev.range.short)}` : '';
+    const trajTag = ev.traj ? ` · ${ev.traj.icon} ${esc(ev.traj.short)}` : '';
+    const readTag = ev.patternRead && ev.patternRead.read ? (ev.patternRead.broken ? ' · 👁️ lectura rota' : ' · 👁️ PATRÓN LEÍDO') : '';
+    const shTag = ev.shoulder && ev.shoulder.injury ? ` · 💪 lesión de hombro` : '';
     const cutTag = r.cutOpened ? ` · 🩸 corte ${r.cutSev} % (${esc(r.cutZone)})` : '';
     const mgTag = r.mgDisplaced ? ` · 🦷 protector desplazado${r.mgPauseSec ? ' (+' + r.mgPauseSec + ' s)' : ''}` : '';
-    const baseMeta = `${esc(ev.headline)}${tacTag}${windTag}${rfTag}${adrTag}${aimTag} · daño +${fmt(r.dmgInc, 1)}${vestTag}${cutTag}${mgTag}${r.eardrum ? ' · tímpano' : ''}${r.fracture ? ' · posible fractura' : ''}`;
+    const baseMeta = `${esc(ev.headline)}${tacTag}${windTag}${rfTag}${trajTag}${readTag}${shTag}${adrTag}${aimTag} · daño +${fmt(r.dmgInc, 1)}${vestTag}${cutTag}${mgTag}${r.eardrum ? ' · tímpano' : ''}${r.fracture ? ' · posible fractura' : ''}`;
     const recMeta = !livePending && ev.recov && ev.recov.readyAt != null ? ' · recuperación ' + ev.recov.readyAt + ' s' : (livePending ? ' · ⏳ evaluación en curso…' : '');
     const logLi = addLog(`<b>${ev.isOT ? '⚡ OT' : 'R' + ev.round} · #${ev.n}</b> ${esc(ev.text)}${c}<small class="slap-meta">${baseMeta}${recMeta}</small>${foulHtml}${ev.commentary ? `<small class="comm-log">${ev.crowd ? ev.crowd.icon + ' ' : ''}${esc(ev.commentary)}</small>` : ''}`, 'slap ' + (si ? 'b' : 'a'), ev);
     narr(`💥 ${esc(ev.text)}${ev.fouls.length && !reviewFoulHidden ? `<br><span class="foul-narr">${ev.fouls.map((f) => esc(f.text)).join(' ')}</span>` : ''}${commLine}<br><span class="muted">${esc(ev.headline)}</span>`);
@@ -1169,6 +1177,10 @@
           <div>🩸 Corte / puntos de sutura</div><div class="lv${s.cutSev >= 72 ? 3 : s.cutSev >= 38 ? 2 : s.cutSev >= 18 ? 1 : 0}">${s.cutSev >= 18 ? `${s.cutSev} % (${esc(s.cutZone || 'facial')}) · ≈${s.cutStitches || 0} puntos` : 'Sin cortes'}</div>
           <div>💧 Hidratación (corte de peso)</div><div class="lv${(s.hydration || 100) < 76 ? 3 : (s.hydration || 100) < 85 ? 2 : 0}">${s.hydration || 100} %${s.weightCut ? ` · ${esc(s.weightCut.label)} (corte ${s.weightCut.cutPct} %)` : ''}</div>
           <div>🦷 Protector bucal</div><div class="lv${s.mgDisplaceCount ? 1 : 0}">${s.mouthguard === 'custom' ? 'A medida' : 'Estándar'}${s.mgDisplaceCount ? ` · desplazado ${s.mgDisplaceCount}×` : ''}</div>
+          <div>💪 Hombro (fatiga del golpeador)</div><div class="lv${(s.shoulder == null ? 100 : s.shoulder) < 40 ? 3 : (s.shoulder == null ? 100 : s.shoulder) < 65 ? 2 : 0}">${s.shoulder == null ? 100 : s.shoulder} %${s.shoulderInj ? ` · ⚠ lesión de hombro (${s.shoulderInj === 2 ? 'rotura parcial' : 'tendinopatía'})` : ''}</div>
+          <div>↔️ Trayectorias lanzadas</div><div>${s.trajCount ? `↔️ ${s.trajCount.horizontal || 0} · ↘️ ${s.trajCount.descending || 0} · ↗️ ${s.trajCount.ascending || 0}` : '—'}</div>
+          <div>👁️ Patrones leídos por el rival</div><div class="lv${s.patternReads ? 1 : 0}">${s.patternReads || 0}</div>
+          <div>🕒 Conmoción retardada</div><div class="lv${s.delayedConc ? 2 : 0}">${s.delayedConc ? `En observación · posible aparición en ≈${s.delayedConc.revealHours} h (+${s.delayedConc.extraDays} d de baja si se confirma)` : 'No prevista'}</div>
           <div>🧠 Carga neurológica de carrera</div><div class="lv${(s.careerConcLoad || 0) >= 45 ? 3 : (s.careerConcLoad || 0) >= 20 ? 2 : 0}">${s.careerConcLoad || 0} %</div>
           <div>👁 Inflamación ocular máx.</div><div class="lv${Math.max(s.eyeSwellingL || 0, s.eyeSwellingR || 0) >= 85 ? 3 : Math.max(s.eyeSwellingL || 0, s.eyeSwellingR || 0) >= 55 ? 2 : 0}">Izq. ${s.eyeSwellingL || 0} % · Der. ${s.eyeSwellingR || 0} %</div>
           <div>✋ Mano/muñeca del golpeador</div><div class="lv${s.weakHandForced ? 3 : (s.handInj || 0)}">${s.weakHandForced ? '🩹 Cambio forzado a mano débil (' + s.activeHand + ')' : esc(s.handInjLabel || 'Sin molestias')} · desgaste ${s.handWear || 0} %</div>
@@ -1756,6 +1768,7 @@
     if (mode !== 'replace' && obj.elo && typeof obj.elo === 'object') Object.keys(obj.elo).forEach((k) => { const e = obj.elo[k]; if (e && (!ELO[k] || (+e.matches || 0) > (+ELO[k].matches || 0))) ELO[k] = e; });
     if (mode !== 'replace' && obj.records && typeof obj.records === 'object') RECORDS = Object.assign({}, RECORDS, obj.records);
     refreshRecordsFromState();
+    dedupeHof(); migrateSuperfightBelt();
     saveElo(); saveBelt(); saveH2H(); saveCd(); saveHof(); saveHofA(); saveT(); save(); tickCountdown();
     refreshAll();
     return { added, updated, total: incoming.length };
@@ -1836,7 +1849,7 @@
     const host = $('#hof'); if (!host || !HOFM) return;
     CAR.syncRealTimeHeal();
     archiveFighters(CAR.list());
-    const beltHtml = BC ? BC.beltCardHTML(BELT, BELT ? 'El campeón defiende el cinturón en cada torneo o desafío por el título.' : '') : '';
+    const beltHtml = BC ? BC.beltCardHTML(BELT, BELT ? 'El campeón es siempre quien gana el torneo entero. La superpelea contra el perfil protegido es una exhibición y no cambia el cinturón.' : '') : '';
     host.innerHTML = beltHtml + HOFM.renderHofHTML(CAR.list(), HOF, hofSort.key, hofSort.dir, HOFA, hofFilter, hofClearArm, CAR.activeMedSusp(), medClearArm, ELO, RECORDS);
     $$('#hof [data-hf]').forEach((b) => b.addEventListener('click', () => { hofFilter = b.dataset.hf; hofClearArm = false; renderHof(); }));
     const hc = $('#hof-clear');
@@ -1915,6 +1928,66 @@
     }
     if (dirty) saveT();
   }
+
+  // v5.9: migración — la superpelea contra el perfil protegido (Alba) ya no cuenta para el cinturón.
+  // Si el cinturón vigente o el registro de defensas vienen de una superpelea, se reconstruyen desde los ganadores reales de cada torneo.
+  function migrateSuperfightBelt() {
+    if (!BC) return null;
+    const nn = (x) => BC.normName(String(x || ''));
+    const challenges = [];
+    HOF.forEach((h) => { if (h && h.challenge) challenges.push({ h, c: h.challenge }); });
+    if (T && T.challenge && !challenges.some((x) => x.c === T.challenge || (x.c.ts === T.challenge.ts && x.c.winner === T.challenge.winner))) {
+      const { champ } = T.champion != null ? tourneyFacts(T) : { champ: null };
+      challenges.push({ h: { champion: champ ? champ.name : '' }, c: T.challenge });
+    }
+    const info = { challenges: challenges.length, beltFixed: false, titlesRemoved: [], before: BELT ? BELT.holderName : null };
+    if (!challenges.length) { window.__psim_superfight_mig = info; return info; }
+    const isChalReason = (x) => /desaf[ií]o/i.test(String((x && x.reason) || ''));
+    const beltFromChallenge = !!(BELT && ((Array.isArray(BELT.history) && BELT.history.some(isChalReason)) || isChalReason(BELT)));
+    const holderIsChallengerWinner = !!(BELT && challenges.some((x) => !x.c.defended && nn(x.c.winner) === nn(BELT.holderName)));
+    // Reconstruir cinturón solo con los campeones de torneo, en orden cronológico
+    let rebuilt = null, best = null;
+    HOF.slice().sort((a, b) => (+a.ts || 0) - (+b.ts || 0)).forEach((h) => {
+      if (!h || !h.champion || h.champion === '—') return;
+      const c = CAR.list().find((x) => nn(x.data && x.data.name) === nn(h.champion));
+      rebuilt = BC.updateBelt(rebuilt, {
+        winnerName: h.champion, loserName: h.runnerUp || '—', isProtected: !!(c && c.protected), sex: c && c.data ? c.data.sex : 'M',
+        method: h.awards && h.awards.bestKO && h.champion === h.awards.bestKO.winner ? 'Campeón' : 'Campeón del torneo', ts: h.ts || Date.now(),
+        reason: `${h.editionName || 'Torneo'} (${h.size || '?'} luchadores)`
+      });
+      if (!best || (rebuilt.defenses || 0) > best.defenses) best = { fighter: rebuilt.holderName, defenses: rebuilt.defenses || 0, ts: rebuilt.wonAt };
+    });
+    if (rebuilt && (beltFromChallenge || holderIsChallengerWinner)) {
+      if (!BELT || nn(BELT.holderName) !== nn(rebuilt.holderName) || (BELT.defenses || 0) !== (rebuilt.defenses || 0) || beltFromChallenge) info.beltFixed = !BELT || nn(BELT.holderName) !== nn(rebuilt.holderName) || (BELT.defenses || 0) !== (rebuilt.defenses || 0);
+      BELT = rebuilt; saveBelt();
+    }
+    if (!BELT && rebuilt) { BELT = rebuilt; saveBelt(); }
+    // Títulos otorgados indebidamente al perfil protegido cuando ganó la superpelea (una sola vez)
+    // Títulos otorgados indebidamente al perfil protegido cuando ganó la superpelea (marcado por superpelea: idempotente)
+    challenges.forEach((x) => {
+      const c0 = x.c;
+      if (!c0 || c0.defended || !c0.winner || c0.superfight || c0.titleRevoked) return;
+      const name = nn(c0.winner);
+      CAR.list().forEach((c) => { if (nn(c.data && c.data.name) === name && (c.titles || 0) > 0) { c.titles -= 1; info.titlesRemoved.push({ name: c.data.name, removed: 1 }); } });
+      Object.values(HOFA).forEach((a) => { if (a && nn(a.name) === name && (a.titles || 0) > 0) a.titles -= 1; });
+      c0.titleRevoked = true;
+    });
+    if (info.titlesRemoved.length) { CAR.touch(); saveHofA(); }
+    // Marcar superpeleas antiguas
+    HOF.forEach((h) => { if (h && h.challenge && !h.challenge.superfight) { h.challenge.superfight = true; h.challenge.exhibition = true; } });
+    if (T && T.challenge && !T.challenge.superfight) { T.challenge.superfight = true; T.challenge.exhibition = true; saveT(); }
+    saveHof();
+    // Registro «Más defensas del cinturón»: recalcular desde el historial real del cinturón
+    if (RECORDS && best) {
+      const md = RECORDS.mostDefenses;
+      const mdBad = md && (challenges.some((x) => !x.c.defended && nn(x.c.winner) === nn(md.fighter)) || (md.defenses || 0) > best.defenses);
+      if (mdBad || beltFromChallenge || info.beltFixed) RECORDS.mostDefenses = best.defenses > 0 || !mdBad ? best : null;
+    }
+    refreshRecordsFromState();
+    info.after = BELT ? BELT.holderName : null;
+    window.__psim_superfight_mig = info;
+    return info;
+  }
   // Limpieza de duplicados creados por v4.0/v4.1 (el torneo terminado se volvía a registrar al recargar)
   function dedupeHof() {
     if (!T || T.champion == null || !HOF.length) return 0;
@@ -1943,40 +2016,47 @@
     }
     return removed;
   }
+  function preFightChallenge(champ, chal) {
+    T.nightLog = T.nightLog || [];
+    const chkC = medicalPrecheck(champ);
+    const chalCar = chal;
+    const chalBad = false; // el perfil protegido solo disputa la superpelea
+    if (chkC.ok && !chalBad) return false;
+    if (!chkC.ok) T.nightLog.push({ ts: Date.now(), text: `🩺 Revisión médica previa a la superpelea: ${champ.name} no está apto (${chkC.reasons.join(', ')}). La superpelea no se disputa; el campeón del torneo sigue siendo ${champ.name}.` });
+    else T.nightLog.push({ ts: Date.now(), text: `🩺 Revisión médica previa a la superpelea: 🔒 ${chal.data.name} tiene baja médica activa. La superpelea no se disputa.` });
+    T.challenge = { challenger: chal.data.name, challengerId: chal.id, defended: true, winner: null, method: 'No disputada (revisión médica)', round: 0, ts: Date.now(), superfight: true, exhibition: true, cancelled: true };
+    saveT(); renderTourney();
+    return true;
+  }
   function startTitleChallenge(challengerId) {
     if (!T || T.champion == null) return;
     const champ = T.entrants[T.champion];
     const chal = CAR.get(challengerId); if (!champ || !chal) return;
     AUD.unlock();
-    const bData = norm(chal.data), init = [{ damage: 0 }, { damage: 0 }];
+    const bData = norm(chal.data), init = [nightInit(champ), { damage: chal.damage || 0 }];
+    if (preFightChallenge(champ, chal)) return;
     const opt = {
       a: champ.data, b: bData, rounds: 5, init, mustWin: true,
-      ctx: { mode: 'challenge', label: `Desafío por el título · ${champ.name} vs ${chal.data.name}`, careerIds: [champ.careerId, chal.id], champName: champ.name, challengerName: chal.data.name, challengerId: chal.id, hofId: T.hofId }
+      ctx: { mode: 'challenge', label: `⭐ Superpelea / exhibición especial (no vale título) · ${champ.name} vs ${chal.data.name}`, careerIds: [champ.careerId, chal.id], champName: champ.name, challengerName: chal.data.name, challengerId: chal.id, hofId: T.hofId }
     };
     if (BC) {
-      openFaceOff({ a: champ.data, b: bData, carA: champ.careerId ? CAR.get(champ.careerId) : null, carB: chal, init, rounds: 5, label: '🔥 DESAFÍO POR EL TÍTULO', isTitle: true, onGo: () => beginFight(opt) });
+      openFaceOff({ a: champ.data, b: bData, carA: champ.careerId ? CAR.get(champ.careerId) : null, carB: chal, init, rounds: 5, label: '⭐ SUPERPELEA / EXHIBICIÓN ESPECIAL · NO VALE TÍTULO', isTitle: false, onGo: () => beginFight(opt) });
     } else beginFight(opt);
   }
   function challengeResult(ev) {
     const r = ev.result, wIdx = r.winner === 1 ? 1 : 0;
     const ids = fightCtx.careerIds || [];
     ids.forEach((cid, i) => {
-      if (cid && CAR.get(cid)) CAR.applyFight(cid, ev.summary[i], r, i, sim.fighters[1 - i].name, 'Desafío por el título');
+      if (cid && CAR.get(cid)) CAR.applyFight(cid, ev.summary[i], r, i, sim.fighters[1 - i].name, 'Superpelea / exhibición especial (no vale título)');
     });
+    // v5.9: la superpelea contra el perfil protegido (Alba) NO otorga título, cinturón ni defensas, gane quien gane.
     const defended = wIdx === 0;
-    if (!defended && ids[1] && CAR.get(ids[1])) CAR.addTitle(ids[1]);
-    const rec = { challenger: fightCtx.challengerName, challengerId: fightCtx.challengerId, defended, winner: sim.fighters[wIdx].name, method: r.method, round: r.round || 1, ts: Date.now() };
+    const rec = { challenger: fightCtx.challengerName, challengerId: fightCtx.challengerId, defended, winner: sim.fighters[wIdx].name, method: r.method, round: r.round || 1, ts: Date.now(), superfight: true, exhibition: true };
     if (T) { T.challenge = rec; saveT(); }
     const he = HOF.find((x) => x.id === fightCtx.hofId);
     if (he) { he.challenge = rec; saveHof(); }
     if (BC) {
-      const wCar = ids[wIdx] ? CAR.get(ids[wIdx]) : null;
-      BELT = BC.updateBelt(BELT, {
-        winnerName: sim.fighters[wIdx].name, loserName: sim.fighters[1 - wIdx].name,
-        isProtected: !!(wCar && wCar.protected) || (!defended && /alba/i.test(sim.fighters[wIdx].name)),
-        sex: sim.fighters[wIdx].sex || 'M', method: r.method, ts: Date.now(), reason: 'Desafío por el título'
-      });
-      saveBelt(); refreshRecordsFromState();
+      refreshRecordsFromState();
     }
     renderTourney(); renderHof(); renderLibrary(); renderCareer();
   }
@@ -2523,16 +2603,17 @@
       if (prots.length) {
         const defP = prots.find((c) => /\balba\b/i.test(c.data.name)) || prots[0];
         const sel = prots.length > 1 ? `<select id="t-chal-sel" aria-label="Elegir aspirante protegido">${prots.map((c) => `<option value="${c.id}" ${c.id === defP.id ? 'selected' : ''}>🔒 ${esc(c.data.name)}</option>`).join('')}</select>` : '';
-        const resHtml = T.challenge ? `<div class="chal-res ${T.challenge.defended ? 'def' : 'newc'}">Resultado del desafío: ${T.challenge.defended ? `🏆 <b>${esc(chEnt.name)} defendió el título</b>` : `👑 <b>¡🔒 ${esc(T.challenge.challenger)} se proclama campeon${defP.data.sex === 'F' ? 'a' : ''}!</b>`} (${esc(T.challenge.method)}, R${T.challenge.round})</div>` : '';
-        chalCard = `<div class="chal-card" id="t-chal-card"><div class="chal-info"><div class="chal-kicker">🔥 DESAFÍO ESPECIAL POR EL TÍTULO · 5 RONDAS</div><div class="chal-desc">Enfrenta al campeón del torneo (<b>${esc(chEnt.name)}</b>) contra un perfil protegido de tu biblioteca.</div>${resHtml}</div>
-          <div class="chal-acts">${sel}<button class="btn primary big" id="t-chal-btn" type="button" data-cid="${defP.id}">🔥 Retar al campeón contra 🔒 ${esc(defP.data.name)}</button></div></div>`;
+        const resHtml = T.challenge ? `<div class="chal-res ${T.challenge.defended ? 'def' : 'newc'}">⭐ Resultado de la superpelea (exhibición, no vale título): <b>${esc(T.challenge.winner)}</b> venció a ${esc(T.challenge.winner === chEnt.name ? T.challenge.challenger : chEnt.name)} (${esc(T.challenge.method)}, R${T.challenge.round}). 🏆 El campeón del torneo sigue siendo <b>${esc(chEnt.name)}</b>.</div>` : '';
+        chalCard = `<div class="chal-card" id="t-chal-card"><div class="chal-info"><div class="chal-kicker">⭐ SUPERPELEA / EXHIBICIÓN ESPECIAL · 5 RONDAS · NO VALE TÍTULO</div><div class="chal-desc">Superpelea de exhibición entre el campeón del torneo (<b>${esc(chEnt.name)}</b>) y un perfil protegido de tu biblioteca. No otorga ni quita el cinturón: el campeón es siempre quien gana el torneo.</div>${resHtml}</div>
+          <div class="chal-acts">${sel}<button class="btn primary big" id="t-chal-btn" type="button" data-cid="${defP.id}">⭐ Superpelea del campeón contra 🔒 ${esc(defP.data.name)}</button></div></div>`;
       }
     }
     const remFights = Math.max(0, totM - done);
     const defPhase = remFights > 8 && T.P >= 8 ? 'qf' : 'all';
-    const beltHtml = BC ? BC.beltCardHTML(BELT, T.champion != null ? 'Defiende el título en el desafío especial o en el siguiente torneo.' : (BELT ? `Torneo en curso · ${remFights} combates pendientes` : '')) : '';
+    const beltHtml = BC ? BC.beltCardHTML(BELT, T.champion != null ? 'El campeón es quien ganó el torneo. La superpelea es una exhibición y no cambia el cinturón.' : (BELT ? `Torneo en curso · ${remFights} combates pendientes` : '')) : '';
+    const nightHtml = (T.nightLog && T.nightLog.length) ? `<div class="panel night-log" id="t-night-log"><h3 style="margin:0 0 6px">🩺 Parte de la noche del torneo · revisión médica pre-combate</h3><ul>${T.nightLog.map((x) => `<li>${esc(x.text)}</li>`).join('')}</ul></div>` : '';
     const chronHtml = T.champion != null && BC ? BC.chronicleHTML(T, BC.chronicleData(T)) : '';
-    host.innerHTML = `<div id="cd-host"></div>${beltHtml}${tNotice ? `<div class="errmsg t-notice" id="t-notice" role="status">${esc(tNotice)}</div>` : ''}${T.champion != null ? `<div class="champ" id="t-champ">🏆 Campeón${T.entrants[T.champion].data.sex === 'F' ? 'a' : ''} del torneo: ${esc(T.entrants[T.champion].name)}</div>${HOFM && T.awards ? HOFM.awardsHTML(T.awards) : ''}${chalCard}${chronHtml}` : ''}
+    host.innerHTML = `<div id="cd-host"></div>${beltHtml}${nightHtml}${tNotice ? `<div class="errmsg t-notice" id="t-notice" role="status">${esc(tNotice)}</div>` : ''}${T.champion != null ? `<div class="champ" id="t-champ">🏆 Campeón${T.entrants[T.champion].data.sex === 'F' ? 'a' : ''} del torneo: ${esc(T.entrants[T.champion].name)}</div>${HOFM && T.awards ? HOFM.awardsHTML(T.awards) : ''}${chalCard}${chronHtml}` : ''}
       <div class="panel"><div class="car-head"><div class="t-ed-head"><h2 style="margin:0">🏆 ${esc(T.editionName || ('Torneo de ' + T.size + ' luchadores'))}</h2><input id="t-ed-in" class="t-ed-in" type="text" value="${esc(T.editionName || '')}" placeholder="Nombre de edición…" title="Editar nombre de edición" aria-label="Nombre de edición del torneo"><span class="muted" style="font-size:.82rem">(${T.size} luchadores${T.seeded ? ' · Cabezas de serie ELO' : ''})</span></div>
         <div class="controls" style="margin:0">${next ? `<button class="btn primary" id="t-play" type="button">▶ Jugar siguiente combate: ${esc(ent(next.m.a).name)} vs ${esc(ent(next.m.b).name)}</button>
           <span class="bc-grp"><select id="t-bc-phase" class="bc-sel" aria-label="Fase a retransmitir"><option value="qf" ${defPhase === 'qf' ? 'selected' : ''}>Desde Cuartos</option><option value="sf">Desde Semifinales</option><option value="final">Solo Final</option><option value="all" ${defPhase === 'all' ? 'selected' : ''}>Todos los pendientes</option></select><button class="btn accent" id="t-broadcast" type="button">📺 Retransmitir fase final</button></span>
@@ -2547,13 +2628,13 @@
           const st = TRN.leagueStandings(T);
           const mCard = (m, extraCls) => {
             const isNext = next && next.m === m, ready = !m.done && m.a != null && m.b != null;
-            const row = (k) => { const e = ent(k); if (!e) return '<div class="p"><span class="muted">Por decidir</span></div>'; const cls = !m.done ? '' : m.winner === k ? 'w' : 'l'; return `<div class="p ${cls}"><button class="pn fp-link" type="button" data-fighter-profile="${esc(e.name)}">${esc(e.name)}</button><span class="dm">${fmt(e.carry.damage || 0)} %</span></div>`; };
+            const row = (k) => { const e = ent(k); if (!e) return '<div class="p"><span class="muted">Por decidir</span></div>'; const cls = !m.done ? '' : m.winner === k ? 'w' : 'l'; return `<div class="p ${cls}"><button class="pn fp-link" type="button" data-fighter-profile="${esc(e.name)}">${esc(e.name)}</button><span class="dm">${fmt(e.carry.damage || 0)} %</span>${nightBadge(e)}</div>`; };
             const insp = m.done && m.seed != null;
             return `<div class="match ${extraCls || ''} ${isNext ? 'next' : ''} ${insp ? 'insp' : ''}" data-mid="${esc(m.id)}" data-a="${m.a != null ? m.a : ''}" data-b="${m.b != null ? m.b : ''}" ${insp ? `data-insp="${esc(m.id)}:0" title="Ver resumen médico"` : ''}>${row(m.a)}${row(m.b)}${m.method ? `<div class="mm">${esc(m.method)}${insp ? ' · 🔍 ver' : ''}</div>` : ''}${ready ? `<button class="btn small t-mplay" data-play="${esc(m.id)}:0" type="button">▶ Jugar</button>` : ''}</div>`;
           };
           const standHtml = `<div class="lg-sec" id="t-league-standings"><h3 class="dbl-h">📊 Clasificación general <small class="muted">(3 pts victoria · +1 pt bonus KO/TKO · Top 4 clasifican a Playoffs)</small></h3>
             <div class="table-wrap"><table class="lg-tbl" id="lg-standings-tbl"><thead><tr><th>Pos</th><th>Competidor</th><th>PJ</th><th>V</th><th>D</th><th>KO</th><th>Pts</th><th>Dif. daño</th><th>Daño act.</th></tr></thead><tbody>
-              ${st.map((r, i) => `<tr class="${i < 4 ? 'lg-top4' : ''}"><td><b>${i + 1}.º</b>${i < 4 ? ' <span class="lg-q" title="Zona Playoffs Top 4">PO</span>' : ''}</td><td><button class="pn fp-link" type="button" data-fighter-profile="${esc(r.name)}">${esc(r.name)}</button></td><td>${r.pj}</td><td><b>${r.w}</b></td><td>${r.l}</td><td>${r.ko}</td><td class="lg-pts"><b>${r.pts}</b></td><td class="${r.dmgDiff >= 0 ? 'lv0' : 'lv3'}">${r.dmgDiff >= 0 ? '+' : ''}${r.dmgDiff}</td><td>${fmt(T.entrants[r.idx].carry.damage || 0)} %</td></tr>`).join('')}
+              ${st.map((r, i) => `<tr class="${i < 4 ? 'lg-top4' : ''}"><td><b>${i + 1}.º</b>${i < 4 ? ' <span class="lg-q" title="Zona Playoffs Top 4">PO</span>' : ''}</td><td><button class="pn fp-link" type="button" data-fighter-profile="${esc(r.name)}">${esc(r.name)}</button></td><td>${r.pj}</td><td><b>${r.w}</b></td><td>${r.l}</td><td>${r.ko}</td><td class="lg-pts"><b>${r.pts}</b></td><td class="${r.dmgDiff >= 0 ? 'lv0' : 'lv3'}">${r.dmgDiff >= 0 ? '+' : ''}${r.dmgDiff}</td><td>${fmt(T.entrants[r.idx].carry.damage || 0)} %${nightBadge(T.entrants[r.idx])}</td></tr>`).join('')}
             </tbody></table></div></div>`;
           const po = T.playoffs;
           const poHtml = `<div class="lg-sec" id="t-league-playoffs"><h3 class="dbl-h">🏆 Playoffs Top 4 <small class="muted">(Semifinales 1.º vs 4.º · 2.º vs 3.º → Final + 3.º puesto)</small></h3>
@@ -2567,7 +2648,7 @@
         })() : isDbl ? (() => {
           const mCard = (m, extraCls) => {
             const isNext = next && next.m === m, ready = !m.done && m.a != null && m.b != null && m.a !== 'BYE' && m.b !== 'BYE';
-            const row = (k) => { const e = ent(k); if (!e) return `<div class="p"><span class="muted">${k === 'BYE' || m.bye ? 'Pase directo' : 'Por decidir'}</span></div>`; const st = !m.done ? '' : m.winner === k ? 'w' : 'l'; const sd = e.seed ? `<span class="seed-b">#${e.seed}</span>` : ''; return `<div class="p ${st}">${sd}<button class="pn fp-link" type="button" data-fighter-profile="${esc(e.name)}">${esc(e.name)}</button><span class="dm">${fmt(e.carry.damage || 0)} %</span></div>`; };
+            const row = (k) => { const e = ent(k); if (!e) return `<div class="p"><span class="muted">${k === 'BYE' || m.bye ? 'Pase directo' : 'Por decidir'}</span></div>`; const st = !m.done ? '' : m.winner === k ? 'w' : 'l'; const sd = e.seed ? `<span class="seed-b">#${e.seed}</span>` : ''; return `<div class="p ${st}">${sd}<button class="pn fp-link" type="button" data-fighter-profile="${esc(e.name)}">${esc(e.name)}</button><span class="dm">${fmt(e.carry.damage || 0)} %</span>${nightBadge(e)}</div>`; };
             if (m.bye) { const realK = m.a !== 'BYE' ? m.a : m.b; return `<div class="match bye" data-a="${realK != null && realK !== 'BYE' ? realK : ''}" data-b="">${row(realK)}<div class="mm bye-tag">⏭ Pase directo</div></div>`; }
             const insp = m.done && m.seed != null;
             const h2h = BC && m.a != null && m.b != null && m.a !== 'BYE' && m.b !== 'BYE' ? BC.lookupH2H(H2H, ent(m.a).name, ent(m.b).name) : null;
@@ -2584,7 +2665,7 @@
           const slots = T.P / Math.pow(2, r);
           return `<div class="bcol ${r === cr ? 'cur' : ''}" data-slots="${slots}"><h3>${roundName(r)} <small>(${realOf(rd).length})</small></h3><div class="ms">${rd.map((m, mi) => {
           const isNext = next && next.m === m, ready = m.winner == null && m.a != null && m.b != null;
-          const row = (k) => { const e = ent(k); if (!e) return `<div class="p"><span class="muted">${m.bye ? 'Pase directo' : 'Por decidir'}</span></div>`; const st = m.winner == null ? '' : m.winner === k ? 'w' : 'l'; const sd = e.seed ? `<span class="seed-b">#${e.seed}</span>` : ''; return `<div class="p ${st}">${sd}<button class="pn fp-link" type="button" data-fighter-profile="${esc(e.name)}" title="Ver ficha de ${esc(e.name)}">${esc(e.name)}</button><span class="dm">${fmt(e.carry.damage || 0)} %</span></div>`; };
+          const row = (k) => { const e = ent(k); if (!e) return `<div class="p"><span class="muted">${m.bye ? 'Pase directo' : 'Por decidir'}</span></div>`; const st = m.winner == null ? '' : m.winner === k ? 'w' : 'l'; const sd = e.seed ? `<span class="seed-b">#${e.seed}</span>` : ''; return `<div class="p ${st}">${sd}<button class="pn fp-link" type="button" data-fighter-profile="${esc(e.name)}" title="Ver ficha de ${esc(e.name)}">${esc(e.name)}</button><span class="dm">${fmt(e.carry.damage || 0)} %</span>${nightBadge(e)}</div>`; };
           if (m.bye) return `<div class="match bye" data-a="${m.a != null ? m.a : ''}" data-b="">${row(m.a)}<div class="mm bye-tag">⏭ Pase directo</div></div>`;
           const insp = m.winner != null && m.seed != null;
           const h2h = BC && m.a != null && m.b != null ? BC.lookupH2H(H2H, ent(m.a).name, ent(m.b).name) : null;
@@ -2593,7 +2674,7 @@
           return `<div class="match ${isNext ? 'next' : ''} ${insp ? 'insp' : ''}" data-a="${m.a != null ? m.a : ''}" data-b="${m.b != null ? m.b : ''}" ${insp ? `data-insp="${r}:${mi}" title="Ver resumen médico"` : ''}>${revHtml}${row(m.a)}${row(m.b)}${m.method ? `<div class="mm">${esc(m.method)}${insp ? ' · 🔍 ver' : ''}</div>` : ''}${ready ? `<button class="btn small t-mplay" data-play="${r}:${mi}" type="button">▶ Jugar</button>` : ''}</div>`;
         }).join('')}${r === T.rounds.length - 1 && T.thirdMatch ? (() => {
           const tm = T.thirdMatch, tReady = tm.winner == null && tm.a != null && tm.b != null, tNext = next && next.r === 'third', tInsp = tm.winner != null && tm.seed != null;
-          const tRow = (k) => { const e = ent(k); if (!e) return '<div class="p"><span class="muted">Perdedor semifinal</span></div>'; const st = tm.winner == null ? '' : tm.winner === k ? 'w' : 'l'; const sd = e.seed ? `<span class="seed-b">#${e.seed}</span>` : ''; return `<div class="p ${st}">${sd}<button class="pn fp-link" type="button" data-fighter-profile="${esc(e.name)}">${esc(e.name)}</button><span class="dm">${fmt(e.carry.damage || 0)} %</span></div>`; };
+          const tRow = (k) => { const e = ent(k); if (!e) return '<div class="p"><span class="muted">Perdedor semifinal</span></div>'; const st = tm.winner == null ? '' : tm.winner === k ? 'w' : 'l'; const sd = e.seed ? `<span class="seed-b">#${e.seed}</span>` : ''; return `<div class="p ${st}">${sd}<button class="pn fp-link" type="button" data-fighter-profile="${esc(e.name)}">${esc(e.name)}</button><span class="dm">${fmt(e.carry.damage || 0)} %</span>${nightBadge(e)}</div>`; };
           return `<div class="match third-m ${tNext ? 'next' : ''} ${tInsp ? 'insp' : ''}" id="t-third-card" data-a="${tm.a != null ? tm.a : ''}" data-b="${tm.b != null ? tm.b : ''}" ${tInsp ? 'data-insp="third:0" title="Ver resumen médico"' : ''}><div class="third-tag">🥉 Combate por el 3.º puesto</div>${tRow(tm.a)}${tRow(tm.b)}${tm.method ? `<div class="mm">${esc(tm.method)}${tInsp ? ' · 🔍 ver' : ''}</div>` : ''}${tReady ? '<button class="btn small t-mplay" data-play="third:0" type="button">▶ Jugar 3.º puesto</button>' : ''}</div>`;
         })() : ''}</div></div>`;
         }).join('')}</div>`}
@@ -2629,13 +2710,146 @@
   function matchOpts(r, mi) {
     const m = getMatch(r, mi), A = T.entrants[m.a], B = T.entrants[m.b];
     const rds = (T.format === 'double' || T.format === 'league') ? (m.rounds || 3) : (r === T.rounds.length - 1 ? 5 : 3);
-    return { m, A, B, rounds: rds, init: [cp(A.carry), cp(B.carry)] };
+    return { m, A, B, rounds: rds, init: [nightInit(A), nightInit(B)] };
+  }
+
+  /* ---------- v5.9: desgaste de la noche del torneo + revisión médica pre-combate ---------- */
+  function recoverNight(carry) {
+    const o = cp(carry || {});
+    if (o.night !== true) return o;
+    const up = (v, frac, cap) => (v == null ? v : Math.min(cap, v + (cap - v) * frac));
+    o.damage = Math.max(0, (+o.damage || 0) * 0.82);
+    o.chin = up(o.chin, 0.25, 100);
+    o.neck = up(o.neck, 0.25, 100);
+    if (o.eyeSwL != null) o.eyeSwL = o.eyeSwL * 0.7;
+    if (o.eyeSwR != null) o.eyeSwR = o.eyeSwR * 0.7;
+    if (o.handWear != null) o.handWear = o.handWear * 0.65;
+    if (o.cutSev != null) o.cutSev = o.cutSev * 0.7;
+    o.shoulder = up(o.shoulder, 0.35, 100);
+    ['tisL', 'tisR', 'earL', 'earR'].forEach((k) => { if (o[k] != null) o[k] = o[k] * 0.85; });
+    return o;
+  }
+  function nightBadge(e) {
+    if (!e) return '';
+    if (e.withdrawn) return ' <span class="night-badge is-out" title="Retirado en la revisión médica pre-combate">🩺 retirado</span>';
+    if (e.reserve) return ' <span class="night-badge is-res" title="Reserva que entró por retirada médica">🔁 reserva</span>';
+    const c = e.carry || {};
+    if (c.night !== true) return '';
+    const bits = [];
+    if (c.chin != null && c.chin < 80) bits.push(`🦴${Math.round(c.chin)}`);
+    if (c.neck != null && c.neck < 80) bits.push(`🔩${Math.round(c.neck)}`);
+    if (Math.max(c.eyeSwL || 0, c.eyeSwR || 0) >= 30) bits.push(`👁${Math.round(Math.max(c.eyeSwL || 0, c.eyeSwR || 0))}`);
+    if ((c.cutSev || 0) >= 18) bits.push(`🩸${Math.round(c.cutSev)}`);
+    if (c.shoulder != null && c.shoulder < 85) bits.push(`💪${Math.round(c.shoulder)}`);
+    return bits.length ? ` <span class="night-badge" title="Desgaste acumulado en la noche del torneo">${bits.join(' ')}</span>` : '';
+  }
+  function nightInit(ent) { return recoverNight(ent && ent.carry ? ent.carry : { damage: 0 }); }
+  function markNightCarry(carry) { const o = cp(carry || {}); o.night = true; return o; }
+  function medicalPrecheck(ent) {
+    if (!ent) return { ok: true };
+    const c = recoverNight(ent.carry || {});
+    const car = ent.careerId ? CAR.get(ent.careerId) : null;
+    const reasons = [];
+    // Solo una baja médica previa larga (≥ 30 d) retira; el desgaste de la misma noche se valora por el estado real
+    if (car && CAR.suspendedDays(car) >= 30 && !(ent.carry && ent.carry.night === true)) reasons.push(`baja médica previa (${CAR.suspendedDays(car)} d)`);
+    const ds = car && CAR.delayedStatus ? CAR.delayedStatus(car) : null;
+    if (ds && ds.state === 'revealed') reasons.push('síntomas de conmoción retardada');
+    if (c.chin != null && c.chin < 38) reasons.push(`mandíbula comprometida (${Math.round(c.chin)} %)`);
+    if (Math.max(c.eyeSwL || 0, c.eyeSwR || 0) >= 85) reasons.push('ojo cerrado por inflamación');
+    if ((c.cutSev || 0) >= 80) reasons.push(`corte grave sin cerrar (${Math.round(c.cutSev)} %)`);
+    if ((c.damage || 0) >= 80) reasons.push(`daño acumulado ${Math.round(c.damage)} %`);
+    if (c.neck != null && c.neck < 22) reasons.push(`cuello al límite (${Math.round(c.neck)} %)`);
+    return { ok: reasons.length === 0, reasons };
+  }
+  function allTourneyMatches(t) {
+    if (!t) return [];
+    if (t.format === 'double' && TRN) return TRN.allMatches ? TRN.allMatches(t) : [];
+    if (t.format === 'league' && TRN) return TRN.leagueAllMatches ? TRN.leagueAllMatches(t) : [];
+    const out = [];
+    (t.rounds || []).forEach((rd) => rd.forEach((m) => out.push(m)));
+    if (t.thirdMatch) out.push(t.thirdMatch);
+    return out;
+  }
+  function findReserve(t) {
+    const used = new Set((t.entrants || []).map((e) => e.careerId).filter(Boolean));
+    const usedNames = new Set((t.entrants || []).map((e) => String(e.name || '').trim().toLowerCase()));
+    return CAR.list().find((c) => c && c.protected !== true && !used.has(c.id) && !usedNames.has(String(c.data.name || '').trim().toLowerCase()) && CAR.suspendedDays(c) === 0) || null;
+  }
+  function replaceEntrantInPending(t, oldK, newK) {
+    allTourneyMatches(t).forEach((m) => {
+      if (!m) return;
+      const done = m.done || m.winner != null;
+      if (done) return;
+      if (m.a === oldK) m.a = newK;
+      if (m.b === oldK) m.b = newK;
+    });
+  }
+  function walkoverMatch(r, mi, winnerSlot) {
+    const m = getMatch(r, mi); if (!m) return false;
+    const ids = [m.a, m.b];
+    const wIdx = ids[0] === winnerSlot ? 0 : 1;
+    const mk = (k) => ({ damage: (T.entrants[k] && T.entrants[k].carry && T.entrants[k].carry.damage) || 0, carry: (T.entrants[k] && T.entrants[k].carry) || { damage: 0 }, inj: {}, suspensionDays: 0, maxForce: 0, maxG: 0 });
+    const ev = { result: { winner: wIdx, method: 'Walkover (retirada médica)', text: 'Walkover por retirada médica' }, summary: [mk(ids[0]), mk(ids[1])] };
+    // registrar sin contar como combate ni KO
+    if (T.format === 'league' && TRN) TRN.recordLeagueMatch(T, r, wIdx, { method: ev.result.method, rounds: 0 });
+    else if (T.format === 'double' && TRN) TRN.recordDoubleMatch(T, r, wIdx, { method: ev.result.method, rounds: 0 });
+    else { m.winner = ids[wIdx]; m.method = ev.result.method; advance(T, r, mi, m.winner); }
+    m.walkover = true;
+    if (T.champion != null) finalizeTourney();
+    return true;
+  }
+  // Devuelve true si el cruce quedó resuelto sin pelear (walkover) o se sustituyó a alguien
+  function preFightReview(r, mi) {
+    const m = getMatch(r, mi); if (!m || m.done || m.winner != null || m.bye) return false;
+    if (m.a == null || m.b == null || m.a === 'BYE' || m.b === 'BYE') return false;
+    if (m.preChecked) return false;
+    m.preChecked = true;
+    T.nightLog = T.nightLog || [];
+    const notes = [];
+    [0, 1].forEach((side) => {
+      const k = side === 0 ? m.a : m.b;
+      const ent = T.entrants[k]; if (!ent || ent.withdrawn) return;
+      const chk = medicalPrecheck(ent);
+      if (chk.ok) return;
+      ent.withdrawn = true;
+      const res = findReserve(T);
+      if (res) {
+        const nk = T.entrants.length;
+        T.entrants.push({ name: res.data.name, data: norm(res.data), careerId: res.id, carry: { damage: res.damage || 0 }, reserve: true });
+        replaceEntrantInPending(T, k, nk);
+        notes.push(`🩺 Revisión médica pre-combate: ${ent.name} retirado (${chk.reasons.join(', ')}). Entra el reserva ${res.data.name}.`);
+      } else {
+        notes.push(`🩺 Revisión médica pre-combate: ${ent.name} retirado (${chk.reasons.join(', ')}). Sin reservas disponibles.`);
+        m._withdrawnSide = side;
+      }
+    });
+    notes.forEach((t) => T.nightLog.push({ ts: Date.now(), text: t }));
+    const aOut = T.entrants[m.a] && T.entrants[m.a].withdrawn;
+    const bOut = T.entrants[m.b] && T.entrants[m.b].withdrawn;
+    if (aOut || bOut) {
+      let winnerK;
+      if (aOut && bOut) {
+        const dmg = (k) => (T.entrants[k].carry && T.entrants[k].carry.damage) || 0;
+        winnerK = dmg(m.a) <= dmg(m.b) ? m.a : m.b;
+      } else winnerK = aOut ? m.b : m.a;
+      const loserK = winnerK === m.a ? m.b : m.a;
+      T.entrants[winnerK].withdrawn = false;
+      const loserName = T.entrants[loserK].name;
+      const winName = T.entrants[winnerK].name;
+      walkoverMatch(r, mi, winnerK);
+      T.nightLog.push({ ts: Date.now(), text: `🚶 Walkover: ${winName} pasa sin pelear por retirada médica de ${loserName} (no cuenta como KO).` });
+      saveT();
+      return true;
+    }
+    if (notes.length) { m.preChecked = false; saveT(); }
+    return false;
   }
   function playTourneyMatch(r, mi, opts) {
     opts = opts || {};
     if (!T) return;
     if (r == null) { const nm = nextMatch(); if (!nm) return; r = nm.r; mi = nm.mi; }
     const m = getMatch(r, mi); if (!m || m.done || m.winner != null || m.a == null || m.b == null || m.a === 'BYE' || m.b === 'BYE') return;
+    if (preFightReview(r, mi)) { renderTourney(); return; }
     AUD.unlock();
     const o = matchOpts(r, mi);
     const isDbl = T.format === 'double' && !!TRN, isLg = T.format === 'league' && !!TRN;
@@ -2662,7 +2876,7 @@
     const ids = [m.a, m.b], wIdx = ev.result.winner === 1 ? 1 : 0;
     const label = `Torneo · ${(T.format === 'double' || T.format === 'league') ? (m.label || r) : roundName(r)}`;
     ids.forEach((k, i) => {
-      T.entrants[k].carry = ev.summary[i].carry;
+      T.entrants[k].carry = markNightCarry(ev.summary[i].carry);
       const cid = T.entrants[k].careerId; if (cid && CAR.get(cid)) CAR.applyFight(cid, ev.summary[i], ev.result, i, T.entrants[ids[1 - i]].name, label);
     });
     if (T.format === 'league' && TRN) {
@@ -2697,6 +2911,7 @@
       }
       const mSlots = isLg ? (nm.m.phase === 'po' ? (nm.m.id === 'PO_FIN' ? 2 : 4) : 16) : isDbl ? (TRN.isKeyDoubleMatch(T, nm.m) ? (nm.m.bracket === 'GF' || nm.m.bracket === 'GFR' ? 2 : 4) : 16) : (nm.r === 'third' ? 3 : (T.P / Math.pow(2, nm.r)));
       if (stopAtSlots && mSlots <= stopAtSlots) break;
+      if (preFightReview(nm.r, nm.mi)) { n++; continue; }
       const o = matchOpts(nm.r, nm.mi), seed = (Math.random() * 2 ** 31) >>> 0;
       const s = SIM.simulateFight(o.A.data, o.B.data, { rounds: o.rounds, seed, init: cp(o.init), mustWin: true });
       const ev = s.events[s.events.length - 1];
@@ -2919,7 +3134,7 @@
     HOFA = hofArchData && typeof hofArchData === 'object' ? hofArchData : {};
     CAR.setSink((st) => { DB.saveCareer(st); if (archiveFighters(st.fighters, false)) saveHofA(); });
     CAR.touch();
-    T = tour && typeof tour === 'object' && Array.isArray(tour.rounds) ? upgradeT(tour) : null;
+    T = tour && typeof tour === 'object' && (Array.isArray(tour.rounds) || (tour.format === 'double' && Array.isArray(tour.winners)) || (tour.format === 'league' && Array.isArray(tour.jornadas))) ? upgradeT(tour) : null;
     HOF = Array.isArray(hofData) ? hofData : [];
     BELT = beltData && typeof beltData === 'object' && beltData.holderName ? beltData : (BC ? BC.migrateBeltFromHof(HOF, CAR.list()) : null);
     if (!beltData && BELT) saveBelt();
@@ -2935,6 +3150,7 @@
     CD = cdData && typeof cdData === 'object' && isFinite(+cdData.targetTs) ? cdData : null;
     cdLastDiff = CD ? CD.targetTs - Date.now() : null;
     window.__psim_dedup = dedupeHof();
+    migrateSuperfightBelt();
     if (!cornersDirty && corners && Array.isArray(corners.f) && corners.f.length === 2) {
       fighters = corners.f.map(restoreDraft);
       links = (corners.l || [null, null]).slice(0, 2).map((id) => (id && CAR.get(id) ? id : null));

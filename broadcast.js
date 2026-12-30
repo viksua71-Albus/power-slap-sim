@@ -142,20 +142,7 @@
         ts: h.ts || Date.now(),
         reason: `Torneo (${h.size || '?'} luchadores)`
       });
-      if (h.challenge && h.challenge.winner) {
-        const w = h.challenge.winner;
-        const l = w === h.champion ? h.challenge.challenger : h.champion;
-        const cw = byName.get(normName(w));
-        belt = updateBelt(belt, {
-          winnerName: w,
-          loserName: l || '—',
-          isProtected: !!(cw && cw.protected) || /\balba\b/i.test(w),
-          sex: cw && cw.data ? cw.data.sex : (/\balba\b/i.test(w) ? 'F' : 'M'),
-          method: h.challenge.method || 'Desafío',
-          ts: h.challenge.ts || h.ts || Date.now(),
-          reason: 'Desafío por el título'
-        });
-      }
+      // La superpelea de exhibición no modifica el cinturón
     });
     return belt;
   }
@@ -356,7 +343,7 @@
       parts.push(`En el parte médico, la baja más larga del certamen recayó sobre <b>${esc(d.longestSusp.fighter)}</b> con <b>${d.longestSusp.days} ${d.longestSusp.days === 1 ? 'día' : 'días'}</b> de suspensión tras medirse a ${esc(d.longestSusp.opp)}.`);
     }
     if (d.challenge) {
-      parts.push(`En el desafío especial por el título, <b>${esc(d.challenge.winner)}</b> venció por <b>${esc(d.challenge.method)}</b> en R${d.challenge.round}.`);
+      parts.push(`En la superpelea de exhibición (no vale título), <b>${esc(d.challenge.winner)}</b> venció por <b>${esc(d.challenge.method)}</b> en R${d.challenge.round}. El campeón del torneo no cambia.`);
     }
 
     const podiumHtml = `<div class="podium-strip" id="t-podium">
@@ -463,7 +450,7 @@
 
     const subBits = [];
     if (belt && belt.holderKey === normName(cName)) subBits.push(`🛡 Cinturón vigente · ${belt.defenses || 0} ${belt.defenses === 1 ? 'defensa' : 'defensas'}`);
-    if (d.challenge) subBits.push(`🔥 Desafío por el título: ganó ${d.challenge.winner} (${d.challenge.method}, R${d.challenge.round})`);
+    if (d.challenge) subBits.push(`⭐ Superpelea / exhibición (no vale título): ganó ${d.challenge.winner} (${d.challenge.method}, R${d.challenge.round})`);
     if (subBits.length) {
       ctx.fillStyle = '#ffd86b'; ctx.font = '700 17px system-ui, sans-serif';
       ctx.fillText(subBits.join('  ·  '), W / 2, 358);

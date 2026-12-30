@@ -203,6 +203,8 @@
       const marks = [];
       if (e.knockdown) marks.push('KD');
       if (e.range && e.range.id !== 'clean') marks.push(e.range.id === 'short' ? 'RC' : 'RL');
+      if (e.traj) marks.push(e.traj.id === 'horizontal' ? 'TH' : e.traj.id === 'descending' ? 'TD' : 'TA');
+      if (e.patternRead && e.patternRead.read && !e.patternRead.broken) marks.push('PL');
       if (e.review || (e.fouls && e.fouls.length) || e.flinch) marks.push('FL');
       if (e.n !== pendingN && e.outcome && e.outcome.kind !== 'continue') marks.push(e.outcome.kind === 'DQ' ? 'DQ' : e.outcome.kind === 'KO' ? 'KO' : 'TKO');
       if (marks.length) out += `<text class="tele-mark" x="${cx}" y="${T - 6}" text-anchor="middle" font-size="9" font-weight="800" fill="${marks.includes('KO') || marks.includes('TKO') ? '#ff6b78' : '#ffd166'}">${marks.join('·')}</text>`;

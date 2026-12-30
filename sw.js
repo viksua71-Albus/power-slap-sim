@@ -1,6 +1,6 @@
 /* Service worker sencillo: caché offline de la app (rutas relativas, válido para GitHub Pages) */
-const CACHE = 'power-slap-sim-v5.8';
-const ASSETS = ['./', './index.html', './styles.css?v=5.5', './sim.js?v=5.5', './faces.js?v=5.5', './audio.js?v=5.5', './db.js?v=5.5', './career.js?v=5.5', './bulk.js?v=5.5', './visuals.js?v=5.5', './hof.js?v=5.5', './countdown.js?v=5.5', './elo.js?v=5.5', './profile.js?v=5.5', './broadcast.js?v=5.5', './tourney.js?v=5.5', './compare.js?v=5.5', './app.js?v=5.5', './banner.jpg?v=5.5', './manifest.json',
+const CACHE = 'power-slap-sim-v5.9';
+const ASSETS = ['./', './index.html', './styles.css?v=5.9', './sim.js?v=5.9', './faces.js?v=5.9', './audio.js?v=5.9', './db.js?v=5.9', './career.js?v=5.9', './bulk.js?v=5.9', './visuals.js?v=5.9', './hof.js?v=5.9', './countdown.js?v=5.9', './elo.js?v=5.9', './profile.js?v=5.9', './broadcast.js?v=5.9', './tourney.js?v=5.9', './compare.js?v=5.9', './app.js?v=5.9', './banner.jpg?v=5.9', './manifest.json',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {

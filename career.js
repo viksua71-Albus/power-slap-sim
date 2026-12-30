@@ -95,9 +95,38 @@
       if (Math.abs(nd - c.damage) >= 0.05 || days >= 0.02) { c.damage = nd; c.lastHealTs = now; changed = true; }
       if (syncSuspOne(c, now)) medCh = true;
     });
+    db.fighters.forEach((c) => { if (c && resolveDelayed(c, now)) { changed = true; medCh = true; } });
     if (medCh) saveMed();
     if (changed) save();
     return changed || medCh;
+  }
+  // v5.9: síntomas de conmoción retardados (aparecen horas después del combate)
+  function resolveDelayed(c, now) {
+    const d = c && c.delayedConc;
+    if (!d || d.revealed || !(+d.revealAt > 0) || now < +d.revealAt) return false;
+    d.revealed = true; d.revealedAt = now;
+    const extra = Math.max(1, Math.round(+d.extraDays || 7));
+    const base = Math.max(now, c.suspendedUntilTs || 0);
+    c.suspendedUntilTs = base + extra * DAY_MS;
+    c.suspendedUntil = 0;
+    const k = normName(c.data && c.data.name);
+    if (k) {
+      const prev = medSusp[k] && medSusp[k].suspendedUntilTs ? medSusp[k].suspendedUntilTs : 0;
+      medSusp[k] = { key: k, name: c.data.name, suspendedUntilTs: Math.max(prev, c.suspendedUntilTs), daysIssued: extra, reason: 'Conmoción retardada (síntomas diferidos)', updatedAt: now };
+    }
+    c.conc = (c.conc || 0) + 1;
+    c.history = Array.isArray(c.history) ? c.history : [];
+    c.history.unshift({ day: db.day, opp: d.opp || '—', res: 'Parte médico', method: 'Conmoción retardada', ctx: 'Síntomas diferidos', dmg: Math.round(c.damage || 0), susp: extra, inj: [`conmoción retardada (+${extra} días de baja)`] });
+    c.history = c.history.slice(0, 50);
+    return true;
+  }
+  function delayedStatus(c, now) {
+    now = now || Date.now();
+    const d = c && c.delayedConc;
+    if (!d) return null;
+    if (d.revealed) return { state: 'revealed', extraDays: d.extraDays, revealAt: d.revealAt };
+    if (now >= d.revealAt) return { state: 'revealed', extraDays: d.extraDays, revealAt: d.revealAt };
+    return { state: 'pending', extraDays: d.extraDays, revealAt: d.revealAt, hoursLeft: Math.max(1, Math.ceil((d.revealAt - now) / 3600000)) };
   }
 
   const C = {
@@ -136,7 +165,7 @@
       const ts = C.suspendedUntilTs(c);
       return ts > Date.now() ? Math.max(1, Math.ceil((ts - Date.now()) / DAY_MS)) : 0;
     },
-    brainRisk, chronic, concussionLoad, syncRealTimeHeal,
+    brainRisk, chronic, concussionLoad, syncRealTimeHeal, delayedStatus, resolveDelayed,
     currentDamage: (c, now) => (c ? healedDamage(c, now || Date.now()) : 0),
     // Descansar cura daño residual/fatiga, pero NO altera las bajas médicas en tiempo real
     rest(days) {
@@ -155,6 +184,13 @@
       c.damage = clamp(sum.damage, 0, 100); c.lastHealTs = Date.now();
       c.conc += sum.inj.concEvents; if (sum.inj.loc) c.locs++;
       c.totalDamage += Math.max(0, sum.damage - (sum.initDamage || 0));
+      // v5.9: registrar posible conmoción retardada
+      if (sum.delayedConc && sum.delayedConc.revealHours) {
+        const t0 = Date.now();
+        c.delayedConc = { fightTs: t0, revealAt: t0 + sum.delayedConc.revealHours * 3600000, revealHours: sum.delayedConc.revealHours, extraDays: sum.delayedConc.extraDays, revealed: false, opp: oppName };
+      } else if (c.delayedConc && c.delayedConc.revealed) {
+        c.delayedConc = null;
+      }
       if (sum.suspensionDays > 0) {
         const now = Date.now(), until = now + sum.suspensionDays * DAY_MS;
         c.suspendedUntilTs = Math.max(c.suspendedUntilTs || 0, until);

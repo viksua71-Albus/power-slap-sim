@@ -253,7 +253,7 @@
         </tr>`).join('')}</tbody></table></div>` : '<p class="muted" style="margin-top:10px">Todavía no hay luchadores en la biblioteca. Juega combates o importa participantes para llenar el ranking.</p>'}
       </div>
       <div class="panel">
-        <h2>🏆 Historial de torneos y desafíos por el título</h2>
+        <h2>🏆 Historial de torneos y superpeleas de exhibición</h2>
         ${hist.length ? `<div class="hof-list">${hist.map((t) => `<div class="hof-card">
           <div class="hof-top">
             <div>${t.editionName ? `<span class="ed-pill">${esc(t.editionName)}</span> ` : ''}<span class="title-pill">🥇 <button class="fp-link" type="button" data-fighter-profile="${esc(t.champion)}">${esc(t.champion)}</button></span> <span class="muted">🥈 ${esc(t.runnerUp || '—')}${t.thirdPlace ? ` · 🥉 ${esc(t.thirdPlace)}` : ''}</span></div>
@@ -266,11 +266,11 @@
             ${t.awards.ironChin ? `<span>🛡️ Mayor resistencia: <b>${esc(t.awards.ironChin.fighter)}</b> (${fmt(t.awards.ironChin.dmg, 1)})</span>` : ''}
           </div>` : ''}
           ${t.challenge ? `<div class="hof-chal ${t.challenge.defended ? 'def' : 'newc'}">
-            🔥 <b>Desafío por el título:</b> ${esc(t.champion)} vs 🔒 ${esc(t.challenge.challenger)} →
-            ${t.challenge.defended ? `<b>${esc(t.champion)} defendió la corona</b>` : `<b>¡🔒 ${esc(t.challenge.challenger)} arrebató el título!</b>`}
+            ⭐ <b>Superpelea / exhibición especial (no vale título):</b> ${esc(t.champion)} vs 🔒 ${esc(t.challenge.challenger)} →
+            <b>ganó ${esc(t.challenge.winner || (t.challenge.defended ? t.champion : t.challenge.challenger))}</b> · 🏆 campeón del torneo: <b>${esc(t.champion)}</b>
             (${esc(t.challenge.method)}, R${t.challenge.round})
           </div>` : ''}
-        </div>`).join('')}</div>` : '<p class="muted">Cuando completes un torneo aparecerán aquí sus campeones, premios y desafíos por el título.</p>'}
+        </div>`).join('')}</div>` : '<p class="muted">Cuando completes un torneo aparecerán aquí sus campeones, premios y superpeleas de exhibición.</p>'}
         <div class="controls" style="justify-content:flex-end;margin-top:12px"><button class="btn small ${clearArm ? 'danger' : 'ghost'}" id="hof-clear" type="button">${clearArm ? '⚠ Confirmar: vaciar todo el Salón de la Fama' : '🗑 Vaciar Salón de la Fama'}</button></div>
       </div>
       <div class="panel" id="hof-med-panel">

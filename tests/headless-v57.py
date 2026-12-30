@@ -128,6 +128,10 @@ try:
         start_fight(seeds['sVest']['seed'], 5)
         page.click('#speed-seg button[data-speed="4"]')
         target_v = seeds['sVest']['slapN']
+        if target_v == 1:
+            # El primer «Siguiente» reproduce el sorteo de moneda: pasarlo antes de buscar el #doc del golpe 1
+            page.click('#btn-next')
+            page.wait_for_function("() => !document.querySelector('#btn-next').disabled || window.__psim.finished", timeout=35000)
         captured_vest = False
         for _ in range(target_v + 6):
             log_n = page.locator('#log li.slap').count()

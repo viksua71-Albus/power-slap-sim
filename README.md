@@ -19,6 +19,14 @@ Repositorio **público** → Settings → Pages → «Deploy from a branch» →
 
 > Aviso: simulación de entretenimiento. Los valores médicos son aproximados y **no son consejo médico**.
 
+## Novedades v5.9
+- **Campeón del torneo:** el campeón es siempre quien gana el torneo entero. La superpelea contra el perfil protegido es una exhibición: cuenta para historial, récord, H2H y ELO, pero no da ni quita cinturón, título ni defensas. Los datos guardados se migran al cargar.
+- **Desgaste de la noche del torneo:** mandíbula, cuello, ojos, mano, cortes y hombro pasan al siguiente cruce con recuperación parcial; revisión médica pre-combate con reserva o walkover.
+- **Trayectoria automática:** ↔ horizontal, ↘ descendente y ↗ ascendente, con efectos físicos y médicos distintos.
+- **Lectura del rival:** el receptor detecta patrones repetidos de amagos, ritmo y trayectoria; variar rompe la lectura.
+- **Fatiga de hombro:** barra 💪 Hombro, menor velocidad en rondas tardías y riesgo de lesión del manguito rotador.
+- **Conmoción retardada:** síntomas que aparecen horas después en tiempo real y prolongan la baja médica.
+
 ## Novedades v5.8
 - **Knockdown con cuenta de protección de 10 s:** caída parcial a la lona, cuenta visible del árbitro con pitidos; si se levanta, ronda 10-8 y chequeo médico obligatorio; si no, KO (cuenta de 10). Sin spoilers en `#report`/`#log` hasta que termina la cuenta.
 - **Desgaste real de mano y brazo del golpeador (`handWear`)** proporcional a los Newtons, con pérdida de potencia y riesgo de sobrecarga de muñeca/mano visible en HUD, informe y parte final.

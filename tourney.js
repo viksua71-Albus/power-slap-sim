@@ -450,7 +450,7 @@
   return {
     buildDouble, allMatches, findMatch, propagate, playableMatches,
     currentWaveMatches, nextDoubleMatch, isKeyDoubleMatch, recordDoubleMatch,
-    counts, allMatchesForStats,
+    counts, allMatchesForStats, allMatches,
     buildLeague, leagueAllMatches, leagueFindMatch, leagueStandings, propagateLeague, leagueCurrentWave, recordLeagueMatch, leagueCounts
   };
 });

@@ -922,3 +922,20 @@ select{max-width:100%;text-overflow:ellipsis}
 .range-pill{background:rgba(244,114,182,.16);color:#f9a8d4;border:1px solid rgba(244,114,182,.45);padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:700}
 .log li.cutman{border-left:3px solid #f87171;background:rgba(248,113,113,.07)}
 .hud-meta-v58{font-size:.73rem;color:var(--muted);margin-top:2px;display:flex;flex-wrap:wrap;gap:6px}
+
+/* v5.9 */
+.shoulder-ind { display: flex; align-items: center; gap: 6px; font-size: .78rem; margin-top: 3px; }
+.shoulder-bar { flex: 1; height: 6px; background: #1d2438; border-radius: 4px; overflow: hidden; }
+.shoulder-bar i { display: block; height: 100%; background: #2ecc71; }
+.traj-pill, .read-pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: .78rem; font-weight: 700; margin-left: 4px; }
+.traj-pill { background: #1f3a5f; color: #bfe0ff; border: 1px solid #3b6ea5; }
+.read-pill { background: #4a2f6b; color: #f0d9ff; border: 1px solid #8a5fbf; }
+.match .p { flex-wrap: wrap; }
+.match .p .night-badge { flex: 1 0 100%; margin: 3px 0 0; width: fit-content; text-decoration: none; }
+.night-badge { display: inline-block; font-size: .68rem; padding: 0 5px; border-radius: 6px; background: #2a2438; color: #ffd9a8; margin-left: 4px; white-space: nowrap; }
+.night-badge.is-out { background: #5a1f2a; color: #ffb3bd; }
+.night-badge.is-res { background: #1f4a3a; color: #b6f0d4; }
+.night-log ul { margin: 0; padding-left: 18px; }
+.night-log li { margin: 2px 0; font-size: .86rem; }
+.fp-delayed { grid-column: 1 / -1; }
+.superfight-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; background: #3a2f12; color: #ffe29a; border: 1px solid #a8862f; font-weight: 700; }

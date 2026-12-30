@@ -198,17 +198,20 @@
       ear: { izquierda: n0(init.earL, 3), derecha: n0(init.earR, 3) },
       sideDamage: { L: n0(init.sideDmgL, 100), R: n0(init.sideDmgR, 100) },
       sideInj: { L: { swelling: 0, bruise: 0, cut: 0, jaw: 0 }, R: { swelling: 0, bruise: 0, cut: 0, jaw: 0 } },
-      slapsThrown: 0, slapsTaken: 0, hist: [], handWear: 0, handInj: 0, knockdowns: 0,
-      chinIntegrity: clamp(100 - n0(init.damage, 90) * 0.35, 25, 100),
-      neckStability: clamp(100 - n0(init.damage, 90) * 0.28, 30, 100),
+      slapsThrown: 0, slapsTaken: 0, hist: [], handWear: n0(init.handWear, 100), handInj: Math.round(n0(init.handInj, 3)), knockdowns: 0,
+      chinIntegrity: init.chin != null ? clamp(+init.chin, 0, 100) : clamp(100 - n0(init.damage, 90) * 0.35, 25, 100),
+      neckStability: init.neck != null ? clamp(+init.neck, 0, 100) : clamp(100 - n0(init.damage, 90) * 0.28, 30, 100),
       groggy: false, groggyPen: 0, groggyReason: '',
       adrenaline: null, adrenalineExposed: false,
       activeHand: f.dom, weakHandForced: false, weakHandRound: null,
       eyeSwellingL: n0(init.eyeSwL, 100), eyeSwellingR: n0(init.eyeSwR, 100),
       vestibularHits: 0, cornerStopped: false,
-      cutSev: 0, cutZone: null, cutSide: null, cutStitches: 0, cutmanSaves: 0,
+      cutSev: n0(init.cutSev, 100), cutZone: init.cutSev > 0 ? (init.cutZone || 'mejilla') : null, cutSide: init.cutSev > 0 ? (init.cutSide || null) : null, cutStitches: init.cutSev >= 78 ? 8 : init.cutSev >= 55 ? 5 : init.cutSev >= 28 ? 3 : 0, cutmanSaves: 0,
       mouthguard: f.mouthguard, mgDisplaced: false, mgDisplaceCount: 0,
       hydration: 100, weightCut: null, careerConcLoad: n0(init.careerConcLoad, 100),
+      // v5.9: hombro del golpeador + lectura de patrones
+      shoulder: init.shoulder == null ? 100 : clamp(+init.shoulder || 0, 0, 100), shoulderInj: 0, maxPowerSlaps: 0,
+      patternHist: [], patternReads: 0, trajCount: { horizontal: 0, descending: 0, ascending: 0 },
       inj: { lacSide: null, lacLoc: null, tmjSide: null, lacMax: 0, eardrum: false, tinnitus: 0, tmj: 0, fracture: false, dental: 0, cervMax: 0, cervHits: 0, disorient: 0, balance: 0, loc: false, fencing: false, concEvents: 0, facial: { cheekSwell: 0, eyeShut: 0, splitLip: 0, noseBleed: 0, jawBruise: 0, side: 'izquierda' } },
       maxF: 0, maxG: 0, maxAlpha: 0, sumF: 0, maxRisk: 0
     };
@@ -273,7 +276,8 @@
     // v5.8: Protector bucal y oclusión (a medida vs estándar + desplazamiento por impacto)
     const mgWasDisplaced = !!R.mgDisplaced;
     const mgAbsorb = mgWasDisplaced ? 1.32 : (R.mouthguard === 'custom' ? 0.78 : 1.0);
-    const jawLoad = ph.F * loc.jaw * mgAbsorb / (5000 * (0.8 + 0.04 * R.f.chin) * (1 + 0.1 * (R.d.neckStr - 1)));
+    const trajId = o.traj ? o.traj.id : null;
+    const jawLoad = ph.F * loc.jaw * mgAbsorb * (trajId === 'ascending' ? 1.34 : trajId === 'horizontal' ? 0.94 : 1.0) / (5000 * (0.8 + 0.04 * R.f.chin) * (1 + 0.1 * (R.d.neckStr - 1)));
     const tmjRisk = 100 * logistic(5 * (jawLoad - 1.2));
     const fractRisk = 100 * logistic(8 * (jawLoad - 1.95));
     const fracture = rng.chance(fractRisk / 100);
@@ -295,17 +299,18 @@
     const neckBefore = R.neckStability == null ? 100 : R.neckStability;
     const neckCircF = clamp(42 / Math.max(32, R.f.neck || 40), 0.78, 1.28);
     const tenseTax = o.stance && o.stance.id === 'tense' ? 1.28 : 0.92;
-    const neckLoss = clamp((ph.alpha / 145 + ph.aLin * 0.18) * neckCircF * tenseTax, 3, 32);
+    const trajNeckF = o.traj ? (o.traj.id === 'descending' ? 1.42 : o.traj.id === 'ascending' ? 0.92 : 1.0) : 1.0;
+    const neckLoss = clamp((ph.alpha / 145 + ph.aLin * 0.18) * neckCircF * tenseTax * trajNeckF, 3, 36);
     R.neckStability = clamp(neckBefore - neckLoss, 0, 100);
     const neckFatigueMult = 1 + (100 - R.neckStability) / 140;
     // Columna cervical
-    const cervRatio = (ph.aLin / 52) * (0.5 + 0.5 * ph.alpha / 3100) / (R.d.neckStr * (0.85 + 0.15 * o.brace)) * (1 + 0.3 * R.damage / 100) * neckFatigueMult;
+    const cervRatio = (ph.aLin / 52) * (0.5 + 0.5 * ph.alpha / 3100) / (R.d.neckStr * (0.85 + 0.15 * o.brace)) * (1 + 0.3 * R.damage / 100) * neckFatigueMult * (o.traj && o.traj.id === 'descending' ? 1.3 : 1.0);
     const cerv = grade(cervRatio, [0.55, 1.2, 1.9]);
 
     // v5.6: Degradación real de mandíbula (Chin Integrity, 100% -> 0%)
     const chinBefore = R.chinIntegrity;
     const hydTax = R.hydration < 86 ? (1 + (86 - R.hydration) / 140) : 1.0;
-    const chinLoss = clamp((ph.aLin * 0.24 + ph.F / 420) * (loc.id === 'mandibula' ? 1.42 : 0.92) * (1.15 - 0.03 * R.f.chin) * (R.mouthguard === 'custom' && !mgWasDisplaced ? 0.92 : 1.0) * hydTax, 2, 32);
+    const chinLoss = clamp((ph.aLin * 0.24 + ph.F / 420) * (o.traj && o.traj.id === 'ascending' ? 1.3 : 1.0) * (loc.id === 'mandibula' ? 1.42 : 0.92) * (1.15 - 0.03 * R.f.chin) * (R.mouthguard === 'custom' && !mgWasDisplaced ? 0.92 : 1.0) * hydTax, 2, 32);
     R.chinIntegrity = clamp(R.chinIntegrity - chinLoss, 0, 100);
     // v5.6: Inflamación progresiva del ojo (Eye Swelling, 0-100%) en el lado real impactado
     const eyeKey = side === 'izquierda' ? 'eyeSwellingL' : 'eyeSwellingR';
@@ -587,6 +592,61 @@
     if (r >= 3 && u > 0.66) return WINDUPS[3];
     return u < 0.24 ? WINDUPS[1] : u > 0.72 ? WINDUPS[3] : WINDUPS[2];
   }
+  // v5.9: Trayectoria del golpe (automática)
+  const TRAJS = {
+    horizontal: { id: 'horizontal', icon: '↔️', label: 'Horizontal', short: 'Horizontal', desc: 'más rotación: mayor aceleración angular y riesgo de conmoción' },
+    descending: { id: 'descending', icon: '↘️', label: 'Descendente', short: 'Descendente', desc: 'más carga cervical: castiga el cuello' },
+    ascending: { id: 'ascending', icon: '↗️', label: 'Ascendente', short: 'Ascendente', desc: 'más impacto en la mandíbula: mayor riesgo de fractura' }
+  };
+  function rhythmOf(setup) { return setup <= 11 ? 'rapido' : setup <= 17 ? 'medio' : 'lento'; }
+  // v5.9: Lectura del rival — el receptor detecta patrones repetidos (amagos, ritmo, trayectoria)
+  function patternRead(S, R) {
+    const h = S.patternHist;
+    if (h.length < 2) return { read: false, level: 0 };
+    const a = h[h.length - 1], b = h[h.length - 2];
+    // Cada señal (amagos, ritmo, trayectoria) se lee por separado
+    let cues = ['windup', 'rhythm', 'traj'].filter((k) => a[k] === b[k]);
+    // Una sola señal repetida se lee si se mantiene durante tres golpes; dos o más, con dos golpes
+    if (cues.length === 1) {
+      const c = h[h.length - 3];
+      if (!(c && c[cues[0]] === a[cues[0]])) return { read: false, level: 0, same: 1 };
+    }
+    if (!cues.length) return { read: false, level: 0, same: 0 };
+    let streak = 2;
+    for (let i = h.length - 3; i >= 0; i--) { const x = h[i]; if (cues.some((k) => x[k] === a[k])) streak++; else break; }
+    const level = clamp(0.30 + 0.18 * cues.length + 0.06 * (streak - 2) + (R.f.exp - 3) * 0.03, 0.35, 0.95);
+    return { read: true, level, streak, pattern: a, cues };
+  }
+  function chooseTrajectory(S, R, tactic, aim, rng, read) {
+    const w = { horizontal: 0.36, descending: 0.32, ascending: 0.32 };
+    if (tactic.id === 'ko') { w.horizontal += 0.16; w.ascending += 0.06; }
+    if (tactic.id === 'safe') { w.descending += 0.12; }
+    if (aim && aim.id === 'jaw') w.ascending += 0.18; else if (aim && aim.id === 'cheek') w.horizontal += 0.08;
+    if (R.neckStability != null && R.neckStability < 60) w.descending += 0.14;
+    if (R.chinIntegrity < 60) w.ascending += 0.12;
+    // El golpeador sabe que le han leído el patrón y varía para romper la lectura
+    if (read && read.read && read.pattern && (!read.cues || read.cues.includes('traj'))) w[read.pattern.traj] *= 0.45;
+    const tot = w.horizontal + w.descending + w.ascending;
+    let u = rng() * tot;
+    for (const k of ['horizontal', 'descending', 'ascending']) { u -= w[k]; if (u <= 0) return TRAJS[k]; }
+    return TRAJS.horizontal;
+  }
+  function applyTrajectory(ph, traj) {
+    const a0 = ph.aLin, al0 = ph.alpha;
+    if (traj.id === 'horizontal') { ph.alpha *= 1.17; ph.aLin *= 0.97; }
+    else if (traj.id === 'descending') { ph.alpha *= 0.95; ph.aLin *= 1.05; }
+    else if (traj.id === 'ascending') { ph.aLin *= 1.07; ph.alpha *= 0.98; }
+    const c0 = 0.5 * a0 / 52 + 0.5 * al0 / 3100, c1 = 0.5 * ph.aLin / 52 + 0.5 * ph.alpha / 3100;
+    if (c0 > 0) ph.ceff *= c1 / c0;
+    return ph;
+  }
+  function shoulderSpeedF(S, r) {
+    const sh = S.shoulder == null ? 100 : S.shoulder;
+    if (sh >= 75) return 1;
+    const late = r >= 4 ? 1.35 : r >= 3 ? 1.15 : 0.8;
+    return clamp(1 - (75 - sh) / 100 * 0.42 * late, 0.7, 1);
+  }
+
   function applyAimStance(ph, aim, stance, neckStab) {
     const a0 = ph.aLin, al0 = ph.alpha;
     const ns = neckStab == null ? 100 : clamp(neckStab, 0, 100);
@@ -666,7 +726,8 @@
       eyeSw: P.map((p) => ({ L: Math.round(p.eyeSwellingL), R: Math.round(p.eyeSwellingR) })),
       cut: P.map((p) => ({ sev: Math.round(p.cutSev), zone: p.cutZone, side: p.cutSide })),
       mgDisplaced: P.map((p) => !!p.mgDisplaced),
-      hydration: P.map((p) => p.hydration)
+      hydration: P.map((p) => p.hydration),
+      shoulder: P.map((p) => Math.round(p.shoulder))
     });
 
     // Sorteo
@@ -698,8 +759,24 @@
         const stance = chooseStance(R, rng);
         const sScoreDiff = si === 0 ? scoreDiff0 : -scoreDiff0;
         const tactic = chooseTactic(S, R, { r, rounds, scoreDiff: sScoreDiff, myFouls: S.fouls }, rng);
-        const windup = chooseWindup(S, R, tactic, r, rng);
-        const flinchProb = clamp((0.032 + (6 - R.f.exp) * 0.012 + R.damage * 0.0015 + R.inj.concEvents * 0.045 + (R.groggy ? 0.05 : 0)) * (stance.id === 'yield' ? 1.6 : 0.85) * windup.flinchF, 0.02, 0.44);
+        // v5.9: tiempo de preparación (ritmo) calculado antes para la lectura de patrones
+        let setup = Math.round(clamp(11 + 4.5 * rng.normal() + (S.f.exp - 3) * 1.2 + S.damage / 25, 5, 28));
+        const read = patternRead(S, R);
+        let windup = chooseWindup(S, R, tactic, r, rng);
+        const prevPat = S.patternHist[S.patternHist.length - 1];
+        // Sin lectura del rival, algunos golpeadores tienden a repetir su rutina habitual
+        if (!read.read && prevPat) {
+          if (rng.chance(0.30)) windup = WINDUPS[prevPat.windup];
+          if (rng.chance(0.30) && prevPat.setup) setup = prevPat.setup;
+        }
+        if (read.read && read.pattern && read.cues.includes('rhythm') && rhythmOf(setup) === read.pattern.rhythm && rng.chance(0.45)) {
+          setup = read.pattern.rhythm === 'rapido' ? 14 : read.pattern.rhythm === 'medio' ? 9 : 14;
+        }
+        if (read.read && read.pattern && read.cues.includes('windup') && windup.count === read.pattern.windup && rng.chance(0.45)) {
+          const alt = [1, 2, 3].filter((c) => c !== windup.count);
+          windup = WINDUPS[rng.pick(alt)];
+        }
+        const flinchProb = clamp((0.032 + (6 - R.f.exp) * 0.012 + R.damage * 0.0015 + R.inj.concEvents * 0.045 + (R.groggy ? 0.05 : 0)) * (stance.id === 'yield' ? 1.6 : 0.85) * windup.flinchF * (read.read ? (1 - 0.6 * read.level) : 1), 0.01, 0.44);
         let flinch = false;
         if (rng.chance(flinchProb)) {
           flinch = true;
@@ -730,6 +807,9 @@
         const fouls = [];
         const e = S.f.exp;
         const aim = chooseAim(S, R, tactic, rng);
+        let traj = chooseTrajectory(S, R, tactic, aim, rng, read);
+        if (!read.read && prevPat && rng.chance(0.30)) traj = TRAJS[prevPat.traj];
+        else if (read.read && !read.cues.includes('traj') && prevPat && rng.chance(0.15)) traj = TRAJS[prevPat.traj];
         const strikerGroggy = S.groggy ? { active: true, penPct: Math.round(S.groggyPen * 100), reason: S.groggyReason } : null;
         const weakHandBefore = !!S.weakHandForced;
         const strikerHand = S.activeHand;
@@ -755,7 +835,7 @@
         if (aim.id === 'jaw' && loc.id !== 'mandibula' && rng.chance(0.55)) loc = LOCS[1];
         if (aim.id === 'cheek' && loc.id !== 'mejilla' && rng.chance(0.55)) loc = LOCS[0];
         const windQ = clamp(1 + 0.06 * rng.normal(), 0.85, 1.15);
-        const brace = clamp(R.d.brace + windup.braceBonus + 0.1 * rng.normal(), 0.5, 1.25) * (flinch ? 0.6 : 1) * (stance.id === 'tense' ? 1.08 : 0.96);
+        const brace = clamp(R.d.brace + windup.braceBonus + 0.1 * rng.normal(), 0.5, 1.25) * (flinch ? 0.6 : 1) * (stance.id === 'tense' ? 1.08 : 0.96) * (read.read && read.cues.some((k) => read.pattern[k] === (k === 'windup' ? windup.count : k === 'rhythm' ? rhythmOf(setup) : traj.id)) ? (1 + 0.16 * read.level) : 1);
         const dmgBeforeS = S.damage;
         const wearBefore = S.handWear;
         const groggySpdF = S.groggy ? (1 - S.groggyPen) : 1.0;
@@ -766,12 +846,37 @@
         if (strikerAdrenaline) { S.adrenaline = null; S.adrenalineExposed = true; }
         const receiverExposed = !!R.adrenalineExposed;
         if (receiverExposed) R.adrenalineExposed = false;
-        const ph = physics(S, R, { speedF: windQ * windup.speedF * range.speedF * tactic.speedF * groggySpdF * weakSpdF * adrSpdF, brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage, chinInt: R.chinIntegrity, hydration: R.hydration, careerConcLoad: R.careerConcLoad, wearF: weakHandBefore ? 1.0 : wearFactor(wearBefore) });
+        const ph = physics(S, R, { speedF: windQ * windup.speedF * range.speedF * tactic.speedF * groggySpdF * weakSpdF * adrSpdF * shoulderSpeedF(S, r), brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage, chinInt: R.chinIntegrity, hydration: R.hydration, careerConcLoad: R.careerConcLoad, wearF: weakHandBefore ? 1.0 : wearFactor(wearBefore) });
         applyAimStance(ph, aim, stance, R.neckStability);
+        applyTrajectory(ph, traj);
+        // registrar patrón del golpeador y comprobar si la variación rompió la lectura
+        const rhythm = rhythmOf(setup);
+        const curPat = { windup: windup.count, rhythm, traj: traj.id };
+        const keptCues = read.read && read.pattern ? read.cues.filter((k) => read.pattern[k] === curPat[k]) : [];
+        const varied = !!(read.read && read.pattern && keptCues.length === 0);
+        S.patternHist.push(Object.assign({ setup }, curPat));
+        S.trajCount[traj.id]++;
+        if (read.read && !varied) R.patternReads++;
+        const patternReadInfo = read.read ? { read: true, broken: varied, level: Math.round(read.level * 100), streak: read.streak } : { read: false, broken: false };
+        // v5.9: Fatiga de hombro del golpeador
+        const shoulderBefore = S.shoulder;
+        const maxPow = tactic.id === 'ko' || windup.count === 3;
+        if (maxPow) S.maxPowerSlaps++;
+        const shLoss = (maxPow ? rng.range(6.5, 10.5) : rng.range(3.2, 5.6)) * (1 + S.damage / 160) * (S.weakHandForced ? 1.25 : 1);
+        S.shoulder = clamp(S.shoulder - shLoss, 0, 100);
+        let shoulderInjury = null;
+        if (S.shoulderInj === 0 && S.shoulder < 72) {
+          const pInj = clamp((72 - S.shoulder) / 100 * 0.9 + (maxPow ? 0.05 : 0) + (r >= 4 ? 0.05 : 0), 0, 0.5);
+          if (rng.chance(pInj)) {
+            S.shoulderInj = S.shoulder < 32 ? 2 : 1;
+            shoulderInjury = { level: S.shoulderInj, days: S.shoulderInj === 2 ? 28 : 12, label: S.shoulderInj === 2 ? 'rotura parcial del manguito rotador' : 'tendinopatía del manguito rotador' };
+          }
+        }
+        const shoulderInfo = { before: Math.round(shoulderBefore), after: Math.round(S.shoulder), maxPower: maxPow, injury: shoulderInjury, speedPct: Math.round((1 - shoulderSpeedF(S, r)) * 100) };
         remSlaps[si] = Math.max(0, remSlaps[si] - 1);
         const dmgBefore = R.damage;
         const side = strikerHand === 'D' ? 'izquierda' : 'derecha'; // mano derecha golpea la mejilla izquierda del rival (cambia si mano débil forzada)
-        const rep = medical(S, R, ph, { loc, brace, side, stance, adrenalineExposed: receiverExposed }, rng);
+        const rep = medical(S, R, ph, { loc, brace, side, stance, adrenalineExposed: receiverExposed, traj }, rng);
         S.slapsThrown++; R.slapsTaken++;
         const hand = applyHandWear(S, rep.force, rng);
         hand.before = wearBefore;
@@ -780,7 +885,6 @@
         const windTxt = windQ > 1.06 ? 'una preparación explosiva' : windQ < 0.94 ? 'una preparación algo titubeante' : 'una preparación firme';
 
         // Tiempo real: preparación del golpeador (máx. 30 s según reglamento)
-        const setup = Math.round(clamp(11 + 4.5 * rng.normal() + (S.f.exp - 3) * 1.2 + S.damage / 25, 5, 28));
         const sym = rep.symptoms;
         // Revisión del médico de ring si el receptor está tocado
         const maxEyeR = Math.max(R.eyeSwellingL, R.eyeSwellingR);
@@ -917,6 +1021,7 @@
           type: 'slap', n, round: r, k, totalSlaps: rounds * 2, striker: si, receiver: ri, loc: loc.label, locId: loc.id,
           side, faceSide: side === 'izquierda' ? 'L' : 'R', windQ, windTxt, brace, club, step, flinch, fouls, tactic, report: rep, setup, check, recov,
           aim, stance, windup, range, knockdown, review, hand, handWear: [P[0].handWear, P[1].handWear], cutStopDoc: !!cutStopDoc,
+          traj, patternRead: patternReadInfo, shoulder: shoulderInfo, shoulderState: [Math.round(P[0].shoulder), Math.round(P[1].shoulder)],
           strikerGroggy, receiverGroggy: R.groggy ? { active: true, penPct: Math.round(R.groggyPen * 100), reason: R.groggyReason } : null,
           strikerAdrenaline, receiverAdrenaline: R.adrenaline && R.adrenaline.active ? Object.assign({}, R.adrenaline) : null,
           receiverExposed, vestibularHit: !!rep.vestibularHit, vestStop: !!vestStop,
@@ -1172,6 +1277,15 @@
     if (p.careerConcLoad >= 25) { notes.push(`🧠 Carga neurológica de carrera acumulada (${p.careerConcLoad} %): seguimiento neurológico estricto.`); }
     const stopped = result.detail === 'TKO_DOC' || result.detail === 'TKO_CUT' || result.detail === 'TKO_REC' || result.detail === 'KO' || result.detail === 'DQ';
     const received = p.slapsTaken > 0;
+    if (p.shoulderInj > 0) { days += p.shoulderInj === 2 ? 28 : 12; notes.push(`💪 Lesión de hombro (${p.shoulderInj === 2 ? 'rotura parcial' : 'tendinopatía'} del manguito rotador, hombro al ${Math.round(p.shoulder)} %): reposo y valoración traumatológica.`); }
+    else if (p.shoulder < 45) { days += 3; notes.push(`💪 Sobrecarga severa de hombro (${Math.round(p.shoulder)} %): fisioterapia.`); }
+    // v5.9: conmoción retardada no diagnosticada en el combate (aparece horas después)
+    let delayed = null;
+    if (received && !I.loc && (I.concEvents > 0 || p.maxRisk >= 38)) {
+      const pDel = clamp(0.16 + I.concEvents * 0.09 + Math.max(0, p.maxRisk - 38) * 0.006 + p.knockdowns * 0.06, 0.12, 0.62);
+      const h = ((p.maxRisk * 7.3 + p.damage * 3.1 + p.slapsTaken * 11 + i * 17) % 100) / 100;
+      if (h < pDel) delayed = { revealHours: Math.round(2 + ((p.damage * 5 + p.maxRisk) % 7)), extraDays: Math.round(7 + I.concEvents * 4 + Math.max(0, p.maxRisk - 40) * 0.2), revealed: false };
+    }
     if (p.cornerStopped) { notes.push('🏳️ Parada preventiva de esquina (tiraron la toalla): se evitó castigo extremo y 30–60 días adicionales de baja neurológica.'); }
     else if (result.winner !== i && stopped && result.detail !== 'DQ') days += 14;
     if (I.concEvents > 0) notes.push('Protocolo de retorno gradual (reposo cognitivo y físico, sin contacto hasta estar asintomátic' + (p.f.sex === 'F' ? 'a' : 'o') + ').');
@@ -1195,7 +1309,11 @@
       eyeSwellingL: Math.round(p.eyeSwellingL), eyeSwellingR: Math.round(p.eyeSwellingR),
       face: { before: faceOf(p, true), after: faceOf(p, false) },
       sideDamage: Object.assign({}, p.sideDamage), sideInj: { L: Object.assign({}, p.sideInj.L), R: Object.assign({}, p.sideInj.R) },
-      carry: { damage: p.damage, tisL: p.tis.izquierda, tisR: p.tis.derecha, earL: p.ear.izquierda, earR: p.ear.derecha, sideDmgL: p.sideDamage.L, sideDmgR: p.sideDamage.R },
+      carry: { damage: p.damage, tisL: p.tis.izquierda, tisR: p.tis.derecha, earL: p.ear.izquierda, earR: p.ear.derecha, sideDmgL: p.sideDamage.L, sideDmgR: p.sideDamage.R,
+        chin: Math.round(p.chinIntegrity), neck: Math.round(p.neckStability == null ? 100 : p.neckStability), eyeSwL: Math.round(p.eyeSwellingL), eyeSwR: Math.round(p.eyeSwellingR),
+        handWear: Math.round(p.handWear), handInj: p.handInj, cutSev: Math.round(p.cutSev || 0), cutZone: p.cutZone, cutSide: p.cutSide, shoulder: Math.round(p.shoulder) },
+      shoulder: Math.round(p.shoulder), shoulderInj: p.shoulderInj || 0, patternReads: p.patternReads || 0, trajCount: Object.assign({}, p.trajCount),
+      delayedConc: delayed,
       initDamage: p.init.damage,
       suspensionDays: days, suspensionLevel: level, notes
     };
@@ -1227,5 +1345,5 @@
     };
   }
 
-  return { simulateFight, faceOf, nominalSlap, estimateOdds, TACTICS, DIVISIONS, weightDivision, normalize, derive, anthro, DERIVED, makeRng, LIMITS, EXP_LABELS, fmt, newState, physics, LOCS };
+  return { TRAJS, simulateFight, faceOf, nominalSlap, estimateOdds, TACTICS, DIVISIONS, weightDivision, normalize, derive, anthro, DERIVED, makeRng, LIMITS, EXP_LABELS, fmt, newState, physics, LOCS };
 });

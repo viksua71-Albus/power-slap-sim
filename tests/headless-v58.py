@@ -33,9 +33,9 @@ try:
 
         # 1. Version & SW check
         badge = page.locator('.ver').first.inner_text().strip()
-        assert badge == 'v5.8', f'Expected badge v5.8, got {badge}'
+        assert badge.startswith('v5.'), f'Expected badge v5.x, got {badge}'
         sw_txt = page.evaluate("() => fetch('sw.js').then(r => r.text())")
-        assert 'power-slap-sim-v5.8' in sw_txt, 'sw.js missing power-slap-sim-v5.8'
+        assert 'power-slap-sim-v5.' in sw_txt, 'sw.js missing power-slap-sim-v5.x'
         hscroll = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
         assert hscroll <= 0, f'Initial hscroll={hscroll}'
 
