@@ -939,3 +939,10 @@ select{max-width:100%;text-overflow:ellipsis}
 .night-log li { margin: 2px 0; font-size: .86rem; }
 .fp-delayed { grid-column: 1 / -1; }
 .superfight-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; background: #3a2f12; color: #ffe29a; border: 1px solid #a8862f; font-weight: 700; }
+
+/* Vista previa de carga masiva */
+.bulk-detected { max-height: 240px; overflow: auto; margin-top: 8px; border: 1px solid #263248; border-radius: 8px; }
+.bulk-detected table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; }
+.bulk-detected th, .bulk-detected td { padding: 5px 9px; border-bottom: 1px solid #263248; text-align: left; }
+.bulk-detected th { position: sticky; top: 0; background: #111827; }
+.bulk-warnings { color: #fcd34d; background: rgba(234,179,8,.10); border: 1px solid rgba(234,179,8,.35); border-radius: 8px; padding: 6px 9px; margin-top: 7px; font-size: 12px; }

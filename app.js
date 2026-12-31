@@ -1553,6 +1553,10 @@
         <td>${fmt(d.height)} cm</td><td>${fmt(d.weight, 1)} kg</td><td class="calc-td">${fmt(d.neck, 1)}</td><td class="calc-td">${fmt(d.reach, 1)}</td><td class="calc-td">${fmt(d.handLen, 1)}</td>
         <td>${d.age}</td><td>${fmt(d.bodyFat, 1)} %</td><td>${d.hand}</td><td>${d.chin}</td><td>${d.exp}</td><td>${d.dom === 'I' ? 'Izquierda' : 'Derecha'}</td><td>${esc(sk(d.skin))}</td>
         <td>${r.existing ? '<span class="lv1">actualiza</span>' : '<span class="lv0">nuevo</span>'}</td></tr>`; }).join('')}</tbody></table>` : '';
+    if ((bulkRes.warnings || []).length) {
+      $('#bulk-sum').insertAdjacentHTML('beforeend', '<div class="bulk-warnings">' +
+        bulkRes.warnings.map((w) => '<div>Línea ' + w.line + ' (' + esc(w.name) + '): ' + esc(w.warning) + '</div>').join('') + '</div>');
+    }
     $('#bulk-errs').innerHTML = errors.length ? `<h3>⚠ Líneas con errores (no se guardarán)</h3><ul>${errors.map((e) => `<li><b>Línea ${e.line}:</b> ${esc(e.error)}<br><code>${esc(e.text.slice(0, 120))}</code></li>`).join('')}</ul>` : '';
     const cur = CAR.list().length, prot = CAR.protectedList(), unp = cur - prot.length;
     $('#bulk-mode-note').textContent = mode !== 'replace' ? '' : prot.length

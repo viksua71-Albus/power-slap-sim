@@ -126,3 +126,7 @@ Archivos nuevos: `bulk.js`, `tests/headless-v32.py`.
 - **Error de medición de distancia (*Range Finding*):** `📏 GOLPE CORTO` (punta de dedos, −24 % potencia) y `📏 GOLPE LARGO` (base de la mano, mayor riesgo de *Clubbing* con revisión arbitral sin spoilers).
 - **Protector bucal y oclusión (`🦷 Protector bucal`):** a medida o estándar (configurable en la ficha), con absorción diferenciada, desplazamiento (`🦷 PROTECTOR DESPLAZADO`) y pausa arbitral descontada de los 60 s.
 - **Historial de conmociones de carrera (`🧠 Carga de carrera`):** calculada desde IndexedDB (KO, TKO, conmociones previas), reduce permanentemente el umbral de conmoción y sobrevive a export/import JSON.
+
+## Corrección v5.9.1
+
+- Carga masiva tolerante: detecta cada campo por su contenido, descarta el índice inicial y acepta coma, punto y coma, tabulador, · y |, con decimales españoles y avisos para datos opcionales ausentes.
