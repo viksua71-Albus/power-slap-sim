@@ -204,6 +204,8 @@
       if (e.knockdown) marks.push('KD');
       if (e.range && e.range.id !== 'clean') marks.push(e.range.id === 'short' ? 'RC' : 'RL');
       if (e.traj) marks.push(e.traj.id === 'horizontal' ? 'TH' : e.traj.id === 'descending' ? 'TD' : 'TA');
+      if (e.armStyle) marks.push(e.armStyle.id === 'whip' ? 'BL' : 'BR');
+      if (e.matSlip && e.matSlip.slipped) marks.push('SL');
       if (e.patternRead && e.patternRead.read && !e.patternRead.broken) marks.push('PL');
       if (e.review || (e.fouls && e.fouls.length) || e.flinch) marks.push('FL');
       if (e.n !== pendingN && e.outcome && e.outcome.kind !== 'continue') marks.push(e.outcome.kind === 'DQ' ? 'DQ' : e.outcome.kind === 'KO' ? 'KO' : 'TKO');

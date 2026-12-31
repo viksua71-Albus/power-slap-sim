@@ -185,7 +185,11 @@
     </div>`;
   }
 
-  function renderHofHTML(fighters, hofList, sortKey, sortDir, archive, filter, clearArm, activeMed, medClearArm, eloMap, records) {
+  function renderHofHTML(fighters, hofList, sortKey, sortDir, archive, filter, clearArm, activeMed, medClearArm, eloMap, records, extra) {
+    const ex = extra || {};
+    const beltKey = ex.belt && ex.belt.holderKey ? ex.belt.holderKey : null;
+    const interimKey = ex.interim && ex.interim.holderKey ? ex.interim.holderKey : null;
+    const mandKey = ex.mandatory && ex.mandatory.key ? ex.mandatory.key : null;
     const medMap = new Map((activeMed || []).map((m) => [m.key || normN(m.name), m]));
     sortKey = sortKey || 'titles'; sortDir = sortDir || 'desc'; filter = filter || 'all';
     const dir = sortDir === 'asc' ? 1 : -1;
@@ -243,7 +247,7 @@
           <th>#</th>${th('name', 'Nombre')}${th('elo', 'ELO')}${th('rec', 'Récord V-D-E')}${th('koPct', '% KO')}${th('maxForce', 'Golpe máx. (N / g)')}${th('maxStreak', 'Racha máx.')}${th('titles', 'Títulos')}
         </tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.prot ? 'is-prot' : ''} ${r.hist ? 'is-hist' : ''}" data-hid="${esc(r.id)}">
           <td class="muted">${i + 1}</td>
-          <td class="nm">${r.prot ? '<span class="prot-badge" title="Perfil protegido">🔒</span> ' : ''}<button class="fp-link" type="button" data-fighter-profile="${esc(r.name)}"><b>${esc(r.name)}</b></button>${r.hist ? ' <span class="hist-badge" title="Ya no está en la biblioteca">📜 Histórico</span>' : ''}${r.med ? ` <span class="med-badge" title="Baja médica en tiempo real hasta ${esc(r.med.untilStr)}">⛔ Baja ${r.med.daysLeft} d</span>` : ''}</td>
+          <td class="nm">${r.prot ? '<span class="prot-badge" title="Perfil protegido">🔒</span> ' : ''}<button class="fp-link" type="button" data-fighter-profile="${esc(r.name)}"><b>${esc(r.name)}</b></button>${beltKey && normN(r.name) === beltKey ? ' <span class="champ-pill" title="Campeón vigente">👑 Campeón</span>' : ''}${interimKey && normN(r.name) === interimKey ? ' <span class="int-pill" title="Campeón interino">🥈 Interino</span>' : ''}${mandKey && normN(r.name) === mandKey ? ' <span class="mand-pill" title="Número 1 del ranking ELO · Retador obligatorio">🎯 Retador obligatorio</span>' : ''}${r.hist ? ' <span class="hist-badge" title="Ya no está en la biblioteca">📜 Histórico</span>' : ''}${r.med ? ` <span class="med-badge" title="Baja médica en tiempo real hasta ${esc(r.med.untilStr)}">⛔ Baja ${r.med.daysLeft} d</span>` : ''}</td>
           <td><b>${r.elo}</b>${r.elo === topElo && topElo > 1000 ? ' <span class="p4p-pill">#1 P4P</span>' : ''}</td>
           <td><b>${r.w}</b>-${r.l}-${r.d} <span class="muted">(${r.fights})</span></td>
           <td>${r.koPct} % <span class="muted">(${r.koW} KO)</span></td>
@@ -256,7 +260,7 @@
         <h2>🏆 Historial de torneos y superpeleas de exhibición</h2>
         ${hist.length ? `<div class="hof-list">${hist.map((t) => `<div class="hof-card">
           <div class="hof-top">
-            <div>${t.editionName ? `<span class="ed-pill">${esc(t.editionName)}</span> ` : ''}<span class="title-pill">🥇 <button class="fp-link" type="button" data-fighter-profile="${esc(t.champion)}">${esc(t.champion)}</button></span> <span class="muted">🥈 ${esc(t.runnerUp || '—')}${t.thirdPlace ? ` · 🥉 ${esc(t.thirdPlace)}` : ''}</span></div>
+            <div>${t.editionName ? `<span class="ed-pill">${esc(t.editionName)}</span> ` : ''}${t.interim ? '<span class="int-pill">🥈 Cinturón interino</span> ' : ''}${t.unification ? '<span class="champ-pill">👑 Unificación</span> ' : ''}<span class="title-pill">🥇 <button class="fp-link" type="button" data-fighter-profile="${esc(t.champion)}">${esc(t.champion)}</button></span> <span class="muted">🥈 ${esc(t.runnerUp || '—')}${t.thirdPlace ? ` · 🥉 ${esc(t.thirdPlace)}` : ''}</span></div>
             <div class="muted">${t.size} participantes · ${fmtDate(t.ts)}</div>
           </div>
           ${t.awards ? `<div class="hof-aw">

@@ -946,3 +946,22 @@ select{max-width:100%;text-overflow:ellipsis}
 .bulk-detected th, .bulk-detected td { padding: 5px 9px; border-bottom: 1px solid #263248; text-align: left; }
 .bulk-detected th { position: sticky; top: 0; background: #111827; }
 .bulk-warnings { color: #fcd34d; background: rgba(234,179,8,.10); border: 1px solid rgba(234,179,8,.35); border-radius: 8px; padding: 6px 9px; margin-top: 7px; font-size: 12px; }
+
+/* v6.0: Lona resbaladiza, brazo látigo/rígido, mordida firme, secuela KO, interino y retador obligatorio */
+.bite-ind, .mat-ind { display: flex; align-items: center; gap: 6px; font-size: .76rem; margin: 3px 0 1px; color: var(--muted); }
+.bite-bar, .mat-bar { flex: 1; height: 6px; background: #1d2438; border-radius: 99px; overflow: hidden; }
+.bite-bar i, .mat-bar i { display: block; height: 100%; border-radius: 99px; transition: width .25s ease; }
+.arm-pill { display: inline-flex; align-items: center; gap: 4px; background: #262246; border: 1px solid #6b5be2; color: #dcd6ff; padding: 2px 8px; border-radius: 999px; font-size: .74rem; font-weight: 700; }
+.mat-pill { display: inline-flex; align-items: center; gap: 4px; background: #1b2d44; border: 1px solid #4ca6ff; color: #cce7ff; padding: 2px 8px; border-radius: 999px; font-size: .74rem; font-weight: 700; }
+.prep-pill.is-wipe { background: #1b3650; border: 1px solid #58b4ff; color: #d9efff; }
+.kofear-tag { background: #3b1d28; border: 1px solid #e05a74; color: #ffc2ce; padding: 1px 6px; border-radius: 6px; }
+.belt-interim-box { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(160, 180, 215, .09); border: 1px solid rgba(165, 190, 230, .35); }
+.belt-extra-row { margin-top: 7px; font-size: .82rem; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.belt-actions { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.belt-susp-pill { display: inline-block; font-size: .72rem; padding: 2px 7px; border-radius: 999px; background: #5a1f2a; color: #ffb3bd; font-weight: 700; margin-left: 6px; }
+.belt-susp-pill.is-short { background: #3e2820; color: #ffd4b3; }
+.champ-pill { display: inline-block; font-size: .70rem; padding: 1px 6px; border-radius: 999px; background: #4c3b11; color: #ffe08a; border: 1px solid #c99a2e; font-weight: 700; }
+.int-pill { display: inline-block; font-size: .70rem; padding: 1px 6px; border-radius: 999px; background: #263248; color: #d7e5ff; border: 1px solid #7e9bc9; font-weight: 700; }
+.mand-pill { display: inline-block; font-size: .70rem; padding: 1px 6px; border-radius: 999px; background: #1e3b2e; color: #aef5cf; border: 1px solid #3eb57a; font-weight: 700; }
+.fp-b.fp-int { background: #263248; color: #d7e5ff; border-color: #7e9bc9; }
+.fp-b.fp-mand { background: #1e3b2e; color: #aef5cf; border-color: #3eb57a; }

@@ -74,6 +74,32 @@
     const raw = (c.locs || 0) * 14 + (c.conc || 0) * 5.5 + koL * 8 + (c.totalDamage || 0) * 0.035;
     return Math.round(clamp(raw, 0, 100));
   }
+  // v6.0: Miedo tras un KO (😨 Secuela de KO, 0-100): distinto de la carga de carrera; baja con cada victoria posterior
+  function computeKoFearFromHistory(c) {
+    if (!c) return 0;
+    const hist = Array.isArray(c.history) ? c.history : [];
+    let fear = 0;
+    for (let i = hist.length - 1; i >= 0; i--) {
+      const h = hist[i];
+      if (!h) continue;
+      const r = String(h.res || '');
+      const m = String(h.method || '');
+      if (/^parte m/i.test(r)) continue;
+      const isW = r === 'W' || /^v/i.test(r);
+      const isL = r === 'L' || /^d/i.test(r);
+      const isD = r === 'D' || /^e/i.test(r);
+      if (isL && /^KO/i.test(m)) fear = clamp(fear + 44, 0, 100);
+      else if (isL && /^TKO/i.test(m)) fear = clamp(fear + 30, 0, 100);
+      else if (isW) fear = clamp(fear - (/^(KO|TKO)/i.test(m) ? 28 : 22), 0, 100);
+      else if (isD) fear = clamp(fear - 6, 0, 100);
+    }
+    return Math.round(fear);
+  }
+  function koFear(c) {
+    if (!c) return 0;
+    if (typeof c.koFear === 'number' && isFinite(c.koFear)) return Math.round(clamp(c.koFear, 0, 100));
+    return computeKoFearFromHistory(c);
+  }
   // v5.2: recuperación del daño en tiempo real (calendario real)
   function healedDamage(c, now) {
     const ch = chronic(c), base = +c.damage || 0;
@@ -165,7 +191,7 @@
       const ts = C.suspendedUntilTs(c);
       return ts > Date.now() ? Math.max(1, Math.ceil((ts - Date.now()) / DAY_MS)) : 0;
     },
-    brainRisk, chronic, concussionLoad, syncRealTimeHeal, delayedStatus, resolveDelayed,
+    brainRisk, chronic, concussionLoad, koFear, computeKoFearFromHistory, syncRealTimeHeal, delayedStatus, resolveDelayed,
     currentDamage: (c, now) => (c ? healedDamage(c, now || Date.now()) : 0),
     // Descansar cura daño residual/fatiga, pero NO altera las bajas médicas en tiempo real
     rest(days) {
@@ -180,6 +206,12 @@
       const stop = result.method === 'KO' || String(result.method || '').startsWith('TKO');
       c.fightsN++;
       if (draw) { c.d++; c.streak = 0; } else if (won) { c.w++; if (stop) c.koW++; c.streak = (c.streak || 0) + 1; c.maxStreak = Math.max(c.maxStreak || 0, c.streak); } else { c.l++; if (stop) c.koL++; c.streak = 0; }
+      // v6.0: actualizar secuela de KO (sube tras derrota por KO/TKO, baja con cada victoria)
+      const prevFear = koFear(c);
+      if (!draw && !won && stop) c.koFear = Math.round(clamp(prevFear + (result.method === 'KO' ? 44 : 30), 0, 100));
+      else if (won) c.koFear = Math.round(clamp(prevFear - (stop ? 28 : 22), 0, 100));
+      else if (draw) c.koFear = Math.round(clamp(prevFear - 6, 0, 100));
+      else c.koFear = prevFear;
       c.maxForce = Math.max(c.maxForce || 0, sum.maxForce || 0); c.maxG = Math.max(c.maxG || 0, sum.maxG || 0);
       c.damage = clamp(sum.damage, 0, 100); c.lastHealTs = Date.now();
       c.conc += sum.inj.concEvents; if (sum.inj.loc) c.locs++;
@@ -252,7 +284,7 @@
       if (!isFinite(db.day) || db.day < 1) db.day = 1;
       autoProt();
       const now = Date.now(); let medCh = false;
-      db.fighters.forEach((c) => { if (syncSuspOne(c, now)) medCh = true; });
+      db.fighters.forEach((c) => { if (c && (typeof c.koFear !== 'number' || !isFinite(c.koFear))) c.koFear = computeKoFearFromHistory(c); if (syncSuspOne(c, now)) medCh = true; });
       if (medCh) saveMed();
       syncRealTimeHeal(now);
     },

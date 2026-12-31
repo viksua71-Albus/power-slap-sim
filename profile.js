@@ -17,6 +17,8 @@
     const elo = opts.elo || { rating: 1000, peak: 1000, matches: 0, history: [] };
     const med = opts.med || null;
     const isBelt = !!opts.isBelt;
+    const isInterim = !!opts.isInterim;
+    const isMandatory = !!opts.isMandatory;
     const isProt = !!(car && car.protected);
     const isHist = !car && !!arch;
     const h2hList = Array.isArray(opts.h2hList) ? opts.h2hList : [];
@@ -33,6 +35,8 @@
       div ? `<span class="fp-b fp-div">🏷 ${esc(div.label)}</span>` : '',
       isProt ? '<span class="fp-b fp-prot">🔒 Protegido</span>' : '',
       isBelt ? '<span class="fp-b fp-belt">👑 Campeón vigente</span>' : '',
+      isInterim ? '<span class="fp-b fp-int">🥈 Campeón interino</span>' : '',
+      isMandatory ? '<span class="fp-b fp-mand">🎯 Retador obligatorio (#1 ELO)</span>' : '',
       isHist ? '<span class="fp-b fp-hist">📜 Histórico</span>' : '',
       med ? `<span class="fp-b fp-med">⛔ Baja médica: ${med.daysLeft} ${med.daysLeft === 1 ? 'día' : 'días'} (hasta ${esc(med.untilStr)})</span>` : '<span class="fp-b fp-ok">✅ Apto</span>'
     ].filter(Boolean).join('');
@@ -53,6 +57,7 @@
       <div><span>Conmociones</span><b>${car.conc || 0}</b></div>
       <div><span>Pérdidas de conciencia</span><b>${car.locs || 0}</b></div>
       <div><span>🧠 Carga de carrera</span><b>${window.PCareer && PCareer.concussionLoad ? PCareer.concussionLoad(car) : 0} %</b></div>
+      <div><span>😨 Secuela de KO</span><b>${(() => { const kf = window.PCareer && PCareer.koFear ? PCareer.koFear(car) : 0; return kf >= 40 ? `${kf} % · alta` : kf > 0 ? `${kf} % · activa` : '0 % · ninguna'; })()}</b></div>
       <div><span>Estado médico</span><b>${med ? `⛔ Baja ${med.daysLeft} d` : '✅ Apto'}</b></div>
       ${(() => { const ds = window.PCareer && PCareer.delayedStatus ? PCareer.delayedStatus(car) : null; if (!ds) return ''; return ds.state === 'pending' ? `<div class="fp-delayed"><span>🕒 Conmoción en observación</span><b>Posibles síntomas retardados (revisión en ≈${ds.hoursLeft} h)</b></div>` : `<div class="fp-delayed is-on"><span>🕒 Conmoción retardada</span><b>Síntomas diferidos confirmados · +${ds.extraDays} días de baja</b></div>`; })()}
     </div>` : `<div class="fp-med-grid"><div><span>Estado médico</span><b>${med ? `⛔ Baja ${med.daysLeft} d (hasta ${esc(med.untilStr)})` : '✅ Sin baja activa'}</b></div></div>`;

@@ -96,8 +96,8 @@ try:
     page = ctx.new_page(); attach(page)
     page.goto(URL, wait_until='networkidle')
     page.wait_for_function("window.__psim && window.__psim.ready")
-    assert page.locator('.ver').first.inner_text().strip() == 'v5.9.1'
-    assert 'power-slap-sim-v5.9.1' in page.evaluate("() => fetch('sw.js').then(r => r.text())")
+    assert page.locator('.ver').first.inner_text().strip() == 'v6.0'
+    assert 'power-slap-sim-v6.0' in page.evaluate("() => fetch('sw.js').then(r => r.text())")
     page.click('#tabs-top [data-view="setup"]')
     page.click('#btn-bulk')
     page.wait_for_selector('#bulk-text')
@@ -160,13 +160,13 @@ try:
         page.wait_for_function("() => window.__psim.finished", timeout=20000)
         if page.locator('#btn-tback').is_visible(): page.click('#btn-tback')
         page.wait_for_selector('#view-tourney.active')
-        after = page.evaluate("async () => ({ belt: await PDB.getMeta('reigningBelt'), hof: await PDB.getMeta('hof'), titles: PCareer.list().map(c => [c.data.name, c.titles || 0]), tour: await PDB.getMeta('tournament') })")
+        after = page.evaluate("async () => ({ belt: await PDB.getMeta('reigningBelt'), interim: await PDB.getMeta('interimBelt'), hof: await PDB.getMeta('hof'), titles: PCareer.list().map(c => [c.data.name, c.titles || 0]), tour: await PDB.getMeta('tournament') })")
         ch = after['tour']['challenge']
         res_txt = page.locator('#t-chal-card').inner_text()
         assert after['belt']['holderName'] == before['belt']['holderName'], f"Superfight changed belt! {before['belt']['holderName']} -> {after['belt']['holderName']}"
         assert after['belt'].get('defenses', 0) == before['belt'].get('defenses', 0), 'Superfight changed defenses'
         assert dict(after['titles']) == dict(before['titles']), f"Superfight changed titles {before['titles']} -> {after['titles']}"
-        assert after['belt']['holderName'] in champ, f"Belt holder {after['belt']['holderName']} is not tournament champion {champ}"
+        assert (after['belt']['holderName'] in champ) or (after['tour'].get('interimTourney') and after['interim'] and after['interim']['holderName'] in champ), f"Belt holder {after['belt']['holderName']} (interim: {after.get('interim')}) is not tournament champion {champ}"
         assert 'exhibición' in res_txt.lower() and 'no vale título' in res_txt.lower(), res_txt
         results.append({'winner': ch and ch.get('winner'), 'champ': champ, 'belt': after['belt']['holderName'], 'cancelled': bool(ch and ch.get('cancelled')), 'night': night[:300]})
         print('SUPERFIGHT:', results[-1])

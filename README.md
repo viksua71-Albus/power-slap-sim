@@ -19,6 +19,13 @@ Repositorio **público** → Settings → Pages → «Deploy from a branch» →
 
 > Aviso: simulación de entretenimiento. Los valores médicos son aproximados y **no son consejo médico**.
 
+## Novedades v6.0
+- **Lona resbaladiza (`💧 Lona`):** sudor y sangre de cortes mojan cada zona de la lona; apoyar en zona mojada reduce potencia y eleva el riesgo de falta por *Stepping* (con revisión arbitral sin spoilers). El árbitro puede pausar para secar la lona, afectando al ritmo y la recuperación.
+- **Brazo látigo vs brazo rígido:** elección automática del golpeador. Látigo: más velocidad de mano y aceleración angular con mayor carga de muñeca. Rígido: más masa efectiva y aceleración lineal con mano más lenta. Visible en protocolo, barra táctica, informe, registro y telemetría (`BL`/`BR`).
+- **Mordida firme (`🦷 Mordida`):** apretar contra el protector bucal reduce la transmisión craneal y el riesgo de conmoción; fatiga, groggy, conmoción previa o protector desplazado la debilitan en rondas tardías.
+- **Miedo tras un KO (`😨 Secuela de KO`):** las derrotas recientes por KO/TKO en el historial aumentan la probabilidad de *Flinching* y *Stepping* y se reducen con cada victoria posterior. Visible en ficha, previa y HUD; sobrevive a export/import JSON.
+- **Cinturón interino, unificación y retador obligatorio:** si el campeón vigente tiene una baja médica larga (> 60 días), el siguiente torneo o un combate #1 vs #2 ELO disputa el `🥈 Cinturón interino`; al volver el campeón se ofrece la pelea de unificación. El #1 del ranking ELO figura como `🎯 Retador obligatorio`. La superpelea con Alba sigue siendo exhibición y no afecta a ningún cinturón.
+
 ## Novedades v5.9
 - **Campeón del torneo:** el campeón es siempre quien gana el torneo entero. La superpelea contra el perfil protegido es una exhibición: cuenta para historial, récord, H2H y ELO, pero no da ni quita cinturón, título ni defensas. Los datos guardados se migran al cargar.
 - **Desgaste de la noche del torneo:** mandíbula, cuello, ojos, mano, cortes y hombro pasan al siguiente cruce con recuperación parcial; revisión médica pre-combate con reserva o walkover.

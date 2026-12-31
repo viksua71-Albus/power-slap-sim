@@ -131,18 +131,23 @@
 
   // Física de un impacto. S = golpeador, R = receptor (objetos de estado)
   function physics(S, R, o) {
+    const armId = o.armStyle ? o.armStyle.id : null;
+    const armSpd = armId === 'whip' ? 1.09 : armId === 'rigid' ? 0.93 : 1.0;
+    const armMass = armId === 'whip' ? 0.91 : armId === 'rigid' ? 1.16 : 1.0;
     const sd = (1 - 0.10 * (o.dmgS || 0) / 100) * (o.wearF == null ? 1 : o.wearF);
-    const v = S.d.baseSpeed * o.speedF * sd * (o.club ? 1.10 : 1) * (o.step ? 1.06 : 1);
+    const v = S.d.baseSpeed * o.speedF * armSpd * sd * (o.club ? 1.10 : 1) * (o.step ? 1.06 : 1);
     const nk = R.d.neckStr * o.brace;
     const headEff = R.d.headMass * (1 + 0.75 * nk);
     const mH = headEff + 0.01 * R.f.weight * nk;
-    const mu = S.d.mEff * mH / (S.d.mEff + mH);
+    const mEff = S.d.mEff * armMass;
+    const mu = mEff * mH / (mEff + mH);
     const J = mu * 1.1 * v;                                   // impulso (N·s)
     const dt = (0.014 + 0.012 * R.f.bodyFat / 100) * o.dtN;   // tiempo de contacto (s)
     const F = 1.57 * J / dt;                                  // fuerza pico (pulso semisinusoidal)
-    const aLin = (F / headEff) / 9.81 * 0.80;                 // g
+    const biteF = o.biteTransF == null ? 1.0 : o.biteTransF;
+    const aLin = (F / headEff) / 9.81 * 0.80 * (armId === 'rigid' ? 1.11 : armId === 'whip' ? 0.95 : 1.0) * biteF; // g
     const I = R.d.headMass * 0.0144 + 0.02;
-    const alpha = F * o.loc.r / I / (1 + 0.75 * nk);          // rad/s²
+    const alpha = F * o.loc.r / I / (1 + 0.75 * nk) * (armId === 'whip' ? 1.14 : armId === 'rigid' ? 0.94 : 1.0) * biteF; // rad/s²
     const pressure = F / (S.d.handArea * 1e-4) / 1000;        // kPa
     const c = 0.5 * aLin / 52 + 0.5 * alpha / 3100;
     const ci = o.chinInt == null ? 100 : clamp(o.chinInt, 0, 100);
@@ -212,6 +217,10 @@
       // v5.9: hombro del golpeador + lectura de patrones
       shoulder: init.shoulder == null ? 100 : clamp(+init.shoulder || 0, 0, 100), shoulderInj: 0, maxPowerSlaps: 0,
       patternHist: [], patternReads: 0, trajCount: { horizontal: 0, descending: 0, ascending: 0 },
+      // v6.0: mecánica de brazo, mordida firme, secuela de KO, resbalones en lona
+      bite: f.mouthguard === 'custom' ? 96 : 84,
+      koFear: n0(init.koFear, 100),
+      armStyleCount: { whip: 0, rigid: 0 }, matSlips: 0,
       inj: { lacSide: null, lacLoc: null, tmjSide: null, lacMax: 0, eardrum: false, tinnitus: 0, tmj: 0, fracture: false, dental: 0, cervMax: 0, cervHits: 0, disorient: 0, balance: 0, loc: false, fencing: false, concEvents: 0, facial: { cheekSwell: 0, eyeShut: 0, splitLip: 0, noseBleed: 0, jawBruise: 0, side: 'izquierda' } },
       maxF: 0, maxG: 0, maxAlpha: 0, sumF: 0, maxRisk: 0
     };
@@ -532,15 +541,17 @@
   /* ===== v5.5: desgaste de mano, puntería/postura, knockdown y revisión arbitral ===== */
   const HAND_LBL = ['Sin molestias', 'Sobrecarga ligera de mano/muñeca', 'Sobrecarga moderada de mano/muñeca', 'Lesión grave de mano/muñeca'];
   const wearFactor = (w) => 1 - 0.18 * Math.pow(clamp(w || 0, 0, 100) / 100, 1.3);
-  function applyHandWear(S, F, rng) {
+  function applyHandWear(S, F, rng, armStyle) {
     let inc = 3 + F / 900;
     if (F > 2600) inc += 4 + (F - 2600) / 220;
     if (F > 3200) inc += 6 + (F - 3200) / 140;
-    S.handWear = clamp(S.handWear + inc, 0, 100);
+    const armWearM = armStyle && armStyle.id === 'whip' ? 1.32 : armStyle && armStyle.id === 'rigid' ? 0.82 : 1.0;
+    S.handWear = clamp(S.handWear + inc * armWearM, 0, 100);
     const prev = S.handInj;
     let inj = S.handWear >= 80 ? 3 : S.handWear >= 60 ? 2 : S.handWear >= 40 ? 1 : 0;
-    if (F > 3400 && rng.chance(clamp((F - 3400) / 4000, 0, 0.35))) inj = Math.max(inj, 2);
-    if (F > 4200 && rng.chance(0.12)) inj = 3;
+    if (armStyle && armStyle.id === 'whip' && S.handWear >= 32 && rng.chance(0.12)) inj = Math.max(inj, S.handWear >= 62 ? 2 : 1);
+    if (F > 3400 && rng.chance(clamp((F - 3400) / 4000 + (armStyle && armStyle.id === 'whip' ? 0.06 : 0), 0, 0.42))) inj = Math.max(inj, 2);
+    if (F > 4200 && rng.chance(armStyle && armStyle.id === 'whip' ? 0.16 : 0.12)) inj = 3;
     S.handInj = Math.max(S.handInj, inj);
     let forcedSwitch = false;
     if (!S.weakHandForced && ((S.handWear >= 75 && rng.chance(0.11)) || (S.handWear >= 92 && rng.chance(0.16)))) {
@@ -646,6 +657,38 @@
     const late = r >= 4 ? 1.35 : r >= 3 ? 1.15 : 0.8;
     return clamp(1 - (75 - sh) / 100 * 0.42 * late, 0.7, 1);
   }
+  // v6.0: Brazo látigo vs Brazo rígido (automático)
+  const ARM_STYLES = {
+    whip: { id: 'whip', icon: '⚡', label: 'Brazo látigo', short: 'Látigo', desc: 'más velocidad de mano y aceleración angular, mayor carga en muñeca' },
+    rigid: { id: 'rigid', icon: '🧱', label: 'Brazo rígido', short: 'Rígido', desc: 'más masa efectiva y aceleración lineal, mano más lenta' }
+  };
+  function chooseArmStyle(S, R, tactic, traj, rng) {
+    let pWhip = 0.50;
+    if (tactic.id === 'ko') pWhip += 0.12;
+    if (tactic.id === 'safe') pWhip -= 0.16;
+    if (traj && traj.id === 'horizontal') pWhip += 0.14;
+    if (traj && traj.id === 'ascending') pWhip -= 0.10;
+    if (S.f.reach >= 76) pWhip += 0.08;
+    if (S.f.weight >= 105) pWhip -= 0.10;
+    if (S.handWear >= 50 || S.handInj >= 2) pWhip -= 0.22; // protege muñeca cargada
+    return rng.chance(clamp(pWhip, 0.15, 0.85)) ? ARM_STYLES.whip : ARM_STYLES.rigid;
+  }
+  // v6.0: Mordida firme contra el protector bucal
+  function computeBite(R, r) {
+    const base = R.mouthguard === 'custom' ? 96 : 84;
+    const raw = base
+      - (R.mgDisplaced ? 48 : 0)
+      - R.damage * 0.42
+      - (R.inj.concEvents || 0) * 14
+      - (R.groggy ? 22 : 0)
+      - Math.max(0, r - 2) * 5
+      - Math.max(0, 75 - R.chinIntegrity) * 0.25;
+    const pct = Math.round(clamp(raw, 10, 100));
+    const label = pct >= 75 ? 'Firme' : pct >= 48 ? 'Debilitada' : 'Comprometida';
+    // Mordida firme (>65%) reduce transmisión; comprometida (<55%) aumenta transmisión
+    const transF = clamp(1.16 - (pct / 100) * 0.30, 0.86, 1.20);
+    return { pct, label, transF, transPct: Math.round((transF - 1) * 100), displaced: !!R.mgDisplaced };
+  }
 
   function applyAimStance(ph, aim, stance, neckStab) {
     const a0 = ph.aLin, al0 = ph.alpha;
@@ -714,6 +757,7 @@
     const init = opts.init || [];
     const P = [newState(rawA, init[0]), newState(rawB, init[1])];
     P.forEach((p) => { p.weightCut = computeWeightCut(p.f, rng); p.hydration = p.weightCut.hydration; });
+    const mat = { L: 0, R: 0, bloodL: 0, bloodR: 0, wipes: 0 };
     const ev = [];
     const snap = () => ({
       dmg: P.map((p) => p.damage), burden: P.map((p) => 100 * (1 - p.noConc)),
@@ -727,7 +771,10 @@
       cut: P.map((p) => ({ sev: Math.round(p.cutSev), zone: p.cutZone, side: p.cutSide })),
       mgDisplaced: P.map((p) => !!p.mgDisplaced),
       hydration: P.map((p) => p.hydration),
-      shoulder: P.map((p) => Math.round(p.shoulder))
+      shoulder: P.map((p) => Math.round(p.shoulder)),
+      bite: P.map((p) => Math.round(p.bite)),
+      koFear: P.map((p) => Math.round(p.koFear || 0)),
+      mat: { L: Math.round(mat.L), R: Math.round(mat.R), bloodL: Math.round(mat.bloodL), bloodR: Math.round(mat.bloodR), max: Math.round(Math.max(mat.L, mat.R)), wipes: mat.wipes }
     });
 
     // Sorteo
@@ -737,7 +784,7 @@
     const tossOdds = estimateOdds(P, { rem: [rounds, rounds], scoreDiff: 0, fouls: [0, 0], firstStriker: winToss });
     ev.push({
       type: 'toss', winner: winToss, heads, rounds, preOdds, odds: tossOdds,
-      weightCut: P.map((p) => p.weightCut), careerConcLoad: P.map((p) => p.careerConcLoad), mouthguards: P.map((p) => p.mouthguard),
+      weightCut: P.map((p) => p.weightCut), careerConcLoad: P.map((p) => p.careerConcLoad), koFear: P.map((p) => p.koFear), mouthguards: P.map((p) => p.mouthguard),
       text: `Sorteo con moneda: sale ${heads ? 'cara' : 'cruz'}. ${P[winToss].f.name} gana el sorteo y golpeará primero.`,
       state: snap()
     });
@@ -776,7 +823,8 @@
           const alt = [1, 2, 3].filter((c) => c !== windup.count);
           windup = WINDUPS[rng.pick(alt)];
         }
-        const flinchProb = clamp((0.032 + (6 - R.f.exp) * 0.012 + R.damage * 0.0015 + R.inj.concEvents * 0.045 + (R.groggy ? 0.05 : 0)) * (stance.id === 'yield' ? 1.6 : 0.85) * windup.flinchF * (read.read ? (1 - 0.6 * read.level) : 1), 0.01, 0.44);
+        const koFearFlinchF = 1 + (R.koFear || 0) / 95;
+        const flinchProb = clamp((0.032 + (6 - R.f.exp) * 0.012 + R.damage * 0.0015 + R.inj.concEvents * 0.045 + (R.groggy ? 0.05 : 0)) * (stance.id === 'yield' ? 1.6 : 0.85) * windup.flinchF * (read.read ? (1 - 0.6 * read.level) : 1) * koFearFlinchF, 0.01, 0.58);
         let flinch = false;
         if (rng.chance(flinchProb)) {
           flinch = true;
@@ -816,8 +864,21 @@
         const groggyFoulF = S.groggy ? 1.38 : 1.0;
         const fatigueF = (1 + clamp(S.damage / 110, 0, 0.55)) * (aim.id === 'jaw' ? 1.45 : 0.8) * (1 + S.handWear / 150) * groggyFoulF;
         const range = chooseRangeFinding(S, rng);
+        // v6.0: Lona resbaladiza (sudor + sangre) y secuela de KO afectan apoyo y Stepping
+        const sweatInc = rng.range(5, 11) * (1 + r * 0.12);
+        mat.L = clamp(mat.L + sweatInc * (si === 0 ? 1.15 : 0.85), 0, 100);
+        mat.R = clamp(mat.R + sweatInc * (si === 1 ? 1.15 : 0.85), 0, 100);
+        const sZone = si === 0 ? 'L' : 'R';
+        const wetNow = mat[sZone];
+        const hadBloodZone = (si === 0 ? mat.bloodL : mat.bloodR) >= 12;
+        const slipped = wetNow >= 22 && rng.chance(clamp((wetNow - 16) / 110 + (hadBloodZone ? 0.08 : 0), 0.06, 0.65));
+        const matSpeedF = slipped ? rng.range(0.83, 0.92) : 1.0;
+        if (slipped) S.matSlips++;
+        const matSlip = { zone: sZone, wet: Math.round(wetNow), hadBlood: hadBloodZone, slipped, speedLossPct: slipped ? Math.round((1 - matSpeedF) * 100) : 0 };
+        const stepMatMult = slipped ? (1 + wetNow / 48) : (wetNow >= 30 ? 1 + (wetNow - 25) / 140 : 1.0);
+        const koFearStepF = 1 + (S.koFear || 0) / 110;
         const club = rng.chance(clamp((0.034 + (6 - e) * 0.009) * tactic.foulF * fatigueF * (weakHandBefore ? 1.55 : 1) * range.clubMult, 0.008, 0.52));
-        const step = rng.chance(clamp((0.036 + (6 - e) * 0.009) * tactic.foulF * fatigueF, 0.008, 0.32));
+        const step = rng.chance(clamp((0.036 + (6 - e) * 0.009) * tactic.foulF * fatigueF * stepMatMult * koFearStepF, 0.008, 0.55));
         if (club) {
           S.fouls++; ded[si]++;
           const rt = refTag(S.fouls);
@@ -826,7 +887,7 @@
         if (step) {
           S.fouls++; ded[si]++;
           const rt = refTag(S.fouls);
-          fouls.push({ by: si, kind: 'stepping', count: S.fouls, penalty: -1, refCall: rt, text: `⚖️ FALTA — Falta de pie (Stepping) de ${S.f.name} (levantó el pie de apoyo). ${rt}.` });
+          fouls.push({ by: si, kind: 'stepping', count: S.fouls, penalty: -1, refCall: rt, text: `⚖️ FALTA — Falta de pie (Stepping) de ${S.f.name} (${slipped ? 'perdió el apoyo en la lona mojada' : 'levantó el pie de apoyo'}). ${rt}.` });
         }
 
         const eyeAccPen = Math.max(S.eyeSwellingL, S.eyeSwellingR) >= 55 ? -0.12 : 0;
@@ -846,7 +907,11 @@
         if (strikerAdrenaline) { S.adrenaline = null; S.adrenalineExposed = true; }
         const receiverExposed = !!R.adrenalineExposed;
         if (receiverExposed) R.adrenalineExposed = false;
-        const ph = physics(S, R, { speedF: windQ * windup.speedF * range.speedF * tactic.speedF * groggySpdF * weakSpdF * adrSpdF * shoulderSpeedF(S, r), brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage, chinInt: R.chinIntegrity, hydration: R.hydration, careerConcLoad: R.careerConcLoad, wearF: weakHandBefore ? 1.0 : wearFactor(wearBefore) });
+        const armStyle = chooseArmStyle(S, R, tactic, traj, rng);
+        S.armStyleCount[armStyle.id]++;
+        const bite = computeBite(R, r);
+        R.bite = bite.pct;
+        const ph = physics(S, R, { speedF: windQ * windup.speedF * range.speedF * tactic.speedF * groggySpdF * weakSpdF * adrSpdF * shoulderSpeedF(S, r) * matSpeedF, armStyle, biteTransF: bite.transF, brace, dtN: clamp(1 + 0.08 * rng.normal(), 0.8, 1.25), loc, club, step, dmgS: S.damage, dmgR: R.damage, chinInt: R.chinIntegrity, hydration: R.hydration, careerConcLoad: R.careerConcLoad, wearF: weakHandBefore ? 1.0 : wearFactor(wearBefore) });
         applyAimStance(ph, aim, stance, R.neckStability);
         applyTrajectory(ph, traj);
         // registrar patrón del golpeador y comprobar si la variación rompió la lectura
@@ -878,7 +943,14 @@
         const side = strikerHand === 'D' ? 'izquierda' : 'derecha'; // mano derecha golpea la mejilla izquierda del rival (cambia si mano débil forzada)
         const rep = medical(S, R, ph, { loc, brace, side, stance, adrenalineExposed: receiverExposed, traj }, rng);
         S.slapsThrown++; R.slapsTaken++;
-        const hand = applyHandWear(S, rep.force, rng);
+        const hand = applyHandWear(S, rep.force, rng, armStyle);
+        // Sangre de cortes moja la lona tras el impacto
+        if (rep.cutOpened || R.cutSev >= 22) {
+          const bInc = clamp((rep.cutOpened ? 14 : 6) + R.cutSev * 0.20, 6, 30);
+          const rZone = ri === 0 ? 'L' : 'R';
+          if (rZone === 'L') { mat.bloodL = clamp(mat.bloodL + bInc, 0, 100); mat.L = clamp(mat.L + bInc * 0.9, 0, 100); mat.R = clamp(mat.R + bInc * 0.35, 0, 100); }
+          else { mat.bloodR = clamp(mat.bloodR + bInc, 0, 100); mat.R = clamp(mat.R + bInc * 0.9, 0, 100); mat.L = clamp(mat.L + bInc * 0.35, 0, 100); }
+        }
         hand.before = wearBefore;
         S.maxF = Math.max(S.maxF, rep.force); S.maxG = Math.max(S.maxG, rep.aLin); S.maxAlpha = Math.max(S.maxAlpha, rep.alpha);
         S.sumF += rep.force; R.maxRisk = Math.max(R.maxRisk, rep.concRisk);
@@ -1021,7 +1093,7 @@
           type: 'slap', n, round: r, k, totalSlaps: rounds * 2, striker: si, receiver: ri, loc: loc.label, locId: loc.id,
           side, faceSide: side === 'izquierda' ? 'L' : 'R', windQ, windTxt, brace, club, step, flinch, fouls, tactic, report: rep, setup, check, recov,
           aim, stance, windup, range, knockdown, review, hand, handWear: [P[0].handWear, P[1].handWear], cutStopDoc: !!cutStopDoc,
-          traj, patternRead: patternReadInfo, shoulder: shoulderInfo, shoulderState: [Math.round(P[0].shoulder), Math.round(P[1].shoulder)],
+          traj, armStyle, bite, matSlip, patternRead: patternReadInfo, shoulder: shoulderInfo, shoulderState: [Math.round(P[0].shoulder), Math.round(P[1].shoulder)],
           strikerGroggy, receiverGroggy: R.groggy ? { active: true, penPct: Math.round(R.groggyPen * 100), reason: R.groggyReason } : null,
           strikerAdrenaline, receiverAdrenaline: R.adrenaline && R.adrenaline.active ? Object.assign({}, R.adrenaline) : null,
           receiverExposed, vestibularHit: !!rep.vestibularHit, vestStop: !!vestStop,
@@ -1033,6 +1105,29 @@
           outcome, dmgBefore, faceAfter: [faceOf(P[0], false), faceOf(P[1], false)], state: snap()
         });
         if (outcome.kind !== 'continue') { ended = { si, ri, outcome, round: r }; }
+        else {
+          // v6.0: pausa arbitral para limpiar la lona si está muy mojada
+          const maxWet = Math.max(mat.L, mat.R);
+          if (maxWet >= 54 && rng.chance(clamp((maxWet - 44) / 65, 0.35, 0.85))) {
+            const hadBlood = Math.max(mat.bloodL, mat.bloodR) >= 12;
+            const pauseSec = rng.int(18, 32);
+            const wetBefore = Math.round(maxWet);
+            mat.L = Math.round(mat.L * 0.14); mat.R = Math.round(mat.R * 0.14);
+            mat.bloodL = Math.round(mat.bloodL * 0.10); mat.bloodR = Math.round(mat.bloodR * 0.10);
+            mat.wipes++;
+            P.forEach((p) => {
+              p.shoulder = clamp(p.shoulder + 4, 0, 100);
+              p.neckStability = clamp(p.neckStability + 3, 0, 100);
+              if (p.groggy && rng.chance(0.45)) { p.groggy = false; p.groggyPen = 0; p.groggyReason = ''; }
+              p.patternHist = []; // la pausa corta el ritmo del golpeador
+            });
+            ev.push({
+              type: 'mat_wipe', round: r, pauseSec, hadBlood, wetBefore,
+              text: `🧹 Pausa arbitral (${pauseSec} s): secan la lona (${hadBlood ? 'sangre y sudor' : 'sudor'}, ${wetBefore} % de humedad). Se corta el ritmo y ambos recuperan aire.`,
+              state: snap()
+            });
+          }
+        }
       }
       roundEffects.push(eff); foulPts.push(ded);
       if (!ended) {
@@ -1313,6 +1408,7 @@
         chin: Math.round(p.chinIntegrity), neck: Math.round(p.neckStability == null ? 100 : p.neckStability), eyeSwL: Math.round(p.eyeSwellingL), eyeSwR: Math.round(p.eyeSwellingR),
         handWear: Math.round(p.handWear), handInj: p.handInj, cutSev: Math.round(p.cutSev || 0), cutZone: p.cutZone, cutSide: p.cutSide, shoulder: Math.round(p.shoulder) },
       shoulder: Math.round(p.shoulder), shoulderInj: p.shoulderInj || 0, patternReads: p.patternReads || 0, trajCount: Object.assign({}, p.trajCount),
+      armStyleCount: Object.assign({}, p.armStyleCount), bite: Math.round(p.bite), koFear: Math.round(p.koFear || 0), matSlips: p.matSlips || 0,
       delayedConc: delayed,
       initDamage: p.init.damage,
       suspensionDays: days, suspensionLevel: level, notes
@@ -1345,5 +1441,5 @@
     };
   }
 
-  return { TRAJS, simulateFight, faceOf, nominalSlap, estimateOdds, TACTICS, DIVISIONS, weightDivision, normalize, derive, anthro, DERIVED, makeRng, LIMITS, EXP_LABELS, fmt, newState, physics, LOCS };
+  return { TRAJS, ARM_STYLES, simulateFight, faceOf, nominalSlap, estimateOdds, TACTICS, DIVISIONS, weightDivision, normalize, derive, anthro, DERIVED, makeRng, LIMITS, EXP_LABELS, fmt, newState, physics, LOCS };
 });

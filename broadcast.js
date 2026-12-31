@@ -147,19 +147,53 @@
     return belt;
   }
 
-  function beltCardHTML(belt, note) {
+  function beltCardHTML(belt, note, extra) {
+    const ex = extra || {};
+    const interim = ex.interim && ex.interim.holderName ? ex.interim : null;
+    const mand = ex.mandatory || null;
+    const cSusp = +ex.champSuspDays || 0;
+    const iSusp = +ex.interimSuspDays || 0;
+    const topTwo = Array.isArray(ex.topTwo) ? ex.topTwo : [];
+    const showActs = ex.actions !== false;
     if (!belt || !belt.holderName) {
-      return `<div class="belt-card empty" id="belt-card"><div class="belt-ico">👑</div><div class="belt-body"><div class="belt-kicker">CINTURÓN VIGENTE</div><div class="belt-vacant">Título vacante · Corona a un campeón terminando un torneo</div></div></div>`;
+      const mandLine = mand ? `<div class="belt-extra-row"><span class="mand-pill">🎯 Retador obligatorio (#1 ELO)</span> <b>${esc(mand.name)}</b> <span class="muted">(ELO ${Math.round(mand.elo || 1000)})</span></div>` : '';
+      return `<div class="belt-card empty" id="belt-card"><div class="belt-ico">👑</div><div class="belt-body"><div class="belt-kicker">CINTURÓN VIGENTE</div><div class="belt-vacant">Título vacante · Corona a un campeón terminando un torneo</div>${mandLine}</div></div>`;
     }
     const fem = belt.sex === 'F';
     const defTxt = belt.defenses === 1 ? '1 defensa' : `${belt.defenses || 0} defensas`;
+    const suspTag = cSusp > 60 ? `<span class="belt-susp-pill">⛔ Baja médica larga (${cSusp} d) · Interino habilitado</span>` : (cSusp > 0 ? `<span class="belt-susp-pill is-short">⛔ Baja médica (${cSusp} d)</span>` : '');
+    const unifTag = belt.unifications > 0 ? `<span class="belt-def">👑 Unificado ×${belt.unifications}</span>` : '';
+    const interimHtml = interim ? `<div class="belt-interim-box" id="interim-belt-box">
+      <div class="belt-kicker">🥈 CINTURÓN INTERINO · ${interim.sex === 'F' ? 'CAMPEONA INTERINA' : 'CAMPEÓN INTERINO'}</div>
+      <div class="belt-name" style="font-size:1.02rem">🥈 ${esc(interim.holderName)} <span class="belt-def">🛡 Defensas: <b>${interim.defenses || 0}</b></span>${iSusp > 0 ? ` <span class="belt-susp-pill is-short">⛔ Baja ${iSusp} d</span>` : ''}</div>
+      <div class="belt-meta">Ganado: <b>${esc(interim.wonMethod || 'Interino')}</b> vs ${esc(interim.lastOpponent || '—')} · ${esc(fmtDateMadrid(interim.wonAt))}</div>
+    </div>` : '';
+    const mandHtml = mand ? `<div class="belt-extra-row" id="mandatory-row"><span class="mand-pill">🎯 Retador obligatorio (#1 ELO)</span> <button class="fp-link" type="button" data-fighter-profile="${esc(mand.name)}"><b>${esc(mand.name)}</b></button> <span class="muted">(ELO ${Math.round(mand.elo || 1000)}${mand.suspDays ? ` · ⛔ baja ${mand.suspDays} d` : ''})</span></div>` : '';
+    let actHtml = '';
+    if (showActs) {
+      if (interim && belt.holderKey !== interim.holderKey) {
+        if (cSusp === 0 && iSusp === 0) {
+          actHtml = `<div class="belt-actions"><button class="btn primary small" id="btn-unify-fight" type="button">👑 Pelea de unificación: ${esc(belt.holderName)} vs 🥈 ${esc(interim.holderName)}</button></div>`;
+        } else {
+          const waitBits = [];
+          if (cSusp > 0) waitBits.push(`${esc(belt.holderName)} (${cSusp} d)`);
+          if (iSusp > 0) waitBits.push(`${esc(interim.holderName)} (${iSusp} d)`);
+          actHtml = `<div class="belt-actions"><span class="muted" style="font-size:.8rem">⏳ Pelea de unificación disponible tras el alta médica de: ${waitBits.join(' · ')}</span></div>`;
+        }
+      } else if (!interim && cSusp > 60 && topTwo.length === 2) {
+        actHtml = `<div class="belt-actions"><button class="btn primary small" id="btn-interim-fight" type="button">🥈 Disputar cinturón interino (${esc(topTwo[0].name)} vs ${esc(topTwo[1].name)})</button><span class="muted" style="font-size:.78rem">También puedes disputar el interino ganando el próximo torneo.</span></div>`;
+      }
+    }
     return `<div class="belt-card" id="belt-card">
       <div class="belt-ico">👑</div>
       <div class="belt-body">
         <div class="belt-kicker">👑 CINTURÓN VIGENTE · ${fem ? 'CAMPEONA ACTUAL' : 'CAMPEÓN ACTUAL'}</div>
-        <div class="belt-name">${belt.isProtected ? '🔒 ' : ''}${esc(belt.holderName)} <span class="belt-def">🛡 Defensas: <b>${belt.defenses || 0}</b></span></div>
+        <div class="belt-name">${belt.isProtected ? '🔒 ' : ''}${esc(belt.holderName)} <span class="belt-def">🛡 Defensas: <b>${belt.defenses || 0}</b></span> ${unifTag} ${suspTag}</div>
         <div class="belt-meta">Última victoria: <b>${esc(belt.wonMethod || 'Campeón')}</b> vs ${esc(belt.lastOpponent || '—')} · ${esc(fmtDateMadrid(belt.wonAt))} · ${defTxt} consecutivas</div>
         ${note ? `<div class="belt-note">${esc(note)}</div>` : ''}
+        ${interimHtml}
+        ${mandHtml}
+        ${actHtml}
       </div>
     </div>`;
   }
@@ -194,7 +228,8 @@
       { lbl: 'Racha actual', va: sa.streak > 0 ? `🔥 ${sa.streak}` : '0', vb: sb.streak > 0 ? `🔥 ${sb.streak}` : '0', na: sa.streak, nb: sb.streak },
       { lbl: 'ELO (P4P)', va: `${Math.round(opts.eloA || 1000)}`, vb: `${Math.round(opts.eloB || 1000)}`, na: +(opts.eloA || 1000), nb: +(opts.eloB || 1000) },
       { lbl: '🦷 Protector bucal', va: a.mouthguard === 'custom' ? 'A medida' : 'Estándar', vb: b.mouthguard === 'custom' ? 'A medida' : 'Estándar', na: a.mouthguard === 'custom' ? 2 : 1, nb: b.mouthguard === 'custom' ? 2 : 1 },
-      { lbl: '🧠 Carga de carrera', va: `${(typeof window !== 'undefined' && window.PCareer && PCareer.concussionLoad && opts.carA) ? PCareer.concussionLoad(opts.carA) : 0} %`, vb: `${(typeof window !== 'undefined' && window.PCareer && PCareer.concussionLoad && opts.carB) ? PCareer.concussionLoad(opts.carB) : 0} %`, na: 0, nb: 0 }
+      { lbl: '🧠 Carga de carrera', va: `${(typeof window !== 'undefined' && window.PCareer && PCareer.concussionLoad && opts.carA) ? PCareer.concussionLoad(opts.carA) : 0} %`, vb: `${(typeof window !== 'undefined' && window.PCareer && PCareer.concussionLoad && opts.carB) ? PCareer.concussionLoad(opts.carB) : 0} %`, na: 0, nb: 0 },
+      { lbl: '😨 Secuela de KO', va: `${(typeof window !== 'undefined' && window.PCareer && PCareer.koFear && opts.carA) ? PCareer.koFear(opts.carA) : 0} %`, vb: `${(typeof window !== 'undefined' && window.PCareer && PCareer.koFear && opts.carB) ? PCareer.koFear(opts.carB) : 0} %`, na: 0, nb: 0 }
     ];
 
     const h2hBanner = h2h && h2h.total >= 1
@@ -208,7 +243,7 @@
         <div class="fo-badges">
           <span class="fo-kicker">${esc(opts.label || 'CARA A CARA')} · ${opts.rounds === 5 ? '5 RONDAS' : '3 RONDAS'}</span>
           ${h2h && h2h.total >= 1 ? '<span class="rev-pill">🔥 REVANCHA</span>' : ''}
-          ${(isBeltA || isBeltB || opts.isTitle) ? '<span class="belt-pill">👑 CINTURÓN EN JUEGO</span>' : ''}
+          ${opts.isUnification ? '<span class="belt-pill">👑 UNIFICACIÓN DE TÍTULOS</span>' : opts.isInterim ? '<span class="belt-pill">🥈 CINTURÓN INTERINO EN JUEGO</span>' : ((isBeltA || isBeltB || opts.isTitle) ? '<span class="belt-pill">👑 CINTURÓN EN JUEGO</span>' : '')}
         </div>
         <button class="btn small ghost" id="fo-close" type="button" title="Cerrar (Esc)">✕</button>
       </div>
@@ -449,7 +484,8 @@
     ctx.fillText(podLine, W / 2, 322);
 
     const subBits = [];
-    if (belt && belt.holderKey === normName(cName)) subBits.push(`🛡 Cinturón vigente · ${belt.defenses || 0} ${belt.defenses === 1 ? 'defensa' : 'defensas'}`);
+    if (T && T.interimTourney) subBits.push('🥈 Cinturón interino');
+    else if (belt && belt.holderKey === normName(cName)) subBits.push(`🛡 Cinturón vigente · ${belt.defenses || 0} ${belt.defenses === 1 ? 'defensa' : 'defensas'}${belt.unifications ? ' · 👑 Unificado' : ''}`);
     if (d.challenge) subBits.push(`⭐ Superpelea / exhibición (no vale título): ganó ${d.challenge.winner} (${d.challenge.method}, R${d.challenge.round})`);
     if (subBits.length) {
       ctx.fillStyle = '#ffd86b'; ctx.font = '700 17px system-ui, sans-serif';
