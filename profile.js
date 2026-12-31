@@ -41,14 +41,16 @@
       med ? `<span class="fp-b fp-med">⛔ Baja médica: ${med.daysLeft} ${med.daysLeft === 1 ? 'día' : 'días'} (hasta ${esc(med.untilStr)})</span>` : '<span class="fp-b fp-ok">✅ Apto</span>'
     ].filter(Boolean).join('');
 
+    const _an = d && window.PSim && PSim.anthro ? PSim.anthro(d.sex, d.height, d.weight) : null;
+    const _g = (k) => (d && +d[k] > 0) ? d[k] : (_an ? _an[k] : 0);
     const physHTML = d ? `<div class="fp-sec"><h3>📏 Datos físicos</h3><div class="fp-specs">
       <div><span>Sexo</span><b>${d.sex === 'F' ? 'Femenino' : 'Masculino'}</b></div>
       <div><span>Edad</span><b>${fmt(d.age)} años</b></div>
       <div><span>Altura</span><b>${fmt(d.height)} cm</b></div>
       <div><span>Peso</span><b>${fmt(d.weight, d.weight % 1 ? 1 : 0)} kg</b></div>
-      <div><span>Cuello</span><b>${fmt(d.neck, 1)} cm</b></div>
-      <div><span>Brazo</span><b>${fmt(d.reach, 1)} cm</b></div>
-      <div><span>Mano</span><b>${fmt(d.handLen, 1)} cm</b></div>
+      <div><span>Cuello</span><b>${fmt(_g('neck'), 1)} cm</b></div>
+      <div><span>Brazo</span><b>${fmt(_g('reach'), 1)} cm</b></div>
+      <div><span>Mano</span><b>${fmt(_g('handLen'), 1)} cm</b></div>
       <div><span>🦷 Protector bucal</span><b>${d.mouthguard === 'custom' ? 'A medida' : 'Estándar'}</b></div>
     </div></div>` : '<div class="fp-sec"><p class="muted" style="margin:0">Perfil histórico: los datos físicos ya no están en la biblioteca, pero su palmarés, ELO y rivalidades se conservan.</p></div>';
 

@@ -51,9 +51,9 @@ def run():
         ver = page.locator('.ver').first.inner_text().strip()
         assert ver == 'v6.0', f'Expected v6.0, got {ver}'
         sw_txt = page.evaluate("() => fetch('sw.js').then(r => r.text())")
-        assert 'power-slap-sim-v6.0' in sw_txt and '?v=6.0' in sw_txt, 'sw.js not on v6.0'
+        assert 'power-slap-sim-v6.0' in sw_txt and '?v=6.0.1' in sw_txt, 'sw.js not on v6.0'
         html_txt = page.evaluate("() => fetch('index.html').then(r => r.text())")
-        assert '?v=6.0' in html_txt and '?v=5.9' not in html_txt, 'index.html not on ?v=6.0'
+        assert '?v=6.0.1' in html_txt and '?v=5.9' not in html_txt, 'index.html not on ?v=6.0.1'
         assert_hscroll_zero(page, 'initial')
 
         # 2. Engine-level verification of all 5 mechanics
