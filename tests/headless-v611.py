@@ -1,0 +1,17 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':1440,'height':900}, timezone_id='Atlantic/Canary')
+    errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(1500)
+    pg.click('#tabs-top [data-view="setup"]')
+    pg.wait_for_timeout(500)
+    pg.fill('#f1-name','Iván Barreiro Lamas'); pg.select_option('#f1-sex','M'); pg.fill('#f1-height','182'); pg.fill('#f1-weight','91')
+    pg.wait_for_timeout(500)
+    btn=pg.locator('[data-act=saveprof]').nth(0)
+    print('buttons', pg.locator('[data-act=saveprof]').count())
+    btn.click(); pg.wait_for_timeout(300); pg.wait_for_timeout(800)
+    print('badge', pg.locator('.link-badge').count())
+    pg.screenshot(path='/workspace/power-slap-sim-shots/v611-guardar.png')
+    pg.reload(); pg.wait_for_timeout(1500)
+    print('in lib after reload', pg.evaluate("JSON.stringify(PCareer && PCareer.list ? PCareer.list().map(c=>c.data.name).filter(n=>/Barreiro/.test(n)) : 'nolib')"))
+    print('errs', errs); b.close()

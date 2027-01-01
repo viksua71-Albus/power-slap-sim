@@ -154,12 +154,33 @@
     const slot = $$('.fcard')[i] && $('.link-slot', $$('.fcard')[i]); if (!slot) return;
     const c = links[i] && CAR.get(links[i]);
     if (!c) {
-      slot.innerHTML = missingFields(fighters[i]).length ? '' : `<div class="link-slot-msg muted">Perfil nuevo: se guardará automáticamente en tu biblioteca al empezar el combate.</div>`;
+      slot.innerHTML = missingFields(fighters[i]).length ? '' : `<div class="link-slot-msg muted">Perfil nuevo: todavía no está en tu biblioteca. <button class="btn small save-prof" type="button" data-act="saveprof">💾 Guardar perfil</button> <small>(también se guarda solo al empezar el combate)</small></div>`;
       return;
     }
     const sd = CAR.suspendedDays(c);
     slot.innerHTML = `<div class="link-badge">💾 <b>Perfil guardado</b> · ${c.w}-${c.l}-${c.d} (${c.koW} KO) · daño residual ${fmt(c.damage)} % · 🧠 carga carrera ${CAR.concussionLoad ? CAR.concussionLoad(c) : 0} % · riesgo cerebral ${fmt(CAR.brainRisk(c))} % ·
       ${sd ? `<span class="sus" title="Baja médica en tiempo real hasta ${CAR.fmtDate(CAR.suspendedUntilTs(c))}">⛔ Baja médica: ${sd} d (hasta ${CAR.fmtDate(CAR.suspendedUntilTs(c))})</span>` : '<span class="ok">✅ Apt' + ao(c.data) + '</span>'}<br><small class="muted">Los cambios en la ficha actualizan este perfil automáticamente.</small></div>`;
+  }
+  // v6.1.1: delegado (el aviso se redibuja al salir de un campo, así que el clic se escucha en el documento)
+  document.addEventListener('mousedown', (e) => {
+    const b = e.target && e.target.closest && e.target.closest('[data-act=saveprof]');
+    if (!b) return;
+    e.preventDefault();
+    const card = b.closest('.fcard');
+    const idx = $$('.fcard').indexOf ? $$('.fcard').indexOf(card) : Array.prototype.indexOf.call($$('.fcard'), card);
+    if (idx >= 0) saveCornerProfile(idx);
+  });
+  // v6.1.1: guardar el perfil de una esquina en la biblioteca sin tener que pelear
+  function saveCornerProfile(i) {
+    if (missingFields(fighters[i]).length) { flashMsg('⛔ Completa los datos obligatorios antes de guardar el perfil.', true); return; }
+    const data = draftToData(fighters[i]);
+    const nm = String(data.name || '').trim().toLowerCase();
+    if (!nm) { flashMsg('⛔ El perfil necesita un nombre.', true); return; }
+    const same = CAR.list().find((c) => c && c.data && String(c.data.name || '').trim().toLowerCase() === nm);
+    const c = CAR.upsert(data, same ? same.id : null);
+    links[i] = c.id;
+    save(); renderForms(); renderLibrary(); refreshLibSelects();
+    flashMsg(`💾 ${data.name} guardado en tu biblioteca. Ya puedes inscribirlo desde Torneo con «➕ Inscribir competidor».`, false);
   }
   function fillForm(i) {
     const f = fighters[i];
