@@ -985,3 +985,17 @@ select{max-width:100%;text-overflow:ellipsis}
 .late-log { margin-top: 10px; padding: 8px 10px; background: #192741; border: 1px solid #34548b; border-radius: 8px; color: #d4e4ff; font-size: .82rem; overflow-wrap: anywhere; }
 .late-note { font-size: .8rem; }
 .link-slot-msg .save-prof{margin:0 6px;background:#f59e0b;color:#111;font-weight:700;border:0}
+
+/* v6.2: superficie de contacto, lado débil, SCAT, fracturas concretas y campamentos */
+.contact-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:700;background:rgba(120,190,255,.14);border:1px solid rgba(120,190,255,.35);color:#cfe7ff}
+.contact-pill.contact-fingers{background:rgba(255,196,61,.16);border-color:rgba(255,196,61,.42);color:#ffe08a}
+.contact-pill.contact-cupped{background:rgba(255,118,87,.18);border-color:rgba(255,118,87,.45);color:#ffb3a0}
+.eyepoke-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:800;background:rgba(255,59,74,.22);border:1px solid rgba(255,59,74,.55);color:#ff9aa2}
+.weakside-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:700;background:rgba(176,122,255,.16);border:1px solid rgba(176,122,255,.42);color:#dfc8ff}
+.weakside-pill.is-hit{background:rgba(255,77,94,.20);border-color:rgba(255,77,94,.48);color:#ffb0b8}
+.weakside-tag{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:.73rem;background:rgba(255,118,87,.16);border:1px solid rgba(255,118,87,.38);color:#ffb8a4}
+.scat-tag{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:.73rem;background:rgba(46,204,113,.14);border:1px solid rgba(46,204,113,.35);color:#9ef2be}
+.scat-tag.is-warn{background:rgba(255,176,32,.20);border-color:rgba(255,176,32,.5);color:#ffd77a}
+.frac-tag{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:.73rem;background:rgba(255,59,74,.18);border:1px solid rgba(255,59,74,.45);color:#ffa4ac}
+.camp-tag{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:.73rem;background:rgba(77,163,255,.14);border:1px solid rgba(77,163,255,.35);color:#b7dbff}
+.v62-car-meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:6px}

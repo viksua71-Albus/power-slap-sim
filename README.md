@@ -19,6 +19,13 @@ Repositorio **público** → Settings → Pages → «Deploy from a branch» →
 
 > Aviso: simulación de entretenimiento. Los valores médicos son aproximados y **no son consejo médico**.
 
+## Novedades v6.2
+- **🏋️ Campamento y evolución de carrera:** entre torneos y con el paso real del calendario, cada luchador realiza un campamento centrado en su punto más débil (cuello, técnica, fuerza, mandíbula o cardio) con rendimientos decrecientes, curva de edad (pico 27–32 y declive real posterior), óxido por inactividad (>120 días) y límite a la mandíbula por carga cerebral/secuela de KO. Nunca modifica altura ni peso; Alba y ALBUCHIS evolucionan manteniendo su protección.
+- **🧠 Test cognitivo previo (SCAT) y síndrome de segundo impacto:** cada luchador tiene una base SCAT; antes de cada combate (individual o torneo) se evalúa frente a su base y los fallos causan retirada médica (walkover o reserva en torneo). Pelear tras pasar el SCAT justo expone al rarísimo pero gravísimo síndrome de segundo impacto, con baja prolongada y marca permanente en la ficha.
+- **🦴 Fracturas faciales concretas:** sustituye la fractura genérica por fractura nasal, de suelo de órbita, de mandíbula o dental según zona (`LOCS`) y trayectoria, con baja específica y secuelas en combates posteriores (órbita reduce visión/lectura de patrón; mandíbula reduce mordida firme y resistencia).
+- **✋ Superficie de contacto de la mano:** cada golpe cae con palma plena, solo dedos (menor transmisión y riesgo de falta por dedo en el ojo + lesión ocular) o mano ahuecada sobre la oreja (mayor riesgo de perforar el tímpano). Visible en informe, barra táctica y telemetría (`PP`/`DD`/`MA`/`OJ`).
+- **🎯 Lado débil del receptor:** las lesiones unilaterales (tímpano, corte, ojo hinchado, fractura) vuelven vulnerable ese lado durante semanas en tiempo real; la puntería automática busca el lado débil según técnica/inteligencia, y el receptor puede adoptar postura protectora exponiendo el contrario.
+
 ## Novedades v6.1
 - **Inscripción con el torneo abierto:** el botón `➕ Inscribir competidor` permite añadir un perfil apto de la biblioteca en eliminación directa, doble eliminación o liga. El competidor puede ocupar un hueco libre (en liga, añadirse al calendario contra todos) o sustituir a un inscrito que aún no haya peleado. Entra fresco y muestra la insignia `➕ inscripción tardía`. Si está fuera de la división del torneo, se pide confirmación.
 

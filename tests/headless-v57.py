@@ -88,7 +88,7 @@ try:
         assert seeds['sAdr'] and seeds['sVest'] and seeds['sCorner']
 
         def start_fight(seed, rounds=5):
-            page.evaluate('() => { PCareer.clearMedSusp(); PCareer.list().forEach(c => { c.damage = 0; c.locs = 0; c.conc = 0; c.koL = 0; c.totalDamage = 0; c.history = []; }); }')
+            page.evaluate('() => { PCareer.clearMedSusp(); PCareer.list().forEach(c => { c.damage = 0; c.locs = 0; c.conc = 0; c.koL = 0; c.totalDamage = 0; c.history = []; c.lastConcTs = 0; c.delayedConc = null; c.weakSide = {L:null,R:null}; c.activeFractures = []; }); }')
             page.click('#tabs-top [data-view="setup"]')
             page.wait_for_selector('#view-setup.active')
             page.locator('#library .lrow', has_text='Carlos Martillo').locator('[data-a="red"]').click()

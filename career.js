@@ -114,6 +114,16 @@
     let changed = false, medCh = false;
     db.fighters.forEach((c) => {
       if (!c) return;
+      if (ensureV62(c, now)) changed = true;
+      if (cleanExpiredV62(c, now)) changed = true;
+      // Campamento automático por tiempo real de calendario (>= 30 días desde el último campamento)
+      const campDays = c.lastCampTs ? (now - c.lastCampTs) / DAY_MS : 0;
+      if (campDays >= 30) {
+        const blocks = Math.min(6, Math.floor(campDays / 30));
+        for (let bi = 0; bi < blocks; bi++) runCamp(c, { reason: 'Campamento de calendario', now: c.lastCampTs + 30 * DAY_MS, noSave: true });
+        c.lastCampTs = now;
+        changed = true;
+      }
       if (!c.lastHealTs) { c.lastHealTs = now; changed = true; return; }
       const days = (now - c.lastHealTs) / DAY_MS;
       if (days <= 0) return;
@@ -146,6 +156,252 @@
     c.history = c.history.slice(0, 50);
     return true;
   }
+
+  // ================= v6.2: Campamentos, SCAT previo, fracturas activas y lado débil =================
+  const CAMP_AREAS = {
+    neck: { id: 'neck', icon: '🧣', label: 'Cuello y estabilidad' },
+    tech: { id: 'tech', icon: '🎯', label: 'Técnica y lectura' },
+    power: { id: 'power', icon: '💥', label: 'Fuerza y potencia' },
+    chin: { id: 'chin', icon: '🪨', label: 'Mandíbula y resistencia' },
+    cardio: { id: 'cardio', icon: '🫁', label: 'Cardio y recuperación' }
+  };
+  function hashNum(str) {
+    let h = 2166136261;
+    const tx = String(str || 'x');
+    for (let i = 0; i < tx.length; i++) { h ^= tx.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0) / 4294967296;
+  }
+  function r2(x) { return Math.round(x * 100) / 100; }
+  function ensureV62(c, now) {
+    if (!c) return false;
+    now = now || Date.now();
+    let ch = false;
+    if (!c.train || typeof c.train !== 'object') {
+      c.train = { neck: 0, tech: 0, power: 0, chin: 0, cardio: 0 }; ch = true;
+    } else {
+      ['neck', 'tech', 'power', 'chin', 'cardio'].forEach((k) => {
+        if (typeof c.train[k] !== 'number' || !isFinite(c.train[k])) { c.train[k] = 0; ch = true; }
+      });
+    }
+    if (!Array.isArray(c.campHistory)) { c.campHistory = []; ch = true; }
+    if (!c.lastCampTs) { c.lastCampTs = now; ch = true; }
+    if (typeof c.scatBase !== 'number' || !isFinite(c.scatBase)) {
+      const d = c.data || {};
+      const expB = ((+d.exp || 3) - 3) * 1.4;
+      const ageP = (+d.age || 28) > 36 ? -((+d.age - 36) * 0.35) : 0;
+      const jitter = Math.round((hashNum((d.name || '') + (c.id || '')) - 0.5) * 6);
+      c.scatBase = Math.round(clamp(93 + expB + ageP + jitter, 86, 99));
+      ch = true;
+    }
+    if (typeof c.sisCount !== 'number' || !isFinite(c.sisCount)) { c.sisCount = 0; ch = true; }
+    if (!Array.isArray(c.activeFractures)) { c.activeFractures = []; ch = true; }
+    if (!Array.isArray(c.fractureHistory)) { c.fractureHistory = []; ch = true; }
+    if (!c.weakSide || typeof c.weakSide !== 'object') { c.weakSide = { L: null, R: null }; ch = true; }
+    return ch;
+  }
+
+  function cleanExpiredV62(c, now) {
+    if (!c) return false;
+    now = now || Date.now();
+    let ch = false;
+    if (Array.isArray(c.activeFractures) && c.activeFractures.length) {
+      const next = c.activeFractures.filter((x) => x && +x.untilTs > now);
+      if (next.length !== c.activeFractures.length) { c.activeFractures = next; ch = true; }
+    }
+    if (c.weakSide && typeof c.weakSide === 'object') {
+      ['L', 'R'].forEach((s) => {
+        if (c.weakSide[s] && (!(+c.weakSide[s].untilTs > now) || !(+c.weakSide[s].sev > 0))) {
+          c.weakSide[s] = null; ch = true;
+        }
+      });
+    }
+    return ch;
+  }
+
+  function weakSideStatus(c, now) {
+    if (!c || !c.weakSide) return null;
+    now = now || Date.now();
+    const l = c.weakSide.L && c.weakSide.L.untilTs > now ? c.weakSide.L : null;
+    const r = c.weakSide.R && c.weakSide.R.untilTs > now ? c.weakSide.R : null;
+    if (!l && !r) return null;
+    const pickL = l && (!r || l.sev >= r.sev);
+    const chosen = pickL ? l : r;
+    const side = pickL ? 'L' : 'R';
+    const daysLeft = Math.max(1, Math.ceil((chosen.untilTs - now) / DAY_MS));
+    return {
+      side, label: side === 'L' ? 'izquierda' : 'derecha', short: side === 'L' ? 'Izq.' : 'Der.',
+      sev: Math.round(chosen.sev), daysLeft, untilTs: chosen.untilTs, untilStr: fmtDate(chosen.untilTs),
+      reasons: (chosen.reasons || []).slice(0, 3)
+    };
+  }
+
+  function activeFracturesOf(c, now) {
+    if (!c || !Array.isArray(c.activeFractures)) return [];
+    now = now || Date.now();
+    return c.activeFractures.filter((x) => x && +x.untilTs > now).map((x) => Object.assign({}, x, {
+      daysLeft: Math.max(1, Math.ceil((x.untilTs - now) / DAY_MS)),
+      untilStr: fmtDate(x.untilTs)
+    }));
+  }
+
+  // Campamento automático centrado en el punto más débil del luchador (nunca toca altura ni peso)
+  function runCamp(c, opts) {
+    if (!c || !c.data) return null;
+    opts = opts || {};
+    const now = opts.now || Date.now();
+    ensureV62(c, now);
+    const d = c.data;
+    const age = clamp(+d.age || 28, 18, 60);
+    const tr = c.train;
+    // Evaluar puntuaciones actuales (0..100) para detectar punto más débil
+    const scores = {
+      neck: clamp(((+d.neck || 39) - 30) * 4.5 + tr.neck * 12, 0, 100),
+      tech: clamp(((+d.exp || 3) * 16) + tr.tech * 12, 0, 100),
+      power: clamp(((+d.hand || 3) * 16) + tr.power * 12, 0, 100),
+      chin: clamp(((+d.chin || 3) * 16) + tr.chin * 12, 0, 100),
+      cardio: clamp(56 - Math.max(0, (+d.bodyFat || 18) - 14) * 1.6 + tr.cardio * 12, 0, 100)
+    };
+    let focus = opts.focus && CAMP_AREAS[opts.focus] ? opts.focus : 'neck';
+    if (!opts.focus) {
+      let bestScore = Infinity;
+      Object.keys(scores).forEach((k) => { if (scores[k] < bestScore) { bestScore = scores[k]; focus = k; } });
+    }
+    // Curva de edad: pico 27-32, crecimiento joven <27, declive real >32
+    let ageLabel = 'pico';
+    let ageGainF = 1.0;
+    let ageDecline = 0;
+    if (age < 27) { ageLabel = 'desarrollo'; ageGainF = 0.88 + (age - 18) * 0.012; }
+    else if (age <= 32) { ageLabel = 'pico (27–32)'; ageGainF = 1.05; }
+    else if (age <= 36) { ageLabel = 'veterano'; ageGainF = Math.max(0.45, 1.0 - (age - 32) * 0.13); ageDecline = (age - 32) * 0.025; }
+    else { ageLabel = 'declive'; ageGainF = Math.max(0.18, 0.45 - (age - 36) * 0.045); ageDecline = 0.10 + (age - 36) * 0.032; }
+
+    // Óxido por inactividad (>120 días desde el último combate)
+    const daysSinceFight = c.lastFightTs ? Math.floor((now - c.lastFightTs) / DAY_MS) : (opts.daysSinceFight || 0);
+    const hasRust = (c.fightsN > 0 || opts.daysSinceFight > 120) && daysSinceFight > 120;
+    const rustPen = hasRust ? clamp((daysSinceFight - 120) / 360 * 0.28 + 0.10, 0.10, 0.38) : 0;
+
+    // Rendimientos decrecientes según nivel ya entrenado
+    const cur = tr[focus] || 0;
+    const dimF = clamp(1 - Math.max(0, cur) / 3.8, 0.14, 1.0);
+    let gain = 0.42 * ageGainF * dimF;
+
+    // Carga cerebral y secuela de KO limitan la mejora de la mandíbula
+    const cLoad = concussionLoad(c);
+    const kFear = koFear(c);
+    let chinCapped = false;
+    if (focus === 'chin') {
+      const brainLim = clamp(1 - (cLoad * 0.008 + kFear * 0.006 + (c.sisCount || 0) * 0.45), 0.08, 1.0);
+      if (brainLim < 0.65) chinCapped = true;
+      gain *= brainLim;
+      const maxChin = clamp(3.2 - cLoad * 0.025 - (c.sisCount || 0) * 1.5, 0.4, 3.2);
+      if (cur + gain > maxChin) { gain = Math.max(0, maxChin - cur); chinCapped = true; }
+    }
+
+    const deltas = { neck: 0, tech: 0, power: 0, chin: 0, cardio: 0 };
+    // Aplicar mejora del enfoque principal
+    deltas[focus] += gain;
+    // Aplicar declive físico por edad (>32) a capacidades físicas (técnica se preserva mejor)
+    if (ageDecline > 0) {
+      deltas.power -= ageDecline * 0.95;
+      deltas.cardio -= ageDecline * 1.05;
+      deltas.chin -= ageDecline * 0.85;
+      deltas.neck -= ageDecline * 0.55;
+    }
+    // Aplicar óxido por inactividad
+    if (rustPen > 0) {
+      deltas.tech -= rustPen * 0.75;
+      deltas.cardio -= rustPen * 0.85;
+      deltas.power -= rustPen * 0.55;
+    }
+
+    Object.keys(deltas).forEach((k) => {
+      const nv = clamp(r2((tr[k] || 0) + deltas[k]), -3.0, 4.0);
+      deltas[k] = r2(nv - (tr[k] || 0));
+      tr[k] = nv;
+    });
+
+    const parts = [];
+    const ar = CAMP_AREAS[focus];
+    parts.push(`${ar.icon} ${ar.label}: ${deltas[focus] >= 0 ? '+' : ''}${deltas[focus].toFixed(2)}`);
+    if (chinCapped) parts.push('🧠 mejora de mandíbula limitada por carga cerebral/secuela KO');
+    if (ageDecline > 0) parts.push(`⏳ declive por edad (${age} años)`);
+    if (hasRust) parts.push(`🦴 óxido por inactividad (${daysSinceFight} d)`);
+
+    const entry = {
+      ts: now, dateStr: fmtDate(now), reason: opts.reason || 'Campamento',
+      focus, focusLabel: ar.label, focusIcon: ar.icon,
+      delta: deltas[focus], deltas, age, ageLabel,
+      rustDays: hasRust ? daysSinceFight : 0, chinCapped,
+      summary: parts.join(' · ')
+    };
+    c.campHistory.unshift(entry);
+    c.campHistory = c.campHistory.slice(0, 20);
+    c.lastCampTs = now;
+    if (!opts.noSave) save();
+    return entry;
+  }
+
+  function runAllCamps(reason, now) {
+    now = now || Date.now();
+    const out = [];
+    db.fighters.forEach((c) => {
+      if (!c || !c.data) return;
+      const e = runCamp(c, { reason: reason || 'Entre torneos', now, noSave: true });
+      if (e) out.push({ id: c.id, name: c.data.name, entry: e });
+    });
+    if (out.length) save();
+    return out;
+  }
+
+  // Test cognitivo previo tipo SCAT comparado con la base del luchador
+  function runScatTest(c, opts) {
+    opts = opts || {};
+    const now = opts.now || Date.now();
+    const rng = opts.rng || Math.random;
+    if (c) ensureV62(c, now);
+    const base = c ? c.scatBase : 93;
+    let penalty = 0;
+    const reasons = [];
+    if (c) {
+      const cLoad = concussionLoad(c);
+      const kFear = koFear(c);
+      const curDmg = healedDamage(c, now);
+      // Conmoción reciente (fuera de la misma noche de torneo) o conmoción retardada activa/pendiente
+      const sameNight = !!(opts.carry && opts.carry.night);
+      const dSt = delayedStatus(c, now);
+      if (dSt && dSt.state === 'pending') { penalty += 9 + rng() * 5.5; reasons.push('síntomas diferidos en curso'); }
+      else if (dSt && dSt.state === 'revealed') { penalty += 8 + rng() * 5; reasons.push('conmoción retardada reciente'); }
+      const daysSinceConc = c.lastConcTs ? (now - c.lastConcTs) / DAY_MS : 999;
+      if (daysSinceConc < 30 && !(sameNight && daysSinceConc < 0.5)) {
+        const recP = clamp((30 - daysSinceConc) / 30 * 7.5, 1.0, 7.5) * (0.65 + rng() * 0.65);
+        penalty += recP;
+        reasons.push(`conmoción reciente (hace ${Math.max(1, Math.round(daysSinceConc))} d)`);
+      }
+      if (cLoad >= 45) { penalty += ((cLoad - 45) / 55) * 4.5; reasons.push(`carga cerebral acumulada (${cLoad}%)`); }
+      if (!sameNight && curDmg >= 35) { penalty += ((curDmg - 35) / 65) * 3.5; }
+      if (c.sisCount > 0) { penalty += 4 + c.sisCount * 2.5; reasons.push('antecedente de síndrome de 2.º impacto'); }
+      if (kFear >= 60) { penalty += 1.2; }
+    }
+    // Desgaste acumulado de la propia noche en torneo (1 conmoción suele dejar al luchador justo/borderline; >=2 o daño alto puede hacerle fallar SCAT)
+    if (opts.carry) {
+      const cd = opts.carry.damage || 0;
+      const cc = opts.carry.concNight || 0;
+      if (cc > 0) { penalty += cc * (3.2 + rng() * 2.4); reasons.push(`${cc} episodio(s) de conmoción esta noche`); }
+      if (cd >= 50) { penalty += ((cd - 50) / 50) * 3.5; }
+    }
+    // Ruido cognitivo leve normal (0..3 pts)
+    const noise = rng() * 3.2;
+    const score = Math.round(clamp(base - penalty - noise, 45, base));
+    const drop = Math.max(0, base - score);
+    const passed = drop < 12;
+    const borderline = passed && drop >= 6;
+    const label = !passed ? 'NO APTO (fallo SCAT)' : borderline ? 'APTO JUSTO (riesgo 2.º impacto)' : 'APTO (SCAT normal)';
+    return {
+      base, score, drop, passed, borderline, label,
+      reason: reasons.length ? reasons.join(' · ') : (passed ? 'sin alteraciones cognitivas respecto a base' : 'descenso cognitivo significativo respecto a base')
+    };
+  }
+
   function delayedStatus(c, now) {
     now = now || Date.now();
     const d = c && c.delayedConc;
@@ -162,11 +418,14 @@
     get: (id) => db.fighters.find((f) => f.id === id) || null,
     upsert(data, id) {
       let c = id && C.get(id);
-      if (c) { c.data = Object.assign({}, data); }
+      const normData = (typeof root !== 'undefined' && root.PSim && root.PSim.normalize) ? root.PSim.normalize(data) : Object.assign({}, data);
+      if (c) { c.data = Object.assign({}, normData); }
       else {
-        c = { id: uid(), data: Object.assign({}, data), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, lastHealTs: Date.now(), conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, suspendedUntilTs: 0, history: [], created: db.day };
+        c = { id: uid(), data: Object.assign({}, normData), w: 0, l: 0, d: 0, koW: 0, koL: 0, fightsN: 0, damage: 0, lastHealTs: Date.now(), lastCampTs: Date.now(), lastFightTs: 0, conc: 0, locs: 0, totalDamage: 0, maxForce: 0, maxG: 0, streak: 0, maxStreak: 0, titles: 0, suspendedUntil: 0, suspendedUntilTs: 0, history: [], created: db.day };
+        ensureV62(c);
         db.fighters.push(c);
       }
+      ensureV62(c);
       if (syncSuspOne(c)) saveMed();
       save(); return c;
     },
@@ -191,7 +450,7 @@
       const ts = C.suspendedUntilTs(c);
       return ts > Date.now() ? Math.max(1, Math.ceil((ts - Date.now()) / DAY_MS)) : 0;
     },
-    brainRisk, chronic, concussionLoad, koFear, computeKoFearFromHistory, syncRealTimeHeal, delayedStatus, resolveDelayed,
+    brainRisk, chronic, concussionLoad, koFear, computeKoFearFromHistory, syncRealTimeHeal, delayedStatus, resolveDelayed, CAMP_AREAS, ensureV62, runCamp, runAllCamps, runScatTest, weakSideStatus, activeFracturesOf,
     currentDamage: (c, now) => (c ? healedDamage(c, now || Date.now()) : 0),
     // Descansar cura daño residual/fatiga, pero NO altera las bajas médicas en tiempo real
     rest(days) {
@@ -213,9 +472,42 @@
       else if (draw) c.koFear = Math.round(clamp(prevFear - 6, 0, 100));
       else c.koFear = prevFear;
       c.maxForce = Math.max(c.maxForce || 0, sum.maxForce || 0); c.maxG = Math.max(c.maxG || 0, sum.maxG || 0);
-      c.damage = clamp(sum.damage, 0, 100); c.lastHealTs = Date.now();
+      const nowTs = Date.now();
+      ensureV62(c, nowTs);
+      c.damage = clamp(sum.damage, 0, 100); c.lastHealTs = nowTs; c.lastFightTs = nowTs;
       c.conc += sum.inj.concEvents; if (sum.inj.loc) c.locs++;
+      if (sum.inj.concEvents > 0 || sum.inj.loc) c.lastConcTs = nowTs;
       c.totalDamage += Math.max(0, sum.damage - (sum.initDamage || 0));
+      // v6.2: marca permanente de Síndrome de segundo impacto
+      if (sum.secondImpact) {
+        c.sisCount = (c.sisCount || 0) + 1;
+        c.sisDate = nowTs;
+        c.sisDateStr = fmtDate(nowTs);
+      }
+      // v6.2: fracturas faciales concretas con secuelas temporales en tiempo real
+      const frList = Array.isArray(sum.fractures) ? sum.fractures : [];
+      frList.forEach((fr) => {
+        if (!fr || !fr.type) return;
+        const durDays = fr.days || 35;
+        const untilTs = nowTs + durDays * DAY_MS;
+        c.activeFractures.push({ type: fr.type, label: fr.label, short: fr.short || fr.type, side: fr.side || 'izquierda', days: durDays, untilTs, sequela: fr.sequela || '' });
+        c.fractureHistory.unshift({ ts: nowTs, dateStr: fmtDate(nowTs), type: fr.type, label: fr.label, side: fr.side || 'izquierda', opp: oppName, days: durDays });
+        c.fractureHistory = c.fractureHistory.slice(0, 30);
+      });
+      // v6.2: lado débil persistente en tiempo real por lesiones unilaterales (tímpano, corte, ojo hinchado, fractura)
+      const addWeak = (sideStr, sevAdd, daysDur, reason) => {
+        const sk = (sideStr === 'derecha' || sideStr === 'R') ? 'R' : 'L';
+        const prev = c.weakSide[sk] && c.weakSide[sk].untilTs > nowTs ? c.weakSide[sk] : { sev: 0, untilTs: nowTs, reasons: [] };
+        const nSev = clamp(prev.sev + sevAdd, 0, 100);
+        const nUntil = Math.max(prev.untilTs, nowTs + daysDur * DAY_MS);
+        const rSet = prev.reasons.includes(reason) ? prev.reasons : prev.reasons.concat([reason]).slice(-4);
+        c.weakSide[sk] = { sev: nSev, untilTs: nUntil, reasons: rSet };
+      };
+      if (sum.eardrum) addWeak(sum.eardrumSide || 'izquierda', 45, 42, 'tímpano perforado');
+      if (sum.cut && sum.cut.sev >= 25) addWeak(sum.cut.side || 'izquierda', 30, 28, `corte (${sum.cut.zone || 'facial'})`);
+      if ((sum.eyeSwellingL || 0) >= 55) addWeak('L', 25, 21, 'ojo izquierdo hinchado');
+      if ((sum.eyeSwellingR || 0) >= 55) addWeak('R', 25, 21, 'ojo derecho hinchado');
+      frList.forEach((fr) => addWeak(fr.side || 'izquierda', 50, Math.max(30, fr.days || 40), fr.label.toLowerCase()));
       // v5.9: registrar posible conmoción retardada
       if (sum.delayedConc && sum.delayedConc.revealHours) {
         const t0 = Date.now();
@@ -238,7 +530,7 @@
         day: db.day, opp: oppName, res: draw ? 'Empate' : won ? 'Victoria' : 'Derrota', method: result.method, ctx: ctxLabel || '',
         dmg: Math.round(sum.damage), susp: sum.suspensionDays,
         inj: [sum.inj.loc ? 'pérdida de conciencia' : null, sum.inj.concEvents ? sum.inj.concEvents + ' episodio(s) de conmoción' : null,
-          sum.inj.lacMax >= 2 ? 'laceración' : null, sum.inj.eardrum ? 'tímpano' : null, sum.inj.fracture ? 'posible fractura mandibular' : null, sum.inj.tmj >= 2 ? 'ATM' : null,
+          sum.secondImpact ? '🚨 síndrome de segundo impacto' : null, sum.inj.lacMax >= 2 ? 'laceración' : null, sum.inj.eardrum ? 'tímpano' : null, ...(Array.isArray(sum.fractures) && sum.fractures.length ? sum.fractures.map((x) => x.label.toLowerCase()) : [sum.inj.fracture ? 'fractura facial' : null]), sum.inj.tmj >= 2 ? 'ATM' : null,
           sum.inj.dental ? 'dental' : null, sum.inj.cervMax >= 2 ? 'cervical' : null].filter(Boolean)
       });
       c.history = c.history.slice(0, 50);
@@ -284,7 +576,7 @@
       if (!isFinite(db.day) || db.day < 1) db.day = 1;
       autoProt();
       const now = Date.now(); let medCh = false;
-      db.fighters.forEach((c) => { if (c && (typeof c.koFear !== 'number' || !isFinite(c.koFear))) c.koFear = computeKoFearFromHistory(c); if (syncSuspOne(c, now)) medCh = true; });
+      db.fighters.forEach((c) => { if (c) { ensureV62(c, now); cleanExpiredV62(c, now); if (typeof c.koFear !== 'number' || !isFinite(c.koFear)) c.koFear = computeKoFearFromHistory(c); if (syncSuspOne(c, now)) medCh = true; } });
       if (medCh) saveMed();
       syncRealTimeHeal(now);
     },

@@ -229,7 +229,8 @@
       { lbl: 'ELO (P4P)', va: `${Math.round(opts.eloA || 1000)}`, vb: `${Math.round(opts.eloB || 1000)}`, na: +(opts.eloA || 1000), nb: +(opts.eloB || 1000) },
       { lbl: '🦷 Protector bucal', va: a.mouthguard === 'custom' ? 'A medida' : 'Estándar', vb: b.mouthguard === 'custom' ? 'A medida' : 'Estándar', na: a.mouthguard === 'custom' ? 2 : 1, nb: b.mouthguard === 'custom' ? 2 : 1 },
       { lbl: '🧠 Carga de carrera', va: `${(typeof window !== 'undefined' && window.PCareer && PCareer.concussionLoad && opts.carA) ? PCareer.concussionLoad(opts.carA) : 0} %`, vb: `${(typeof window !== 'undefined' && window.PCareer && PCareer.concussionLoad && opts.carB) ? PCareer.concussionLoad(opts.carB) : 0} %`, na: 0, nb: 0 },
-      { lbl: '😨 Secuela de KO', va: `${(typeof window !== 'undefined' && window.PCareer && PCareer.koFear && opts.carA) ? PCareer.koFear(opts.carA) : 0} %`, vb: `${(typeof window !== 'undefined' && window.PCareer && PCareer.koFear && opts.carB) ? PCareer.koFear(opts.carB) : 0} %`, na: 0, nb: 0 }
+      { lbl: '😨 Secuela de KO', va: `${(typeof window !== 'undefined' && window.PCareer && PCareer.koFear && opts.carA) ? PCareer.koFear(opts.carA) : 0} %`, vb: `${(typeof window !== 'undefined' && window.PCareer && PCareer.koFear && opts.carB) ? PCareer.koFear(opts.carB) : 0} %`, na: 0, nb: 0 },
+      (() => { const wa = opts.carA && typeof window !== 'undefined' && window.PCareer && PCareer.weakSideStatus ? PCareer.weakSideStatus(opts.carA) : null; const wb = opts.carB && typeof window !== 'undefined' && window.PCareer && PCareer.weakSideStatus ? PCareer.weakSideStatus(opts.carB) : null; return { lbl: '🎯 Lado débil', va: wa ? `${wa.short} (${wa.daysLeft} d)` : 'Ninguno', vb: wb ? `${wb.short} (${wb.daysLeft} d)` : 'Ninguno', na: wa ? -wa.sev : 0, nb: wb ? -wb.sev : 0 }; })()
     ];
 
     const h2hBanner = h2h && h2h.total >= 1

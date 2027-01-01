@@ -49,11 +49,11 @@ def run():
 
         # 1. Version, cache, asset query string
         ver = page.locator('.ver').first.inner_text().strip()
-        assert ver == 'v6.1.1', f'Expected v6.1, got {ver}'
+        assert ver == 'v6.2', f'Expected v6.1, got {ver}'
         sw_txt = page.evaluate("() => fetch('sw.js').then(r => r.text())")
-        assert 'power-slap-sim-v6.1' in sw_txt and '?v=6.1.1' in sw_txt, 'sw.js not on v6.1'
+        assert 'power-slap-sim-v6.2' in sw_txt and '?v=6.2' in sw_txt, 'sw.js not on v6.1'
         html_txt = page.evaluate("() => fetch('index.html').then(r => r.text())")
-        assert '?v=6.1.1' in html_txt and '?v=5.9' not in html_txt, 'index.html not on ?v=6.1.1'
+        assert '?v=6.2' in html_txt and '?v=5.9' not in html_txt, 'index.html not on ?v=6.1.1'
         assert_hscroll_zero(page, 'initial')
 
         # 2. Engine-level verification of all 5 mechanics

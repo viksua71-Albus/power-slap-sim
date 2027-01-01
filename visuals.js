@@ -71,6 +71,12 @@
     const sideCheek = Math.max(z.cheekL || 0, z.cheekR || 0);
     const sideJaw = Math.max(z.jawL || 0, z.jawR || 0);
     const active = Object.keys(Z_LABELS).filter((k) => (z[k] || 0) > 0).sort((a, b) => z[b] - z[a]);
+    const frs = Array.isArray(z._fractures) ? z._fractures : [];
+    const frSvg = [
+      (z.nose || 0) > 0 ? `<path d="M80,68 L74,88 L86,88 Z" fill="#ff3b4a" fill-opacity="0.62" stroke="#ffd166" stroke-width="1.6"/>` : '',
+      (z.orbitL || 0) > 0 ? `<ellipse cx="63" cy="73" rx="11" ry="6.5" fill="#ff3b4a" fill-opacity="0.55" stroke="#ffd166" stroke-width="1.6"/>` : '',
+      (z.orbitR || 0) > 0 ? `<ellipse cx="97" cy="73" rx="11" ry="6.5" fill="#ff3b4a" fill-opacity="0.55" stroke="#ffd166" stroke-width="1.6"/>` : ''
+    ].join('');
 
     const svg = `<svg class="imap-svg" data-cheek-l="${Math.round(z.cheekL || 0)}" data-cheek-r="${Math.round(z.cheekR || 0)}" viewBox="0 0 320 178" width="${w}" height="${h}" role="img" aria-label="${esc(opts.title || 'Mapa de impacto anatómico')}">
       <rect x="0" y="0" width="320" height="178" rx="10" fill="#0d121c" stroke="rgba(255,255,255,0.08)"/>
@@ -117,13 +123,15 @@
       <ellipse cx="222" cy="86" rx="12" ry="10" fill="${sideCheek > 0 ? heatCol(sideCheek) : 'rgba(255,255,255,0.03)'}" fill-opacity="${sideCheek > 0 ? (0.38 + 0.52 * sideCheek / 100).toFixed(2) : '0.4'}" stroke="${sideCheek > 0 ? heatCol(sideCheek) : 'rgba(255,255,255,0.12)'}" stroke-width="1.3"/>
       <!-- Mandíbula / ATM perfil -->
       <path d="M212,100 L242,92 L245,108 L218,119 Z" fill="${sideJaw > 0 ? heatCol(sideJaw) : 'rgba(255,255,255,0.03)'}" fill-opacity="${sideJaw > 0 ? (0.38 + 0.52 * sideJaw / 100).toFixed(2) : '0.4'}" stroke="${sideJaw > 0 ? heatCol(sideJaw) : 'rgba(255,255,255,0.12)'}" stroke-width="1.3"/>
+      ${frSvg}
       <!-- Labios perfil -->
       <ellipse cx="206" cy="99" rx="6" ry="5" fill="${fill('mouth')}" fill-opacity="${op('mouth')}" stroke="${stroke('mouth')}" stroke-width="1.3"/>
     </svg>`;
 
-    const tags = active.length
+    const frTags = frs.slice(0, 3).map((fr) => `<span class="imap-tag" style="--hc:#ff3b4a"><i></i>🦴 <b>${esc(fr.label || fr.type)}</b></span>`).join('');
+    const tags = (frTags + (active.length
       ? active.slice(0, 4).map((k) => `<span class="imap-tag" style="--hc:${heatCol(z[k])}"><i></i>${Z_LABELS[k]}: <b>${heatLbl(z[k])}</b></span>`).join('')
-      : '<span class="muted" style="font-size:.78rem">Sin impactos recibidos</span>';
+      : '')) || '<span class="muted" style="font-size:.78rem">Sin impactos recibidos</span>';
     return `<div class="imap-box">${svg}<div class="imap-tags">${tags}</div></div>`;
   }
 
@@ -205,6 +213,8 @@
       if (e.range && e.range.id !== 'clean') marks.push(e.range.id === 'short' ? 'RC' : 'RL');
       if (e.traj) marks.push(e.traj.id === 'horizontal' ? 'TH' : e.traj.id === 'descending' ? 'TD' : 'TA');
       if (e.armStyle) marks.push(e.armStyle.id === 'whip' ? 'BL' : 'BR');
+      if (e.contact) marks.push(e.contact.code || (e.contact.id === 'fingers' ? 'DD' : e.contact.id === 'cupped' ? 'MA' : 'PP'));
+      if (e.eyePoke) marks.push('OJ');
       if (e.matSlip && e.matSlip.slipped) marks.push('SL');
       if (e.patternRead && e.patternRead.read && !e.patternRead.broken) marks.push('PL');
       if (e.review || (e.fouls && e.fouls.length) || e.flinch) marks.push('FL');

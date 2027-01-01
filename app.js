@@ -400,7 +400,7 @@
   function renderHuds() {
     $('#huds').innerHTML = sim.fighters.map((f, i) => `<div class="hud ${i ? 'b' : 'a'}" id="hud${i}">
       <div class="nm">${esc(f.name)}</div><div class="sub">${f.sex} · ${f.age} años · ${fmt(f.height)} cm · ${fmt(f.weight, f.weight % 1 ? 1 : 0)} kg</div>
-      <div class="hud-meta-v58" id="hmeta${i}">${(() => { const t0 = sim.events[0] || {}; const wc = t0.weightCut && t0.weightCut[i]; const ccl = t0.careerConcLoad ? t0.careerConcLoad[i] : 0; const kf = t0.koFear ? t0.koFear[i] : 0; const mg = f.mouthguard === 'custom' ? 'A medida' : 'Estándar'; return `${wc ? `<span>💧 Hidr. <b>${wc.hydration} %</b> (${esc(wc.label)})</span>` : ''}<span>🦷 ${mg}</span>${ccl > 0 ? `<span>🧠 Carga <b>${ccl} %</b></span>` : ''}${kf > 0 ? `<span class="kofear-tag">😨 Secuela KO <b>${kf} %</b></span>` : ''}`; })()}</div>
+      <div class="hud-meta-v58" id="hmeta${i}">${(() => { const t0 = sim.events[0] || {}; const wc = t0.weightCut && t0.weightCut[i]; const ccl = t0.careerConcLoad ? t0.careerConcLoad[i] : 0; const kf = t0.koFear ? t0.koFear[i] : 0; const ws = t0.weakSide && t0.weakSide[i]; const sc = t0.scat && t0.scat[i]; const mg = f.mouthguard === 'custom' ? 'A medida' : 'Estándar'; return `${wc ? `<span>💧 Hidr. <b>${wc.hydration} %</b> (${esc(wc.label)})</span>` : ''}<span>🦷 ${mg}</span>${ccl > 0 ? `<span>🧠 Carga <b>${ccl} %</b></span>` : ''}${kf > 0 ? `<span class="kofear-tag">😨 Secuela KO <b>${kf} %</b></span>` : ''}${ws ? `<span class="weakside-tag">🎯 Lado débil <b>${ws.side === 'L' ? 'Izq.' : 'Der.'}</b></span>` : ''}${sc ? `<span class="scat-tag ${sc.borderline ? 'is-warn' : ''}">🧠 SCAT <b>${sc.score}/${sc.base}</b>${sc.borderline ? ' ⚠ justo' : ''}</span>` : ''}`; })()}</div>
       <div class="blabel"><span>Vitalidad</span><b id="vit${i}">100 %</b></div><div class="bar"><i id="vitb${i}" style="background:#2ecc71"></i></div>
       <div class="blabel"><span>Riesgo de conmoción acumulado</span><b id="bur${i}">0 %</b></div><div class="bar"><i id="burb${i}" style="width:0;background:#f1c40f"></i></div>
       <div class="hand-ind" id="hand${i}"><span id="handl${i}">✋ Mano ${f.dom === 'I' ? 'I' : 'D'}</span><span class="hand-bar"><i id="handb${i}"></i></span><b id="handt${i}">0 %</b></div>
@@ -498,7 +498,7 @@
     if (!ev || !ev.tactic) { el.classList.add('hidden'); return; }
     const S = sim.fighters[ev.striker], t = ev.tactic, cr = ev.crowd;
     el.classList.remove('hidden');
-    el.innerHTML = `<span class="tac-pill tac-${t.id}">${t.icon} <b>${esc(t.label)}</b> · ${esc(S.name)}: ${esc(t.reason)}</span>${ev.windup ? `<span class="windup-pill">✋ ${esc(ev.windup.label)}</span>` : ''}${ev.range && ev.range.id !== 'clean' ? `<span class="range-pill">📏 ${esc(ev.range.label)}</span>` : ''}${ev.traj ? `<span class="traj-pill">Trayectoria ${ev.traj.icon} ${esc(ev.traj.label)}</span>` : ''}${ev.armStyle ? `<span class="arm-pill">${ev.armStyle.icon} ${esc(ev.armStyle.label)}</span>` : ''}${ev.matSlip && ev.matSlip.slipped ? `<span class="mat-pill">💧 Resbalón en lona (−${ev.matSlip.speedLossPct} % pot.)</span>` : ''}${ev.patternRead && ev.patternRead.read ? `<span class="read-pill">${ev.patternRead.broken ? '👁️ LECTURA ROTA (varió)' : '👁️ PATRÓN LEÍDO'}</span>` : ''}${ev.strikerAdrenaline ? `<span class="adr-pill">⚡ ADRENALINA (+${ev.strikerAdrenaline.boostPct} % pot.)</span>` : ''}${ev.strikerGroggy ? `<span class="groggy-pill">😵 Groggy (−${ev.strikerGroggy.penPct} % pot.)</span>` : ''}${ev.weakHand ? `<span class="weak-pill">🩹 MANO DÉBIL (${ev.strikerHand} · −22 % pot.)</span>` : ''}${ev.aim ? `<span class="aim-pill">${ev.aim.icon} ${esc(ev.aim.label)}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} ${esc(sim.fighters[ev.receiver].name)}: ${esc(ev.stance.label)}</span>` : ''}${cr ? `<span class="crowd-pill">${cr.icon} ${esc(cr.label)}</span>` : ''}`;
+    el.innerHTML = `<span class="tac-pill tac-${t.id}">${t.icon} <b>${esc(t.label)}</b> · ${esc(S.name)}: ${esc(t.reason)}</span>${ev.windup ? `<span class="windup-pill">✋ ${esc(ev.windup.label)}</span>` : ''}${ev.range && ev.range.id !== 'clean' ? `<span class="range-pill">📏 ${esc(ev.range.label)}</span>` : ''}${ev.traj ? `<span class="traj-pill">Trayectoria ${ev.traj.icon} ${esc(ev.traj.label)}</span>` : ''}${ev.armStyle ? `<span class="arm-pill">${ev.armStyle.icon} ${esc(ev.armStyle.label)}</span>` : ''}${ev.contact ? `<span class="contact-pill contact-${ev.contact.id}">${ev.contact.icon} ${esc(ev.contact.label)}</span>` : ''}${ev.eyePoke ? `<span class="eyepoke-pill">👁️ Dedo en el ojo</span>` : ''}${ev.weakSideInfo ? `<span class="weakside-pill ${ev.weakSideInfo.hitOnWeak ? 'is-hit' : ''}">🎯 ${ev.weakSideInfo.hitOnWeak ? `Al lado débil (${ev.weakSideInfo.status === 'protegido' ? 'protegido' : 'expuesto'})` : `Al lado sano (${ev.weakSideInfo.status === 'contraparte_expuesta' ? 'contraparte expuesta' : 'sin protección extra'})`}</span>` : ''}${ev.matSlip && ev.matSlip.slipped ? `<span class="mat-pill">💧 Resbalón en lona (−${ev.matSlip.speedLossPct} % pot.)</span>` : ''}${ev.patternRead && ev.patternRead.read ? `<span class="read-pill">${ev.patternRead.broken ? '👁️ LECTURA ROTA (varió)' : '👁️ PATRÓN LEÍDO'}</span>` : ''}${ev.strikerAdrenaline ? `<span class="adr-pill">⚡ ADRENALINA (+${ev.strikerAdrenaline.boostPct} % pot.)</span>` : ''}${ev.strikerGroggy ? `<span class="groggy-pill">😵 Groggy (−${ev.strikerGroggy.penPct} % pot.)</span>` : ''}${ev.weakHand ? `<span class="weak-pill">🩹 MANO DÉBIL (${ev.strikerHand} · −22 % pot.)</span>` : ''}${ev.aim ? `<span class="aim-pill">${ev.aim.icon} ${esc(ev.aim.label)}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} ${esc(sim.fighters[ev.receiver].name)}: ${esc(ev.stance.label)}</span>` : ''}${cr ? `<span class="crowd-pill">${cr.icon} ${esc(cr.label)}</span>` : ''}`;
   }
   function narr(t) { $('#narr').innerHTML = t; }
   function pop(worldX, worldY, text, color) {
@@ -532,7 +532,7 @@
     const ck = ev.check;
     $('#report').innerHTML = `<h2>🩺 Informe médico <span>· cachetada ${ev.n}/${ev.totalSlaps}</span></h2>
       <div class="rhead"><div class="t">Receptor: ${esc(R.name)}</div><div class="s">Golpeó ${esc(S.name)} · ronda ${ev.round} · ${ev.loc} (${ev.side}) · ${ev.windup ? `✋ ${esc(ev.windup.label)} · ` : ''}prep. ${ev.setup} s${ev.tactic ? ` · <span class="tac-inline tac-${ev.tactic.id}">${ev.tactic.icon} ${esc(ev.tactic.label)}</span>` : ''}${ev.strikerAdrenaline ? ` · <span class="adr-pill">⚡ ADRENALINA (+${ev.strikerAdrenaline.boostPct} %)</span>` : ''}</div>
-        ${ev.aim || ev.stance || (ev.range && ev.range.id !== 'clean') ? `<div class="s aim-line">${ev.aim ? `<span class="aim-pill">${ev.aim.icon} Puntería: <b>${esc(ev.aim.label)}</b> (${esc(ev.aim.desc)})</span>` : ''}${ev.range && ev.range.id !== 'clean' ? `<span class="range-pill">📏 ${esc(ev.range.label)}</span>` : ''}${ev.traj ? `<span class="traj-pill">Trayectoria ${ev.traj.icon} <b>${esc(ev.traj.label)}</b> (${esc(ev.traj.desc)})</span>` : ''}${ev.armStyle ? `<span class="arm-pill">${ev.armStyle.icon} Mecánica: <b>${esc(ev.armStyle.label)}</b> (${esc(ev.armStyle.desc)})</span>` : ''}${ev.matSlip && ev.matSlip.slipped ? `<span class="mat-pill">💧 Lona resbaladiza (${ev.matSlip.wet} %${ev.matSlip.hadBlood ? ', sangre/sudor' : ''}): perdió apoyo (−${ev.matSlip.speedLossPct} % pot., +riesgo Stepping)</span>` : ''}${ev.patternRead && ev.patternRead.read ? `<span class="read-pill">${ev.patternRead.broken ? '👁️ Lectura rota: el golpeador varió su patrón' : `👁️ PATRÓN LEÍDO: ${esc(R.name)} anticipó el golpe y mejoró su preparación (−flinching)`}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} Postura de ${esc(R.name)}: <b>${esc(ev.stance.label)}</b> (${esc(ev.stance.desc)})</span>` : ''}</div>` : ''}</div>
+        ${ev.aim || ev.stance || (ev.range && ev.range.id !== 'clean') ? `<div class="s aim-line">${ev.aim ? `<span class="aim-pill">${ev.aim.icon} Puntería: <b>${esc(ev.aim.label)}</b> (${esc(ev.aim.desc)})</span>` : ''}${ev.range && ev.range.id !== 'clean' ? `<span class="range-pill">📏 ${esc(ev.range.label)}</span>` : ''}${ev.traj ? `<span class="traj-pill">Trayectoria ${ev.traj.icon} <b>${esc(ev.traj.label)}</b> (${esc(ev.traj.desc)})</span>` : ''}${ev.armStyle ? `<span class="arm-pill">${ev.armStyle.icon} Mecánica: <b>${esc(ev.armStyle.label)}</b> (${esc(ev.armStyle.desc)})</span>` : ''}${ev.contact ? `<span class="contact-pill contact-${ev.contact.id}">${ev.contact.icon} Superficie: <b>${esc(ev.contact.label)}</b> (${esc(ev.contact.desc)})</span>` : ''}${ev.eyePoke ? `<span class="eyepoke-pill">👁️ Falta ocular: dedo en el ojo</span>` : ''}${ev.weakSideInfo ? `<span class="weakside-pill ${ev.weakSideInfo.hitOnWeak ? 'is-hit' : ''}">🎯 Lado débil (${esc(ev.weakSideInfo.weakLabel)}): <b>${ev.weakSideInfo.hitOnWeak ? (ev.weakSideInfo.status === 'protegido' ? 'impacto en lado débil protegido' : 'impacto directo en lado débil') : (ev.weakSideInfo.status === 'contraparte_expuesta' ? 'impacto en lado sano dejado expuesto' : 'impacto en lado sano')}</b></span>` : ''}${ev.matSlip && ev.matSlip.slipped ? `<span class="mat-pill">💧 Lona resbaladiza (${ev.matSlip.wet} %${ev.matSlip.hadBlood ? ', sangre/sudor' : ''}): perdió apoyo (−${ev.matSlip.speedLossPct} % pot., +riesgo Stepping)</span>` : ''}${ev.patternRead && ev.patternRead.read ? `<span class="read-pill">${ev.patternRead.broken ? '👁️ Lectura rota: el golpeador varió su patrón' : `👁️ PATRÓN LEÍDO: ${esc(R.name)} anticipó el golpe y mejoró su preparación (−flinching)`}</span>` : ''}${ev.stance ? `<span class="stance-pill">${ev.stance.icon} Postura de ${esc(R.name)}: <b>${esc(ev.stance.label)}</b> (${esc(ev.stance.desc)})</span>` : ''}</div>` : ''}</div>
       ${VIS ? `<div class="sec"><h3>🎯 Mapa de impacto</h3>${VIS.impactMapSVG(VIS.zonesFromSlap(ev), { compact: true, title: 'Mapa de impacto de la cachetada' })}</div>` : ''}
       <div class="sec" style="margin-top:4px"><div class="blabel"><span>Riesgo de conmoción</span><b class="lv${lvl(r.concRisk, [20, 45, 70])}">${fmt(r.concRisk)} %</b></div>
         <div class="gauge"><i style="left:calc(${clamp(r.concRisk, 0, 100)}% - 2px)"></i></div></div>
@@ -560,6 +560,9 @@
         <div>🦴 Integridad de mandíbula</div><div class="lv${r.chinIntegrity < 40 ? 3 : r.chinIntegrity < 65 ? 2 : 0}">${r.chinBefore != null ? r.chinBefore + ' % → ' : ''}${r.chinIntegrity != null ? r.chinIntegrity + ' %' : '100 %'}${r.chinIntegrity < 40 ? ' · ⚠ umbral KO reducido' : r.chinIntegrity < 65 ? ' · debilitada' : ''}</div>
         <div>👁 Inflamación ocular</div><div class="lv${Math.max(r.eyeSwellingL || 0, r.eyeSwellingR || 0) >= 85 ? 3 : Math.max(r.eyeSwellingL || 0, r.eyeSwellingR || 0) >= 55 ? 2 : 0}">Izq. ${r.eyeSwellingL || 0} % · Der. ${r.eyeSwellingR || 0} %${Math.max(r.eyeSwellingL || 0, r.eyeSwellingR || 0) >= 85 ? ' · ⚠ ojo cerrado' : Math.max(r.eyeSwellingL || 0, r.eyeSwellingR || 0) >= 55 ? ' · visión reducida' : ''}</div>
         <div>Mandíbula / ATM</div><div class="lv${r.tmj}">${['Sin afectación', 'Sobrecarga leve', 'Subluxación / dolor', 'Sospecha de fractura (' + fmt(r.fractRisk, 1) + ' %)'][r.tmj]}</div>
+        <div>🦴 Fractura facial</div><div class="lv${r.fractureType ? (r.fractureType === 'dental' ? 2 : 3) : 0}">${r.fractureType ? `⚠ ${esc(r.fractureLabel)} (lado ${esc(ev.side)} · ${r.fractureObj && r.fractureObj.days ? r.fractureObj.days + ' d baja' : ''})` : 'Sin fractura detectada'}</div>
+        ${ev.contact ? `<div>✋ Superficie de contacto</div><div class="lv${ev.eyePoke ? 3 : ev.contact.id === 'cupped' ? 2 : ev.contact.id === 'fingers' ? 1 : 0}">${ev.contact.icon} ${esc(ev.contact.label)} (transmisión ${Math.round(ev.contact.transF * 100)} %)${ev.eyePoke ? ' · ⚠ falta: dedo en el ojo' : ''}</div>` : ''}
+        ${(r.secondImpact && ckDone) ? `<div>🚨 Alerta neurológica</div><div class="lv3">SÍNDROME DE SEGUNDO IMPACTO (encéfalo sin recuperar · emergencia médica)</div>` : ''}
         <div>Riesgo dental</div><div class="lv${lvl(r.dentalRisk, [15, 35, 60])}">${fmt(r.dentalRisk)} %</div>
         <div>Dientes</div><div class="lv${r.dental ? 2 : 0}">${['Sin daño', 'Posible astillado', 'Posible luxación / pérdida'][r.dental]}</div>
         <div>🦷 Protector bucal</div><div class="lv${r.mgDisplaced ? 2 : 0}">${r.mouthguard === 'custom' ? 'A medida' : 'Estándar'}${r.mgDisplaced ? (r.mgPauseSec ? ` · ⚠ DESPLAZADO (árbitro recoloca: +${r.mgPauseSec} s)` : ' · ⚠ PROTECTOR DESPLAZADO (peor absorción)') : ' · firme'}</div>
@@ -662,7 +665,27 @@
     save(); renderForms(); renderLibrary();
     const rounds = parseInt($('#opt-rounds').value, 10) === 5 ? 5 : 3;
     const seedV = $('#opt-seed').value.trim();
-    const init = links.map((id) => { const c = id && CAR.get(id); return c ? { damage: c.damage } : null; });
+    // v6.2: Test cognitivo previo tipo SCAT antes del combate individual
+    const scats = links.map((id) => { const c = id && CAR.get(id); return c && CAR.runScatTest ? CAR.runScatTest(c) : null; });
+    for (let i = 0; i < 2; i++) {
+      if (scats[i] && !scats[i].passed) {
+        flashMsg(`🧠 RETIRADA MÉDICA (Test SCAT): ${data[i].name} no supera la evaluación cognitiva previa (${scats[i].score}/${scats[i].base} · ${scats[i].reason}). No está apto para pelear.`, true);
+        return;
+      }
+    }
+    const init = links.map((id, i) => {
+      const c = id && CAR.get(id);
+      if (!c) return null;
+      return {
+        damage: c.damage,
+        koFear: CAR.koFear ? CAR.koFear(c) : 0,
+        careerConcLoad: CAR.concussionLoad ? CAR.concussionLoad(c) : 0,
+        train: c.train ? Object.assign({}, c.train) : null,
+        activeFractures: CAR.activeFracturesOf ? CAR.activeFracturesOf(c) : [],
+        weakSide: CAR.weakSideStatus ? CAR.weakSideStatus(c) : null,
+        scat: scats[i]
+      };
+    });
     const fightOpt = { a: data[0], b: data[1], rounds, seed: seedV === '' ? undefined : (isNaN(+seedV) ? seedV : +seedV), init, ctx: { mode: 'single', links: links.slice() } };
     const foChk = $('#opt-faceoff');
     if (foChk && foChk.checked && BC) {
@@ -1435,12 +1458,14 @@
         <div class="st ${sd ? 'lv3' : 'lv0'}">${sd ? `⛔ Baja médica: ${sd} ${sd === 1 ? 'día' : 'días'} (hasta ${CAR.fmtDate(CAR.suspendedUntilTs(c))})` : `✅ Apt${ao(d)} para combatir`}</div>
         ${withCareer ? `<div class="blabel" style="margin-top:8px"><span>Daño actual (se recupera en tiempo real)</span><b>${fmt(c.damage)} %</b></div><div class="mini"><i style="width:${clamp(c.damage, 0, 100)}%;background:${colFor(c.damage)}"></i></div>
         <div class="blabel" style="margin-top:6px"><span>Riesgo de lesión cerebral a largo plazo</span><b class="lv${rlv}">${fmt(br)} % · ${rl}</b></div><div class="mini"><i style="width:${br}%;background:${colFor(br)}"></i></div>
-        <div class="muted" style="font-size:.75rem;margin-top:4px">${c.conc} episodios de conmoción · ${c.locs} pérdidas de conciencia · ${c.fightsN} combates${CAR.koFear && CAR.koFear(c) > 0 ? ` · 😨 Secuela KO ${CAR.koFear(c)} %` : ''}</div>` : ''}
+        <div class="muted" style="font-size:.75rem;margin-top:4px">${c.conc} episodios de conmoción · ${c.locs} pérdidas de conciencia · ${c.fightsN} combates · 🧠 SCAT base ${c.scatBase || 93}${CAR.koFear && CAR.koFear(c) > 0 ? ` · 😨 Secuela KO ${CAR.koFear(c)} %` : ''}${c.sisCount > 0 ? ` · <b class="lv3">🚨 Síndrome 2.º impacto (${c.sisCount}×)</b>` : ''}</div>
+        ${(() => { const ws = CAR.weakSideStatus ? CAR.weakSideStatus(c) : null; const af = CAR.activeFracturesOf ? CAR.activeFracturesOf(c) : []; const tr = c.train || {}; const trTxt = ['neck', 'tech', 'power', 'chin', 'cardio'].filter((k) => Math.abs(tr[k] || 0) >= 0.05).map((k) => `${({ neck: '🧣', tech: '🎯', power: '💥', chin: '🪨', cardio: '🫁' })[k]}${(tr[k] > 0 ? '+' : '') + Number(tr[k]).toFixed(1)}`).join(' '); const lastC = Array.isArray(c.campHistory) && c.campHistory[0] ? c.campHistory[0] : null; return `<div class="v62-car-meta">${ws ? `<span class="weakside-tag">🎯 Lado débil: <b>${ws.short}</b> (${ws.daysLeft} d)</span>` : ''}${af.map((x) => `<span class="frac-tag">🦴 ${esc(x.short || x.label)} (${x.daysLeft} d)</span>`).join('')}${trTxt ? `<span class="camp-tag">🏋️ ${trTxt}</span>` : ''}${lastC ? `<div class="muted" style="font-size:.73rem;margin-top:3px">🏋️ Último campamento (${esc(lastC.dateStr || '')}): ${esc(lastC.summary)}</div>` : ''}</div>`; })()}` : ''}
         <div class="acts">
           <button class="btn small" data-a="red" type="button" ${sd && withCareer ? 'disabled title="Suspendido"' : ''}>🔴 A esquina roja</button>
           <button class="btn small" data-a="blue" type="button" ${sd && withCareer ? 'disabled title="Suspendido"' : ''}>🔵 A esquina azul</button>
           <button class="btn small ghost" data-a="del" type="button">${delArm === c.id ? '⚠ Pulsa otra vez para borrar' : '🗑 Eliminar'}</button></div>
         ${withCareer ? `<details><summary>Historial médico (${c.history.length})</summary>${c.history.length ? `<ul class="hist">${c.history.map((h) => `<li><b>Día ${h.day}</b> · ${esc(h.res)} vs ${esc(h.opp)} (${esc(h.method)})${h.ctx ? ' · ' + esc(h.ctx) : ''}<br><span class="muted">Daño ${h.dmg} % · suspensión ${h.susp} días${h.inj.length ? ' · ' + esc(h.inj.join(', ')) : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Sin combates todavía.</p>'}</details>` : ''}
+        ${withCareer ? `<details><summary>🏋️ Historial de campamentos (${(c.campHistory || []).length})</summary>${(c.campHistory && c.campHistory.length) ? `<ul class="hist">${c.campHistory.slice(0, 8).map((h) => `<li><b>${esc(h.dateStr || '')}</b> · ${esc(h.reason || 'Campamento')}<br><span class="muted">${esc(h.summary || '')}</span></li>`).join('')}</ul>` : '<p class="muted">Sin campamentos completados todavía.</p>'}</details>` : ''}
       </div>`;
   }
   function bindCardActions(scope) {
@@ -1798,6 +1823,18 @@
     const o = { id: String(c.id).slice(0, 40), data: norm(c.data), history: Array.isArray(c.history) ? c.history.filter((h) => h && typeof h === 'object').slice(0, 50).map((h) => Object.assign({}, h, { inj: Array.isArray(h.inj) ? h.inj : [] })) : [] };
     NUM_FIELDS.forEach((k) => { o[k] = isFinite(+c[k]) ? +c[k] : 0; });
     if (typeof c.protected === 'boolean') o.protected = c.protected;
+    if (c.train && typeof c.train === 'object') o.train = Object.assign({ neck: 0, tech: 0, power: 0, chin: 0, cardio: 0 }, c.train);
+    if (Array.isArray(c.campHistory)) o.campHistory = c.campHistory.slice(0, 20);
+    if (isFinite(+c.lastCampTs)) o.lastCampTs = +c.lastCampTs;
+    if (isFinite(+c.lastFightTs)) o.lastFightTs = +c.lastFightTs;
+    if (isFinite(+c.lastConcTs)) o.lastConcTs = +c.lastConcTs;
+    if (isFinite(+c.scatBase)) o.scatBase = +c.scatBase;
+    if (isFinite(+c.sisCount)) o.sisCount = +c.sisCount;
+    if (isFinite(+c.sisDate)) o.sisDate = +c.sisDate;
+    if (typeof c.sisDateStr === 'string') o.sisDateStr = c.sisDateStr;
+    if (Array.isArray(c.activeFractures)) o.activeFractures = c.activeFractures.slice(0, 12);
+    if (Array.isArray(c.fractureHistory)) o.fractureHistory = c.fractureHistory.slice(0, 30);
+    if (c.weakSide && typeof c.weakSide === 'object') o.weakSide = cp(c.weakSide);
     return o;
   }
   function cleanFight(f) { return f && typeof f === 'object' && typeof f.id === 'string' ? f : null; }
@@ -2153,6 +2190,13 @@
         }
         T.beltApplied = true; refreshRecordsFromState(); dirty = true;
       }
+    }
+    if (!T.campsApplied && CAR.runAllCamps) {
+      const done = CAR.runAllCamps(`Post-${T.editionName || 'torneo'}`);
+      T.campsApplied = true;
+      T.nightLog = T.nightLog || [];
+      if (done && done.length) T.nightLog.push({ ts: Date.now(), text: `🏋️ Campamentos entre torneos completados para ${done.length} perfiles (enfoque automático en el punto más débil).` });
+      dirty = true;
     }
     if (dirty) saveT();
   }
@@ -2987,6 +3031,10 @@
     const car = ent && ent.careerId ? CAR.get(ent.careerId) : null;
     if (car && CAR.koFear) o.koFear = CAR.koFear(car);
     if (car && CAR.concussionLoad && o.careerConcLoad == null) o.careerConcLoad = CAR.concussionLoad(car);
+    if (car && car.train) o.train = Object.assign({}, car.train);
+    if (car && CAR.activeFracturesOf) o.activeFractures = CAR.activeFracturesOf(car);
+    if (car && CAR.weakSideStatus) o.weakSide = CAR.weakSideStatus(car);
+    if (ent && ent._scat) o.scat = ent._scat;
     return o;
   }
   function markNightCarry(carry) { const o = cp(carry || {}); o.night = true; return o; }
@@ -3004,7 +3052,14 @@
     if ((c.cutSev || 0) >= 80) reasons.push(`corte grave sin cerrar (${Math.round(c.cutSev)} %)`);
     if ((c.damage || 0) >= 80) reasons.push(`daño acumulado ${Math.round(c.damage)} %`);
     if (c.neck != null && c.neck < 22) reasons.push(`cuello al límite (${Math.round(c.neck)} %)`);
-    return { ok: reasons.length === 0, reasons };
+    // v6.2: Test cognitivo previo tipo SCAT integrado en la revisión médica pre-combate
+    let scat = null;
+    if (CAR.runScatTest) {
+      scat = CAR.runScatTest(car, { carry: c });
+      ent._scat = scat;
+      if (!scat.passed) reasons.push(`test SCAT fallado (${scat.score}/${scat.base} · ${scat.reason})`);
+    }
+    return { ok: reasons.length === 0, reasons, scat };
   }
   function allTourneyMatches(t) {
     if (!t) return [];
@@ -3055,7 +3110,10 @@
       const k = side === 0 ? m.a : m.b;
       const ent = T.entrants[k]; if (!ent || ent.withdrawn) return;
       const chk = medicalPrecheck(ent);
-      if (chk.ok) return;
+      if (chk.ok) {
+        if (chk.scat && chk.scat.borderline) notes.push(`🧠 Revisión SCAT previa: ${ent.name} apto justo (${chk.scat.score}/${chk.scat.base} · riesgo de 2.º impacto).`);
+        return;
+      }
       ent.withdrawn = true;
       const res = findReserve(T);
       if (res) {
@@ -3121,7 +3179,10 @@
     const ids = [m.a, m.b], wIdx = ev.result.winner === 1 ? 1 : 0;
     const label = `Torneo · ${(T.format === 'double' || T.format === 'league') ? (m.label || r) : roundName(r)}`;
     ids.forEach((k, i) => {
-      T.entrants[k].carry = markNightCarry(ev.summary[i].carry);
+      const prevConcN = (T.entrants[k].carry && T.entrants[k].carry.concNight) || 0;
+      const nc = markNightCarry(ev.summary[i].carry);
+      nc.concNight = prevConcN + ((ev.summary[i].inj && ev.summary[i].inj.concEvents) || 0);
+      T.entrants[k].carry = nc;
       const cid = T.entrants[k].careerId; if (cid && CAR.get(cid)) CAR.applyFight(cid, ev.summary[i], ev.result, i, T.entrants[ids[1 - i]].name, label);
     });
     if (T.format === 'league' && TRN) {

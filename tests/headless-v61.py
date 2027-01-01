@@ -37,11 +37,11 @@ def main():
                 assert inner <= 0, f'dialog overflow: {inner}'
 
         page.goto(url, wait_until='networkidle'); ready()
-        assert page.locator('.ver').first.inner_text().strip() == 'v6.1.1'
+        assert page.locator('.ver').first.inner_text().strip() == 'v6.2'
         sw = page.evaluate("() => fetch('sw.js').then(r => r.text())")
-        assert 'power-slap-sim-v6.1' in sw and '?v=6.1.1' in sw
+        assert 'power-slap-sim-v6.2' in sw and '?v=6.2' in sw
         html = page.evaluate("() => fetch('index.html').then(r => r.text())")
-        assert '?v=6.1.1' in html and '6.0.1' not in html
+        assert '?v=6.2' in html and '6.0.1' not in html
 
         page.evaluate("""async () => {
           const C=PCareer;
@@ -57,7 +57,7 @@ def main():
             page.evaluate("""async ([fmt,start,count,division]) => {
               const C=PCareer, P=window.__psim;
               C.clearMedSusp();
-              C.list().forEach(c=>{c.damage=0;c.delayedConc=null;c.suspendedUntilTs=0;});
+              C.list().forEach(c=>{c.damage=0;c.delayedConc=null;c.suspendedUntilTs=0;c.lastConcTs=0;c.conc=0;});
               const names=Array.from({length:count},(_,i)=>`Luchador ${start+i+1}`);
               const list=names.map(n=>{const c=C.list().find(x=>x.data.name===n);return {name:n,data:PSim.normalize(c.data),careerId:c.id};});
               P.createTourneyFrom(list,'list',`Prueba ${fmt}`,fmt);
@@ -258,7 +258,7 @@ def main():
         league = [mm for j in t1['jornadas'] for mm in j]
         mine = [mm for mm in league if nk in (mm['a'], mm['b'])]
         opponents = [mm['b'] if mm['a'] == nk else mm['a'] for mm in mine]
-        assert sorted(opponents) == list(range(5)), opponents
+        assert sorted(opponents) == list(range(len(t0['entrants']))), opponents
         byid = {mm['id']: mm for mm in league}
         for mid, mm in old_matches.items():
             assert byid[mid] == mm
@@ -357,6 +357,8 @@ def main():
                     page.click('#t-simr')
                 filled = 0
                 for name in [f'Luchador {i}' for i in range(12, 19)]:
+                    if name in {e['name'] for e in tour()['entrants']}:
+                        continue
                     slots = page.evaluate("() => window.__psim.lateFreeSlots()")
                     if not slots or tour()['champion'] is not None:
                         break
