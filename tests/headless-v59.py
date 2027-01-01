@@ -96,8 +96,8 @@ try:
     page = ctx.new_page(); attach(page)
     page.goto(URL, wait_until='networkidle')
     page.wait_for_function("window.__psim && window.__psim.ready")
-    assert page.locator('.ver').first.inner_text().strip() == 'v6.2'
-    assert 'power-slap-sim-v6.2' in page.evaluate("() => fetch('sw.js').then(r => r.text())")
+    assert page.locator('.ver').first.inner_text().strip() == 'v6.2.1'
+    assert 'power-slap-sim-v6.2.1' in page.evaluate("() => fetch('sw.js').then(r => r.text())")
     page.click('#tabs-top [data-view="setup"]')
     page.click('#btn-bulk')
     page.wait_for_selector('#bulk-text')

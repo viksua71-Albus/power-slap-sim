@@ -325,12 +325,14 @@
     const pOrbital = (loc.id === 'mejilla') ? clamp(0.006 + 0.024 * fForce * (trajId === 'ascending' ? 1.5 : trajId === 'horizontal' ? 1.15 : 0.7) * weakMult, 0, 0.10) : (loc.id === 'oido' ? 0.003 * fForce : 0);
     const pMandib = (loc.id === 'mandibula') ? clamp(0.008 + 0.034 * Math.pow(Math.max(0, jawLoad - 0.65), 1.4) * (trajId === 'ascending' ? 1.4 : trajId === 'horizontal' ? 1.1 : 0.8), 0, 0.13) : (loc.id === 'mejilla' ? 0.003 * fForce : 0);
     const pDentalFr = dental >= 2 ? clamp(0.45 + (loc.id === 'boca' ? 0.25 : 0) + (mgWasDisplaced ? 0.2 : 0), 0, 0.85) : 0;
-    const fractRisk = clamp((pNasal + pOrbital + pMandib + pDentalFr * 0.15) * 100, 0, 65);
+    // v6.2.1: calibración del riesgo de fractura (~0,6–1 % de las cachetadas en total)
+    const qNasal = pNasal * 0.22, qDentalFr = pDentalFr * 0.17, qMandib = pMandib * 0.105, qOrbital = pOrbital * 0.055;
+    const fractRisk = clamp((qNasal + qOrbital + qMandib + (dental >= 2 ? qDentalFr : 0)) * 100, 0, 65);
     let fractureObj = null;
-    if (rng.chance(pMandib)) fractureObj = { type: 'mandibular', label: 'Fractura de mandíbula', short: 'Mandíbula', side, days: 75, sequela: 'reduce mordida firme y resistencia de mandíbula' };
-    else if (rng.chance(pOrbital)) fractureObj = { type: 'orbital', label: 'Fractura de suelo de órbita', short: 'Suelo de órbita', side, days: 55, sequela: 'reduce visión periférica y lectura de patrón' };
-    else if (rng.chance(pNasal)) fractureObj = { type: 'nasal', label: 'Fractura nasal', short: 'Nasal', side, days: 28, sequela: 'hemorragia nasal y sensibilidad facial' };
-    else if (pDentalFr > 0 && rng.chance(pDentalFr)) fractureObj = { type: 'dental', label: 'Fractura dental', short: 'Dental', side, days: 14, sequela: 'sensibilidad dental al morder el protector' };
+    if (rng.chance(qMandib)) fractureObj = { type: 'mandibular', label: 'Fractura de mandíbula', short: 'Mandíbula', side, days: 75, sequela: 'reduce mordida firme y resistencia de mandíbula' };
+    else if (rng.chance(qOrbital)) fractureObj = { type: 'orbital', label: 'Fractura de suelo de órbita', short: 'Suelo de órbita', side, days: 55, sequela: 'reduce visión periférica y lectura de patrón' };
+    else if (rng.chance(qNasal)) fractureObj = { type: 'nasal', label: 'Fractura nasal', short: 'Nasal', side, days: 28, sequela: 'hemorragia nasal y sensibilidad facial' };
+    else if (qDentalFr > 0 && rng.chance(qDentalFr)) fractureObj = { type: 'dental', label: 'Fractura dental', short: 'Dental', side, days: 14, sequela: 'sensibilidad dental al morder el protector' };
     const fracture = !!fractureObj;
     const tmj = (fractureObj && fractureObj.type === 'mandibular') ? 3 : rng.chance(tmjRisk / 100) ? (rng.chance(0.3) ? 2 : 1) : 0;
     const mgDispProb = (ph.F >= 2900 || loc.id === 'mandibula' || loc.id === 'boca') ? clamp(((ph.F - 2400) / 5200) * (R.mouthguard === 'custom' ? 0.45 : 0.85) * (loc.id === 'mandibula' || loc.id === 'boca' ? 1.35 : 0.8), 0.04, 0.52) : 0;
@@ -369,8 +371,9 @@
     if (eyePokeInj) { R.eyePokeInj++; R.inj.eyePoke = (R.inj.eyePoke || 0) + 1; }
     // v6.2: Síndrome de segundo impacto (muy raro pero gravísimo si pelea con cerebro sin recuperar)
     const sisEligible = !!(R.scatBorderline || (R.inj.concEvents >= 1 && R.careerConcLoad >= 50));
-    const sisProb = R.scatBorderline ? (ph.aLin >= 16 || ceff >= 0.40 ? clamp(0.032 + Math.max(0, ceff - 0.40) * 0.045, 0.03, 0.09) : 0)
-      : (sisEligible && (ph.aLin >= 24 || ceff >= 0.65) ? 0.006 : 0);
+    // v6.2.1: ~0,5–1 % de los combates con SCAT justo
+    const sisProb = R.scatBorderline ? (ph.aLin >= 16 || ceff >= 0.40 ? 0.075 * clamp(0.032 + Math.max(0, ceff - 0.40) * 0.045, 0.03, 0.09) : 0)
+      : (sisEligible && (ph.aLin >= 24 || ceff >= 0.65) ? 0.00002 : 0);
     const secondImpact = !!(sisProb > 0 && rng.chance(sisProb));
     if (secondImpact) { R.secondImpact = true; R.inj.secondImpact = true; }
     // Daño acumulado
@@ -1015,7 +1018,7 @@
         S.contactCount[contact.id]++;
         let eyePoke = false;
         if (contact.id === 'fingers' && (loc.id === 'mejilla' || loc.id === 'oido' || rng.chance(0.35))) {
-          const pokeP = clamp(0.24 + (range.id === 'short' ? 0.14 : 0) + (5 - S.f.exp) * 0.02, 0.15, 0.48);
+          const pokeP = 0.27 * clamp(0.24 + (range.id === 'short' ? 0.14 : 0) + (5 - S.f.exp) * 0.02, 0.15, 0.48); // v6.2.1: ~0,5–1 % de las cachetadas
           if (rng.chance(pokeP)) {
             eyePoke = true;
             S.eyePokes++;

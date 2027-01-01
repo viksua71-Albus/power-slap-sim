@@ -37,11 +37,11 @@ def main():
                 assert inner <= 0, f'dialog overflow: {inner}'
 
         page.goto(url, wait_until='networkidle'); ready()
-        assert page.locator('.ver').first.inner_text().strip() == 'v6.2'
+        assert page.locator('.ver').first.inner_text().strip() == 'v6.2.1'
         sw = page.evaluate("() => fetch('sw.js').then(r => r.text())")
-        assert 'power-slap-sim-v6.2' in sw and '?v=6.2' in sw
+        assert 'power-slap-sim-v6.2.1' in sw and '?v=6.2.1' in sw
         html = page.evaluate("() => fetch('index.html').then(r => r.text())")
-        assert '?v=6.2' in html and '6.0.1' not in html
+        assert '?v=6.2.1' in html and '6.0.1' not in html
 
         page.evaluate("""async () => {
           const C=PCareer;

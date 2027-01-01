@@ -38,6 +38,7 @@
     if (r.eardrum) z[L ? 'earL' : 'earR'] = Math.max(z[L ? 'earL' : 'earR'], 92);
     else if (r.tinnitus) z[L ? 'earL' : 'earR'] = Math.max(z[L ? 'earL' : 'earR'], 42);
     if (r.cerv > 0) z.neck = Math.max(z.neck, [0, 26, 58, 92][r.cerv]);
+    if (r.fractureType) z._fractures = [{ type: r.fractureType, label: r.fractureLabel, side: (r.side || ev.side) === 'derecha' ? 'R' : 'L' }];
     return z;
   }
 
@@ -47,6 +48,12 @@
     const counts = { cheekL: 0, cheekR: 0, jawL: 0, jawR: 0, mouth: 0, earL: 0, earR: 0, neck: 0 };
     sim.events.filter((e) => e.type === 'slap' && e.receiver === fighterIdx).forEach((ev) => {
       const s = zonesFromSlap(ev);
+      if (s._fractures) {
+        z._fractures = z._fractures || [];
+        s._fractures.forEach((fr) => {
+          if (!z._fractures.some((x) => x.type === fr.type && x.side === fr.side)) z._fractures.push(fr);
+        });
+      }
       Object.keys(z).forEach((k) => { if (s[k] > 0) { counts[k]++; z[k] = Math.min(100, Math.max(z[k], s[k]) + (counts[k] > 1 ? 8 : 0)); } });
     });
     return { z, counts };
@@ -72,11 +79,15 @@
     const sideJaw = Math.max(z.jawL || 0, z.jawR || 0);
     const active = Object.keys(Z_LABELS).filter((k) => (z[k] || 0) > 0).sort((a, b) => z[b] - z[a]);
     const frs = Array.isArray(z._fractures) ? z._fractures : [];
-    const frSvg = [
-      (z.nose || 0) > 0 ? `<path d="M80,68 L74,88 L86,88 Z" fill="#ff3b4a" fill-opacity="0.62" stroke="#ffd166" stroke-width="1.6"/>` : '',
-      (z.orbitL || 0) > 0 ? `<ellipse cx="63" cy="73" rx="11" ry="6.5" fill="#ff3b4a" fill-opacity="0.55" stroke="#ffd166" stroke-width="1.6"/>` : '',
-      (z.orbitR || 0) > 0 ? `<ellipse cx="97" cy="73" rx="11" ry="6.5" fill="#ff3b4a" fill-opacity="0.55" stroke="#ffd166" stroke-width="1.6"/>` : ''
-    ].join('');
+    const frSvg = frs.map((fr) => {
+      const left = fr.side !== 'R';
+      let pos;
+      if (fr.type === 'nasal') pos = [82, 77, 5.5];
+      else if (fr.type === 'orbital') pos = [left ? 97 : 67, 72, 6.5];
+      else if (fr.type === 'mandibular') pos = [left ? 103 : 61, 108, 6.5];
+      else pos = [82, 100, 5.5];
+      return `<g class="imap-fracture" data-fracture="${esc(fr.type)}"><title>${esc(fr.label || fr.type)}</title><circle cx="${pos[0]}" cy="${pos[1]}" r="${pos[2]}" fill="#ff3b4a" stroke="#fff" stroke-width="1.5"/><path d="M${pos[0]-2},${pos[1]-2} L${pos[0]+2},${pos[1]+2} M${pos[0]+2},${pos[1]-2} L${pos[0]-2},${pos[1]+2}" stroke="#fff" stroke-width="1.2"/></g>`;
+    }).join('');
 
     const svg = `<svg class="imap-svg" data-cheek-l="${Math.round(z.cheekL || 0)}" data-cheek-r="${Math.round(z.cheekR || 0)}" viewBox="0 0 320 178" width="${w}" height="${h}" role="img" aria-label="${esc(opts.title || 'Mapa de impacto anatómico')}">
       <rect x="0" y="0" width="320" height="178" rx="10" fill="#0d121c" stroke="rgba(255,255,255,0.08)"/>
@@ -108,6 +119,7 @@
       <ellipse cx="82" cy="100" rx="12" ry="6" fill="${fill('mouth')}" fill-opacity="${op('mouth')}" stroke="${stroke('mouth')}" stroke-width="1.3"/>
       <text x="38" y="102" text-anchor="middle" fill="#6d7a94" font-size="8">D</text>
       <text x="126" y="102" text-anchor="middle" fill="#6d7a94" font-size="8">I</text>
+      ${frSvg}
 
       <!-- ===== PERFIL LATERAL (centro x=236) ===== -->
       <!-- Columna cervical -->
@@ -123,7 +135,6 @@
       <ellipse cx="222" cy="86" rx="12" ry="10" fill="${sideCheek > 0 ? heatCol(sideCheek) : 'rgba(255,255,255,0.03)'}" fill-opacity="${sideCheek > 0 ? (0.38 + 0.52 * sideCheek / 100).toFixed(2) : '0.4'}" stroke="${sideCheek > 0 ? heatCol(sideCheek) : 'rgba(255,255,255,0.12)'}" stroke-width="1.3"/>
       <!-- Mandíbula / ATM perfil -->
       <path d="M212,100 L242,92 L245,108 L218,119 Z" fill="${sideJaw > 0 ? heatCol(sideJaw) : 'rgba(255,255,255,0.03)'}" fill-opacity="${sideJaw > 0 ? (0.38 + 0.52 * sideJaw / 100).toFixed(2) : '0.4'}" stroke="${sideJaw > 0 ? heatCol(sideJaw) : 'rgba(255,255,255,0.12)'}" stroke-width="1.3"/>
-      ${frSvg}
       <!-- Labios perfil -->
       <ellipse cx="206" cy="99" rx="6" ry="5" fill="${fill('mouth')}" fill-opacity="${op('mouth')}" stroke="${stroke('mouth')}" stroke-width="1.3"/>
     </svg>`;

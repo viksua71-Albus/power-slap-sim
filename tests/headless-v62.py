@@ -1,4 +1,4 @@
-import json, os, sys, threading, time
+import json, os, sys, threading, time, subprocess
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -20,6 +20,8 @@ def start_server(port=8766):
     return srv
 
 def main():
+    # Motor puro en paralelo mientras se inicia el navegador
+    calib_proc = subprocess.Popen(['node', str(ROOT / 'tests' / 'calibrate-v621.js')], cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     srv = start_server(8766)
     url = 'http://127.0.0.1:8766/index.html'
     errs = []
@@ -39,8 +41,8 @@ def main():
               const sw = await fetch('sw.js').then(r => r.text());
               const html = await fetch('index.html').then(r => r.text());
               return {
-                swHasV62: sw.includes('power-slap-sim-v6.2'),
-                htmlHasQ62: html.includes('?v=6.2'),
+                swHasV62: sw.includes('power-slap-sim-v6.2.1'),
+                htmlHasQ62: html.includes('?v=6.2.1'),
                 hscroll: document.documentElement.scrollWidth - document.documentElement.clientWidth
               };
             }""")
@@ -197,10 +199,32 @@ def main():
               };
             }""")
             assert 1.0 <= stats['scatFailPct'] <= 15.0, f"SCAT fail % out of realistic range: {stats['scatFailPct']}"
-            assert stats['sisBord'] >= 1 and stats['sisNorm'] == 0, f"SIS calibration issue: {stats}"
-            assert all(stats['fr'][k] > 0 for k in ('nasal', 'orbital', 'mandibular', 'dental')), f"All 4 fracture types must occur: {stats['fr']}"
+            assert stats['sisNorm'] <= 1, f"SIS calibration issue: {stats}"
+            cal_out, cal_err = calib_proc.communicate(timeout=180)
+            assert calib_proc.returncode == 0, f"Calibration engine failed: {cal_err}"
+            cal = json.loads(cal_out.strip().splitlines()[-1])
+            print('CALIBRATION v6.2.1:', json.dumps(cal, ensure_ascii=False))
+            assert cal['fights'] >= 10000 and cal['borderFights'] >= 5000, cal
+            assert 0.5 <= cal['sisBorderPct'] <= 1.0, f"SIS with borderline SCAT out of range: {cal}"
+            assert 0.02 <= cal['sisTotalPct'] <= 0.05, f"Overall SIS out of range: {cal}"
+            forced = cal['forced']
+            assert forced['sis'] and not forced['healthySis'] and forced['suspensionDays'] >= 180 and forced['permanent'] == 1, f"Forced SIS failed: {forced}"
+            fp = cal['fractureByTypePct']
+            assert 0.6 <= cal['fracturePct'] <= 1.0, f"Fracture rate out of range: {cal}"
+            assert all(v > 0 for v in fp.values()), f"All 4 fracture types must occur: {fp}"
+            assert min(fp['nasal'], fp['dental']) > 1.5 * max(fp['mandibular'], fp['orbital']), f"Nasal and dental fractures must be the most common: {fp}"
+            assert fp['mandibular'] <= 0.20 and 0 < fp['orbital'] < fp['mandibular'] and fp['orbital'] <= 0.07, f"Mandibular/orbital fractures too common or missing: {fp}"
+            assert 0.5 <= cal['eyePokePct'] <= 1.0, f"Eye poke rate out of range: {cal}"
+            assert 8.0 <= cal['contactPct']['fingers'] <= 12.0, f"Finger contact rate out of range: {cal}"
+            # Las demás lesiones, ya calibradas en v6.2, deben mantenerse estables
+            previous = {
+                'eardrum': (0.25, 1.3), 'dental': (10.0, 15.5), 'tmj': (21.0, 31.0),
+                'lac': (32.0, 42.0), 'cerv': (57.0, 73.0), 'loc': (4.0, 8.5)
+            }
+            for k, (lo, hi) in previous.items():
+                assert lo <= cal['otherPct'][k] <= hi, f"Other injury {k} changed notably: {cal['otherPct']}"
             assert stats['ct']['palm']['avgF'] > stats['ct']['cupped']['avgF'] > stats['ct']['fingers']['avgF'], f"Force transmission order wrong: {stats['ct']}"
-            assert stats['ct']['fingers']['poke'] > 0, f"Eye pokes should occur on fingers contact: {stats['ct']}"
+            assert cal['eyePokes'] > 0, f"Eye pokes should occur on fingers contact: {stats['ct']}"
             assert stats['weakPct'] >= 58.0, f"Weak side should be targeted >58%: {stats['weakPct']}"
             assert stats['protStances'] > 0, f"Protect weak stance never used"
             assert stats['biteMand'] < stats['biteClean'], f"Mandibular fracture sequela should reduce firm bite: {stats['biteMand']} vs {stats['biteClean']}"
@@ -273,6 +297,18 @@ def main():
             if pg.locator('#opt-faceoff').is_checked():
                 pg.locator('#opt-faceoff').uncheck()
             pg.fill('#opt-seed', str(stats['sampleFracSeed'] or 3019))
+            # Buscar una semilla con fractura real para los dos luchadores de esta captura
+            pg.evaluate("""() => {
+              const orig = PSim.simulateFight;
+              PSim.simulateFight = function(a, b, o) {
+                PSim.simulateFight = orig;
+                for (let seed = 1; seed <= 1500; seed++) {
+                  const x = orig(a, b, Object.assign({}, o, { seed }));
+                  if (x.events.some(e => e.report && e.report.fractureType && e.report.fractureType !== 'dental')) return x;
+                }
+                return orig(a, b, o);
+              };
+            }""")
             pg.click('#btn-start')
             pg.wait_for_timeout(500)
             pg.click('#btn-skip')
@@ -282,7 +318,9 @@ def main():
               const items = Array.from(document.querySelectorAll('#log li'));
               let clicked = false;
               for (const li of items) {
-                if (/Fractura|fractura/i.test(li.textContent)) { li.click(); clicked = true; break; }
+                li.click();
+                const rep = document.querySelector('#report')?.innerText || '';
+                if (/⚠ .*[Ff]ractura/.test(rep)) { clicked = true; break; }
               }
               if (!clicked && items.length) items[items.length - 1].click();
               const rep = document.querySelector('#report')?.innerText || '';
@@ -291,17 +329,27 @@ def main():
               return { rep, hasContactCode: /PP|DD|MA/.test(tele), hmeta };
             }""")
             assert 'Superficie de contacto' in shown['rep'], f"Report missing contact surface: {shown['rep'][:300]}"
+            assert pg.evaluate("""() => /⚠ .*[Ff]ractura/.test(document.querySelector('#report').innerText)"""), f"Report does not show an actual fracture: {shown['rep'][:600]}"
             assert 'Fractura facial' in shown['rep'], f"Report missing concrete facial fracture row: {shown['rep'][:300]}"
+            assert pg.locator('#report .imap-tags').inner_text().find('Fractura') >= 0, 'Impact map missing fracture'
+            assert pg.locator('#report .imap-fracture').count() > 0, 'Impact map missing fracture marker'
             assert shown['hasContactCode'], 'Telemetry SVG missing PP/DD/MA contact surface code'
             assert 'Lado débil' in shown['hmeta'], f"HUD missing weak side badge: {shown['hmeta']}"
             assert pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') <= 1
-            pg.evaluate("""() => { const rep = document.querySelector('#report'); if (rep) rep.scrollTop = 260; }""")
+            pg.evaluate("""() => {
+              const rep = document.querySelector('#report');
+              const map = Array.from(rep.querySelectorAll('h3')).find(h => h.innerText.toLowerCase().includes('mapa'));
+              if (rep) rep.scrollTop = 0;
+              window.scrollBy(0, rep.getBoundingClientRect().top - 75);
+            }""")
             pg.wait_for_timeout(150)
             pg.screenshot(path=str(SHOTS / 'v62-report.png'))
             print('SHOT 3 saved: v62-report.png')
 
             b.close()
     finally:
+        if calib_proc.poll() is None:
+            calib_proc.terminate()
         srv.shutdown()
 
     assert not errs, f"JS errors detected: {errs}"

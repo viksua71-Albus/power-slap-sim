@@ -19,6 +19,9 @@ Repositorio **público** → Settings → Pages → «Deploy from a branch» →
 
 > Aviso: simulación de entretenimiento. Los valores médicos son aproximados y **no son consejo médico**.
 
+## Novedades v6.2.1
+- **Calibración de lesiones:** las fracturas faciales aparecen en ~0,6–1 % de las cachetadas (sobre todo nasal y dental); el síndrome de segundo impacto, en ~0,5–1 % de los combates con SCAT justo y ~0,02–0,05 % del total; la falta por dedo en el ojo, en ~0,5–1 % de las cachetadas.
+
 ## Novedades v6.2
 - **🏋️ Campamento y evolución de carrera:** entre torneos y con el paso real del calendario, cada luchador realiza un campamento centrado en su punto más débil (cuello, técnica, fuerza, mandíbula o cardio) con rendimientos decrecientes, curva de edad (pico 27–32 y declive real posterior), óxido por inactividad (>120 días) y límite a la mandíbula por carga cerebral/secuela de KO. Nunca modifica altura ni peso; Alba y ALBUCHIS evolucionan manteniendo su protección.
 - **🧠 Test cognitivo previo (SCAT) y síndrome de segundo impacto:** cada luchador tiene una base SCAT; antes de cada combate (individual o torneo) se evalúa frente a su base y los fallos causan retirada médica (walkover o reserva en torneo). Pelear tras pasar el SCAT justo expone al rarísimo pero gravísimo síndrome de segundo impacto, con baja prolongada y marca permanente en la ficha.

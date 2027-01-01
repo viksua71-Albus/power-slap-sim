@@ -36,7 +36,7 @@ try:
   pg.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
   pg.on('dialog',lambda d:d.accept())
   pg.goto(f'http://127.0.0.1:{PORT}/');pg.wait_for_timeout(1000)
-  check(pg.locator('.ver').first.inner_text().strip()==('v6.2' if POWER else 'v1.6.2'),'versión')
+  check(pg.locator('.ver').first.inner_text().strip()==('v6.2.1' if POWER else 'v1.6.2'),'versión')
   def parse(t,sex='F'):
    return pg.evaluate("""([t,sex])=>{
     if(window.PBulk){const r=PBulk.parse(t,{defSex:sex});return {rows:r.rows.map(x=>x.data),errors:r.errors,warnings:r.warnings};}
