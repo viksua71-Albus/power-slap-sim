@@ -2796,7 +2796,7 @@
         if (list.length < minN || (tSize !== 'all' && list.length !== tSize)) return;
         tNotice = '';
         const ed = $('#t-edition') ? $('#t-edition').value.trim() : '';
-        createTourneyFrom(list, order, ed, tFmt); renderTourney();
+        createTourneyFrom(list, order, ed, tFmt); if (T) { T.division = tDiv || 'all'; saveT(); } renderTourney();
       });
       renderCountdown(); tickCountdown();
       return;
@@ -2829,8 +2829,9 @@
         <div class="controls" style="margin:0">${next ? `<button class="btn primary" id="t-play" type="button">▶ Jugar siguiente combate: ${esc(ent(next.m.a).name)} vs ${esc(ent(next.m.b).name)}</button>
           <span class="bc-grp"><select id="t-bc-phase" class="bc-sel" aria-label="Fase a retransmitir"><option value="qf" ${defPhase === 'qf' ? 'selected' : ''}>Desde Cuartos</option><option value="sf">Desde Semifinales</option><option value="final">Solo Final</option><option value="all" ${defPhase === 'all' ? 'selected' : ''}>Todos los pendientes</option></select><button class="btn accent" id="t-broadcast" type="button">📺 Retransmitir fase final</button></span>
           <button class="btn" id="t-simr" type="button">⚡ Simular ronda actual</button><button class="btn" id="t-sima" type="button">⚡ Simular torneo entero</button>` : ''}
-        <button class="btn ghost" id="t-abort" type="button">${tAbort ? '⚠ Confirmar: abandonar' : (T.champion != null ? '🆕 Nuevo torneo' : '✖ Abandonar torneo')}</button></div></div>
+        ${T.champion == null ? '<button class="btn accent" id="t-enroll" type="button">➕ Inscribir competidor</button>' : ''}<button class="btn ghost" id="t-abort" type="button">${tAbort ? '⚠ Confirmar: abandonar' : (T.champion != null ? '🆕 Nuevo torneo' : '✖ Abandonar torneo')}</button></div></div>
         <div class="t-prog"><div class="t-prog-txt" id="t-prog-txt">Combates: ${done} / ${totM} · ${isLg ? '🏅 Liga + Playoffs Top 4 · ' : isDbl ? '🏆 Doble eliminación · ' : ''}${T.champion != null ? 'Torneo terminado' : 'Fase actual: ' + ((isDbl || isLg) && next ? next.m.label : roundName(cr))}${!isDbl && !isLg && byes ? ` · ${byes} pase${byes === 1 ? '' : 's'} directo${byes === 1 ? '' : 's'} a ${roundName(1)}` : ''}</div><div class="mini"><i style="width:${pct}%;background:var(--accent)"></i></div></div>
+        ${T.division && T.division !== 'all' && SIM.DIVISIONS ? `<div class="muted" id="t-division" style="font-size:.8rem;margin-top:6px">🏷 División: ${esc((SIM.DIVISIONS.find((d) => d.id === T.division) || { label: T.division }).label)}</div>` : ''}${T.lateEntries && T.lateEntries.length ? `<div class="late-log" id="t-late-log">${T.lateEntries.map((x) => `<div>${esc(x.text)}</div>`).join('')}</div>` : ''}
         <div class="t-tools" id="t-tools">
           <div class="t-search-wrap"><input id="t-search" type="search" value="${esc(tSearch)}" placeholder="🔍 Buscar luchador en el cuadro…" autocomplete="off"><button id="t-search-clear" class="btn small ghost ${tSearch ? '' : 'hidden'}" type="button" title="Limpiar búsqueda">✖</button><span id="t-search-chip" class="t-search-chip hidden"></span></div>
           <div class="seg" role="group" aria-label="Filtro de rondas"><button type="button" data-bfilter="all" class="${tBFilter === 'all' ? 'on' : ''}">Todo el cuadro</button><button type="button" data-bfilter="final" class="${tBFilter === 'final' ? 'on' : ''}">🏆 Solo fase final (Cuartos → Final)</button></div>
@@ -2909,6 +2910,7 @@
     if (csel && cbtn) csel.addEventListener('change', () => { const c = CAR.get(csel.value); if (c) { cbtn.dataset.cid = c.id; cbtn.textContent = `🔥 Retar al campeón contra 🔒 ${c.data.name}`; } });
     if (cbtn) cbtn.addEventListener('click', () => startTitleChallenge(csel ? csel.value : cbtn.dataset.cid));
     $('#t-abort').addEventListener('click', () => { if (T.champion != null || tAbort) { T = null; tAbort = false; tSel.clear(); saveT(); } else tAbort = true; renderTourney(); });
+    const enroll = $('#t-enroll'); if (enroll) enroll.addEventListener('click', openLateDialog);
     renderCountdown(); tickCountdown();
   }
 
@@ -2943,6 +2945,10 @@
   }
   function nightBadge(e) {
     if (!e) return '';
+    if (e.lateEntry) {
+      const base = Object.assign({}, e, { lateEntry: false });
+      return ' <span class="night-badge is-late" title="Inscripción con el torneo abierto">➕ inscripción tardía</span>' + nightBadge(base);
+    }
     if (e.withdrawn) return ' <span class="night-badge is-out" title="Retirado en la revisión médica pre-combate">🩺 retirado</span>';
     if (e.reserve) return ' <span class="night-badge is-res" title="Reserva que entró por retirada médica">🔁 reserva</span>';
     const c = e.carry || {};
@@ -3163,6 +3169,388 @@
     renderSummary(ev); show('summary');
   }
 
+
+  /* ---------- v6.1: inscripción tardía con el torneo abierto ---------- */
+  const lateEmpty = (v) => v == null || v === 'BYE';
+  const latePlayed = (m) => !!m && !m.bye && !!(m.done || m.winner != null);
+  const lateName = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  let lateState = null;
+
+  function lateLockReason(t) {
+    if (!t || t.champion != null) return 'No hay ningún torneo en curso.';
+    if (typeof bcState !== 'undefined' && bcState && bcState.active) return 'Detén la retransmisión antes de inscribir a un competidor.';
+    if (foState && foState.open) return 'Hay un cara a cara pendiente. Termínalo antes de inscribir a un competidor.';
+    if (sim && !finished && fightCtx && fightCtx.mode === 'tourney' && !fightCtx.inspect && t === T) {
+      const m = getMatch(fightCtx.r, fightCtx.mi);
+      if (m && !m.done && m.winner == null) return 'Hay un combate del torneo en curso. Termínalo antes de inscribir a un competidor.';
+    }
+    return '';
+  }
+  function lateEnrolled(t, c) {
+    return (t.entrants || []).some((e) => e && !e.lateRemoved && (e.careerId === c.id || lateName(e.name) === lateName(c.data.name)));
+  }
+  function lateHasFought(t, k) {
+    return allTourneyMatches(t).some((m) => latePlayed(m) && (m.a === k || m.b === k || m.winner === k || m.loser === k));
+  }
+  function lateLeagueEnded(t) {
+    return !!t && t.format === 'league' && (!!t.playoffsSeeded || (t.jornadas || []).every((j) => j.every((m) => m.done)));
+  }
+  function lateEntrantName(t, k) {
+    return lateEmpty(k) || !t.entrants[k] ? 'hueco vacío' : t.entrants[k].name;
+  }
+  function doubleDescendants(t, start) {
+    const all = TRN.allMatches(t);
+    const seen = new Set([start]), queue = [start];
+    for (let i = 0; i < queue.length; i++) {
+      const m = queue[i];
+      [m.winTo, m.loseTo].filter(Boolean).forEach((to) => {
+        const d = all.find((x) => x.id === to.id);
+        if (d && !seen.has(d)) { seen.add(d); queue.push(d); }
+      });
+      if (m === t.gf && t.gfReset && t.gfReset.active && !seen.has(t.gfReset)) { seen.add(t.gfReset); queue.push(t.gfReset); }
+    }
+    return queue;
+  }
+  function resetLateResult(m) {
+    m.winner = null;
+    if ('loser' in m || 'done' in m) m.loser = null;
+    if ('done' in m) m.done = false;
+    m.bye = false;
+    m.method = m.phase ? '' : null;
+    delete m.preChecked;
+  }
+
+  // Huecos estructurales: no incluye las plazas que esperan al ganador de un combate anterior.
+  function lateFreeSlots(t, includeBlocked) {
+    const out = [];
+    if (!t || t.champion != null) return out;
+    const add = (key, m, slot, label, blocked) => {
+      const other = slot === 'a' ? m.b : m.a;
+      const desc = `${label} · ${lateEmpty(other) ? 'hueco vacío' : 'contra ' + lateEntrantName(t, other)}${m.bye ? ' (pase directo)' : ''}`;
+      if (!blocked || includeBlocked) out.push({ key, slot, label: desc, blocked: !!blocked });
+    };
+    if (t.format === 'league') {
+      if (!lateLeagueEnded(t)) out.push({ key: 'league', slot: '', label: 'Añadir a la liga: jugará contra todos los inscritos', blocked: false });
+      return out;
+    }
+    if (t.format === 'double' && TRN) {
+      const all = TRN.allMatches(t);
+      all.forEach((m) => {
+        if (latePlayed(m)) return;
+        let offered = false;
+        ['a', 'b'].forEach((slot, si) => {
+          if (offered || !lateEmpty(m[slot])) return;
+          if (m.bracket === 'GF' || m.bracket === 'GFR' || m.bracket === undefined) {
+            if (!(m.bracket === 'W')) return;
+          }
+          const feeder = all.find((x) => (x.winTo && x.winTo.id === m.id && x.winTo.slot === si) || (x.loseTo && x.loseTo.id === m.id && x.loseTo.slot === si));
+          if (!m.bye && m[slot] == null && feeder) {
+            if (!feeder.done) return; // espera al ganador/perdedor anterior
+          }
+          if (!m.bye && !(m.bracket === 'W' && m.roundIdx === 0) && m[slot] !== 'BYE') {
+            // hueco vacío solo si su origen ya terminó sin enviar a nadie
+            if (!feeder || !feeder.done) return;
+          }
+          // Prioriza los pases directos iniciales; los pases de repesca también permiten entrar
+          // si ninguna de sus continuaciones se ha jugado.
+          const deps = doubleDescendants(t, m);
+          const blocked = deps.some(latePlayed);
+          add('D:' + m.id, m, slot, m.label || m.id, blocked);
+          if (lateEmpty(m.a) && lateEmpty(m.b)) offered = true;
+        });
+      });
+      // Prioridad: pases directos iniciales. Solo si ya no quedan, se ofrecen otros huecos
+      // del cuadro de Ganadores, para que el nuevo competidor entre con cero derrotas.
+      const initial = out.filter((x) => x.key.startsWith('D:W_0_'));
+      if (initial.some((x) => !x.blocked)) return includeBlocked ? out.filter((x) => x.key.startsWith('D:W_')) : initial.filter((x) => !x.blocked);
+      return out.filter((x) => x.key.startsWith('D:W_'));
+    }
+    (t.rounds || []).forEach((rd, r) => rd.forEach((m, mi) => {
+      if (!m || latePlayed(m)) return;
+      let offered = false;
+      ['a', 'b'].forEach((slot, si) => {
+        if (offered || !lateEmpty(m[slot])) return;
+        if (r > 0 && !m.bye) {
+          const feeder = t.rounds[r - 1] && t.rounds[r - 1][mi * 2 + si];
+          if (!feeder || feeder.winner == null) return;
+        }
+        let blocked = false, rr = r, ii = mi, cur = m;
+        while (rr + 1 < t.rounds.length) {
+          const nr = rr + 1, ni = Math.floor(ii / 2), nx = t.rounds[nr][ni];
+          if (latePlayed(nx)) { blocked = true; break; }
+          if (cur.bye && t.thirdMatch && rr === t.rounds.length - 2 && latePlayed(t.thirdMatch)) { blocked = true; break; }
+          if (!nx.bye) break;
+          rr = nr; ii = ni; cur = nx;
+        }
+        add(`S:${r}:${mi}`, m, slot, slotName((t.P || t.rounds[0].length * 2) / Math.pow(2, r)), blocked);
+        if (lateEmpty(m.a) && lateEmpty(m.b)) offered = true;
+      });
+    }));
+    return out;
+  }
+
+  function lateReplaceable(t) {
+    if (!t || t.champion != null) return [];
+    const ms = allTourneyMatches(t).filter(Boolean);
+    const out = [];
+    (t.entrants || []).forEach((e, k) => {
+      if (!e || e.lateRemoved || e.withdrawn) return;
+      if (lateHasFought(t, k)) return;
+      if (!ms.some((m) => m.a === k || m.b === k || (m.bye && m.winner === k))) return;
+      out.push({ k, name: e.name });
+    });
+    return out;
+  }
+
+  function lateDivision(t) {
+    let id = t && t.division;
+    if (id === undefined) id = tDiv;
+    if (!id || id === 'all') return null;
+    return (SIM.DIVISIONS || []).find((d) => d.id === id) || null;
+  }
+
+  function lateCandidates(t) {
+    return CAR.list().filter((c) => c && c.data && !lateEnrolled(t, c)).map((c) => {
+      const susp = Math.max(CAR.suspendedDays(c) || 0, CAR.suspendedDaysByName(c.data.name) || 0);
+      return { c, susp, suspUntil: Math.max(CAR.suspendedUntilTs(c) || 0, CAR.suspendedUntilByName(c.data.name) || 0) };
+    });
+  }
+
+  function applyLateFreeSlot(t, choice, nk) {
+    if (t.format === 'league') {
+      const active = t.entrants.map((e, i) => i).filter((i) => i !== nk && t.entrants[i] && !t.entrants[i].lateRemoved);
+      let current = t.jornadas.findIndex((j) => j.some((m) => !m.done));
+      if (current < 0) current = t.jornadas.length;
+      active.forEach((opp) => {
+        let ji = -1;
+        for (let j = current; j < t.jornadas.length; j++) {
+          const round = t.jornadas[j];
+          if (!round.some((m) => !m.done)) continue;
+          if (round.some((m) => m.a === opp || m.b === opp || m.a === nk || m.b === nk)) continue;
+          ji = j; break;
+        }
+        if (ji < 0) { t.jornadas.push([]); ji = t.jornadas.length - 1; }
+        const used = new Set(TRN.leagueAllMatches(t).map((m) => m.id));
+        let id = `LG_late_${nk}_${opp}`, n = 1;
+        while (used.has(id)) id = `LG_late_${nk}_${opp}_${n++}`;
+        t.jornadas[ji].push({
+          id, phase: 'reg', jornada: ji + 1, label: `Jornada ${ji + 1}`,
+          a: opp, b: nk, done: false, winner: null, loser: null,
+          method: '', seed: null, init: null, rounds: 3, stats: null, dmgA: 0, dmgB: 0, lateEntry: true
+        });
+      });
+      TRN.propagateLeague(t);
+      return;
+    }
+    if (t.format === 'double') {
+      const m = TRN.findMatch(t, choice.key.slice(2));
+      const deps = doubleDescendants(t, m);
+      deps.forEach((d) => {
+        if (d !== m) { d.a = null; d.b = null; }
+        if (d === m || d.bye || !d.done) resetLateResult(d);
+      });
+      m[choice.slot] = nk;
+      TRN.propagate(t);
+      return;
+    }
+    const [, rs, ms] = choice.key.split(':');
+    const r = +rs, mi = +ms;
+    // Retira los avances automáticos producidos por el pase directo.
+    let rr = r, ii = mi;
+    const m = t.rounds[r][mi];
+    while (m && t.rounds[rr] && t.rounds[rr][ii] && t.rounds[rr][ii].bye) {
+      const cur = t.rounds[rr][ii];
+      const prev = cur.winner;
+      resetLateResult(cur);
+      if (rr + 1 >= t.rounds.length) break;
+      const nr = rr + 1, ni = Math.floor(ii / 2), nx = t.rounds[nr][ni];
+      const slot = ii % 2 === 0 ? 'a' : 'b';
+      if (nx[slot] === prev) nx[slot] = null;
+      delete nx.preChecked;
+      rr = nr; ii = ni;
+    }
+    m[choice.slot] = nk;
+    delete m.preChecked;
+    t.total = (t.total || 0) + 1;
+  }
+
+  function enrollLate(cid, mode, target, confirmDivision) {
+    const t = T;
+    const fail = (error) => ({ ok: false, error });
+    const lock = lateLockReason(t);
+    if (lock) return fail(lock);
+    const c = CAR.get(cid);
+    if (!c || !c.data) return fail('Elige un competidor de la biblioteca.');
+    if (lateEnrolled(t, c)) return fail(`${c.data.name} ya está inscrito en este torneo.`);
+    const susp = Math.max(CAR.suspendedDays(c) || 0, CAR.suspendedDaysByName(c.data.name) || 0);
+    if (susp > 0) return fail(`${c.data.name} tiene una baja médica: le quedan ${susp} día${susp === 1 ? '' : 's'}.`);
+    const data = norm(c.data);
+    const div = lateDivision(t);
+    const myDiv = SIM.weightDivision(data.weight);
+    if (div && myDiv.id !== div.id && !confirmDivision) return fail(`${data.name} está fuera de la división ${div.label}. Confirma que quieres inscribirlo igualmente.`);
+    let choice = null, old = null;
+    if (mode === 'free') {
+      choice = lateFreeSlots(t).find((x) => x.key === target);
+      if (!choice) return fail('Ese hueco ya no está disponible. Elige otro hueco o sustituye a un inscrito.');
+    } else if (mode === 'replace') {
+      if (target === '' || target == null) return fail('Elige a quién quieres sustituir.');
+      old = lateReplaceable(t).find((x) => x.k === +target);
+      if (!old) return fail('Ese inscrito no puede ser sustituido: ya ha peleado o ya no está en el cuadro.');
+    } else return fail('Elige cómo entra el competidor.');
+
+    // Aplica sobre una copia para no dejar el cuadro a medias si algo falla.
+    const next = JSON.parse(JSON.stringify(t));
+    const nk = next.entrants.length;
+    const damage = CAR.currentDamage ? CAR.currentDamage(c) : (c.damage || 0);
+    next.entrants.push({
+      name: data.name, data: JSON.parse(JSON.stringify(data)), careerId: c.id,
+      carry: { damage: Math.max(0, +damage || 0) }, lateEntry: true, lateMode: mode,
+      lateAt: Date.now(), replaces: old ? old.k : null
+    });
+    if (mode === 'free') {
+      applyLateFreeSlot(next, choice, nk);
+      next.size = (next.size || 0) + 1;
+      if (next.format !== 'double' && next.format !== 'league' && !next.thirdMatch && next.size >= 4 && next.rounds.length >= 2) {
+        const semis = next.rounds[next.rounds.length - 2];
+        const loser = (m) => (m && m.winner != null ? (m.a === m.winner ? m.b : m.a) : null);
+        next.thirdMatch = { a: loser(semis[0]), b: loser(semis[1]), winner: null, method: null };
+        next.total = (next.total || 0) + 1;
+      }
+    } else {
+      replaceEntrantInPending(next, old.k, nk);
+      // Los pases directos constan como resueltos, pero no son combates jugados.
+      const byeChain = allTourneyMatches(next).slice();
+      if (next.gfReset && !next.gfReset.active) byeChain.push(next.gfReset);
+      byeChain.forEach((m) => {
+        if (!m) return;
+        if (m.bye) ['a', 'b', 'winner', 'loser'].forEach((f) => { if (m[f] === old.k) m[f] = nk; });
+        if (!latePlayed(m) && (m.a === nk || m.b === nk)) delete m.preChecked;
+      });
+      const prev = next.entrants[old.k];
+      prev.lateRemoved = true;
+      prev.replacedBy = nk;
+    }
+    // La historia ya jugada debe permanecer intacta.
+    const before = allTourneyMatches(t), after = allTourneyMatches(next);
+    const same = before.filter(latePlayed).every((m) => {
+      const idx0 = before.indexOf(m);
+      let counterpart;
+      if (m.id != null) counterpart = after.find((x) => x && x.id === m.id);
+      else counterpart = after[idx0];
+      return counterpart && counterpart.a === m.a && counterpart.b === m.b && counterpart.winner === m.winner;
+    });
+    if (!same) return fail('No se puede cambiar ese lugar porque alteraría un combate ya jugado.');
+
+    const text = mode === 'free'
+      ? (t.format === 'league' ? `➕ Inscripción tardía: ${data.name} entra fresco en la liga y jugará contra todos los inscritos.` : `➕ Inscripción tardía: ${data.name} entra fresco en el hueco libre (${choice.label}).`)
+      : `➕ Inscripción tardía: ${data.name} entra fresco y sustituye a ${old.name}, que sale del cuadro sin derrota.`;
+    next.lateEntries = (next.lateEntries || []).concat([{ ts: Date.now(), name: data.name, careerId: c.id, mode, replaced: old ? old.name : null, text }]);
+    T = next;
+    saveT();
+    renderTourney();
+    return { ok: true, message: text };
+  }
+
+  function closeLateDialog() {
+    const ov = $('#late-overlay');
+    if (ov) ov.remove();
+    lateState = null;
+  }
+
+  function renderLateDialog(focusId) {
+    let ov = $('#late-overlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'late-overlay';
+      ov.className = 'fp-ov';
+      ov.setAttribute('role', 'dialog');
+      ov.setAttribute('aria-modal', 'true');
+      ov.setAttribute('aria-labelledby', 'late-title');
+      document.body.appendChild(ov);
+      ov.addEventListener('click', (e) => { if (e.target === ov) closeLateDialog(); });
+    }
+    const t = T, st = lateState;
+    if (!t || !st) { closeLateDialog(); return; }
+    if (t !== st.t && tourneyKey(t) !== st.tid) { closeLateDialog(); return; }
+    const allFree = lateFreeSlots(t, true);
+    const free = allFree.filter((x) => !x.blocked);
+    const reps = lateReplaceable(t);
+    const cands = lateCandidates(t);
+    const div = lateDivision(t);
+    let selected = cands.find((x) => String(x.c.id) === String(st.cid));
+    if (selected && selected.susp > 0) { st.cid = ''; selected = null; }
+    if (!free.length && !st.mode) st.mode = reps.length ? 'replace' : '';
+    if (!st.mode && free.length) st.mode = 'free';
+    const options = st.mode === 'free' ? free : st.mode === 'replace' ? reps.map((x) => ({ key: String(x.k), label: `${x.name} · todavía no ha peleado` })) : [];
+    if (!options.some((x) => x.key === st.target)) st.target = options.length ? options[0].key : '';
+    const c = selected && selected.c;
+    const myDiv = c ? SIM.weightDivision(c.data.weight) : null;
+    const outDiv = !!(c && div && myDiv.id !== div.id);
+    let noFree = '';
+    if (!free.length) {
+      if (t.format === 'league') noFree = 'La fase de liga ya ha terminado y se han definido los playoffs; no se pueden añadir combates de liga.';
+      else if (allFree.length) noFree = 'No quedan huecos libres disponibles: los competidores que recibieron pases directos, o los combates que dependían de esos pases, ya han jugado.';
+      else noFree = 'No quedan huecos libres: el cuadro está completo y no hay pases directos ni plazas vacías en combates pendientes.';
+    }
+    const lock = lateLockReason(t);
+    const enabled = cands.filter((x) => !x.susp).length;
+    const opt = (x) => {
+      const d = SIM.weightDivision(x.c.data.weight);
+      const prot = x.c.protected === true ? '🔒 ' : '';
+      const tail = x.susp ? ` · ⛔ Baja médica: quedan ${x.susp} día${x.susp === 1 ? '' : 's'} (hasta ${CAR.fmtDate(x.suspUntil)})` : (div && d.id !== div.id ? ' · ⚠ fuera de división' : '');
+      return `<option value="${esc(x.c.id)}" ${x.susp ? 'disabled' : ''} ${String(st.cid) === String(x.c.id) ? 'selected' : ''}>${prot}${esc(x.c.data.name)} · ${esc(x.c.data.weight)} kg${esc(tail)}</option>`;
+    };
+    const sorted = cands.filter((x) => !x.susp).concat(cands.filter((x) => x.susp));
+    const cd = CD && CD.targetTs ? `<p class="muted late-note" id="late-cd">⏱ Cuenta atrás del torneo conservada: ${esc(CDMOD ? CDMOD.formatMadridFull(CD.targetTs) : '')}.</p>` : '';
+    ov.innerHTML = `<div class="late-box panel">
+      <div class="late-head"><h2 id="late-title">➕ Inscribir competidor</h2><button class="btn small ghost" id="late-close" type="button" aria-label="Cerrar">✖</button></div>
+      <p class="muted" style="margin-top:0">${esc(t.editionName || 'Torneo')}${div ? ` · 🏷 División ${esc(div.label)} (${esc(div.range)})` : ' · Todas las divisiones'} · El nuevo competidor entra fresco, sin cansancio acumulado de esta noche.</p>
+      <label class="field"><span>Competidor de la biblioteca (no inscrito)</span>
+        <select id="late-fighter"><option value="">${enabled ? 'Elige un competidor…' : 'No hay competidores aptos disponibles'}</option>${sorted.map(opt).join('')}</select>
+      </label>
+      <div class="late-new"><button class="btn small" type="button" id="late-create">✏️ Crear uno nuevo en Competidores</button><span class="muted">El torneo se conserva; vuelve a Torneo para inscribirlo.</span></div>
+      ${cands.some((x) => x.susp) ? `<ul class="late-susp" id="late-susp">${cands.filter((x) => x.susp).map((x) => `<li>⛔ ${esc(x.c.data.name)} — baja médica: quedan ${x.susp} día${x.susp === 1 ? '' : 's'}</li>`).join('')}</ul>` : ''}
+      <fieldset class="late-modes"><legend>¿Cómo entra?</legend>
+        <label class="late-mode ${st.mode === 'free' ? 'on' : ''} ${free.length ? '' : 'dis'}"><input type="radio" name="late-mode" id="late-mode-free" value="free" ${st.mode === 'free' && free.length ? 'checked' : ''} ${free.length ? '' : 'disabled'}><span><b>1. Ocupar un hueco libre</b><small>${t.format === 'league' ? 'Se añade al calendario y juega contra todos los inscritos.' : 'Ocupa un pase directo o una plaza vacía de un combate aún no jugado.'}</small></span></label>
+        <label class="late-mode ${st.mode === 'replace' ? 'on' : ''} ${reps.length ? '' : 'dis'}"><input type="radio" name="late-mode" id="late-mode-replace" value="replace" ${st.mode === 'replace' && reps.length ? 'checked' : ''} ${reps.length ? '' : 'disabled'}><span><b>2. Sustituir a un inscrito</b><small>Solo quien todavía no ha peleado en este torneo. Sale del cuadro sin derrota.</small></span></label>
+      </fieldset>
+      ${noFree ? `<div class="late-warn" id="late-no-free">${esc(noFree)} ${reps.length ? (st.mode === 'replace' ? 'Puedes sustituir a un inscrito que todavía no haya peleado.' : '<button class="btn small" type="button" id="late-offer-replace">Usar opción 2: sustituir a un inscrito</button>') : ''}</div>` : ''}
+      ${options.length ? `<label class="field"><span>${st.mode === 'free' ? 'Hueco libre' : 'Inscrito al que sustituye'}</span><select id="late-target">${options.map((x) => `<option value="${esc(x.key)}" ${x.key === st.target ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>` : ''}
+      ${!free.length && !reps.length ? '<div class="errmsg" id="late-none">Tampoco queda ningún inscrito que no haya peleado, así que no se puede añadir a nadie más en este momento.</div>' : ''}
+      ${outDiv ? `<div class="late-warn" id="late-div-warn">⚠ ${esc(c.data.name)} pesa ${esc(c.data.weight)} kg (${esc(myDiv.label)}) y está fuera de la división del torneo: ${esc(div.label)} (${esc(div.range)}).<label class="late-confirm"><input type="checkbox" id="late-div-confirm" ${st.confirm ? 'checked' : ''}> Confirmo que quiero inscribirlo fuera de su división</label></div>` : ''}
+      ${cd}
+      ${lock || st.error ? `<div class="errmsg" id="late-error" role="alert">${esc(lock || st.error)}</div>` : ''}
+      <div class="controls late-actions"><button class="btn ghost" type="button" id="late-cancel">Cancelar</button><button class="btn primary" type="button" id="late-submit" ${!c || !options.length || lock || (outDiv && !st.confirm) ? 'disabled' : ''}>➕ Inscribir</button></div>
+    </div>`;
+    $('#late-close').addEventListener('click', closeLateDialog);
+    $('#late-cancel').addEventListener('click', closeLateDialog);
+    $('#late-create').addEventListener('click', () => { closeLateDialog(); show('setup'); });
+    $('#late-fighter').addEventListener('change', (e) => { st.cid = e.target.value; st.confirm = false; st.error = ''; renderLateDialog('late-fighter'); });
+    $$('#late-overlay [name="late-mode"]').forEach((r) => r.addEventListener('change', () => { st.mode = r.value; st.target = ''; st.error = ''; renderLateDialog(r.id); }));
+    const offer = $('#late-offer-replace'); if (offer) offer.addEventListener('click', () => { st.mode = 'replace'; st.target = ''; renderLateDialog('late-mode-replace'); });
+    const tg = $('#late-target'); if (tg) tg.addEventListener('change', (e) => { st.target = e.target.value; st.error = ''; });
+    const cf = $('#late-div-confirm'); if (cf) cf.addEventListener('change', (e) => { st.confirm = e.target.checked; renderLateDialog('late-div-confirm'); });
+    $('#late-submit').addEventListener('click', () => {
+      const res = enrollLate(st.cid, st.mode, st.target, st.confirm);
+      if (!res.ok) { st.error = res.error; renderLateDialog(); return; }
+      closeLateDialog();
+    });
+    if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
+  }
+
+  function openLateDialog() {
+    if (!T || T.champion != null) return;
+    CAR.syncRealTimeHeal();
+    lateState = { t: T, tid: tourneyKey(T), cid: '', mode: '', target: '', confirm: false, error: '' };
+    renderLateDialog('late-fighter');
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#late-overlay')) closeLateDialog(); });
+  setInterval(() => {
+    if (!$('#late-overlay') || !lateState || !T) return;
+    const sig = lateCandidates(T).map((x) => x.c.id + ':' + x.susp).join('|');
+    if (lateState.sig !== undefined && lateState.sig !== sig) renderLateDialog();
+    lateState.sig = sig;
+  }, 1000);
 
   /* ---------- Botón «Reiniciar» (v3.1) ---------- */
   const dlg = $('#reset-dlg');
@@ -3402,5 +3790,5 @@
   renderForms(); renderCompare(); renderLibrary();
   try { renderTourney(); } catch (e) { /* se vuelve a pintar al cargar los datos */ }
   const ready = boot();
-  window.__psim = { ready, get sim() { return sim; }, get T() { return T; }, get HOF() { return HOF; }, get HOFA() { return HOFA; }, get CD() { return CD; }, get BELT() { return BELT; }, get INTERIM_BELT() { return INTERIM_BELT; }, getMandatoryChallenger, get H2H() { return H2H; }, get ELO() { return ELO; }, get RECORDS() { return RECORDS; }, openFighterProfile, openLab100, openRadarCompare, generateCurrentFightCard, createTourneyFrom, get broadcastState() { return bcState; }, setCountdown, tickCountdown, buildTourney, stopBroadcast, applyImport, buildTourneyPosterDataUrl: () => (T && T.champion != null && BC ? BC.buildTourneyPoster(T, BC.chronicleData(T), BELT, CD && CD.title ? CD.title : '').then((r) => r.dataUrl) : Promise.resolve(null)), timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
+  window.__psim = { ready, enrollLate, openLateDialog, lateFreeSlots: () => lateFreeSlots(T), lateReplaceable: () => lateReplaceable(T), get sim() { return sim; }, get T() { return T; }, get HOF() { return HOF; }, get HOFA() { return HOFA; }, get CD() { return CD; }, get BELT() { return BELT; }, get INTERIM_BELT() { return INTERIM_BELT; }, getMandatoryChallenger, get H2H() { return H2H; }, get ELO() { return ELO; }, get RECORDS() { return RECORDS; }, openFighterProfile, openLab100, openRadarCompare, generateCurrentFightCard, createTourneyFrom, get broadcastState() { return bcState; }, setCountdown, tickCountdown, buildTourney, stopBroadcast, applyImport, buildTourneyPosterDataUrl: () => (T && T.champion != null && BC ? BC.buildTourneyPoster(T, BC.chronicleData(T), BELT, CD && CD.title ? CD.title : '').then((r) => r.dataUrl) : Promise.resolve(null)), timings, get finished() { return finished; }, exportBackup, validateBackup, buildShareImage: () => buildShareImage(sim.events[sim.events.length - 1]).then((b) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })) };
 })();

@@ -19,6 +19,9 @@ Repositorio **público** → Settings → Pages → «Deploy from a branch» →
 
 > Aviso: simulación de entretenimiento. Los valores médicos son aproximados y **no son consejo médico**.
 
+## Novedades v6.1
+- **Inscripción con el torneo abierto:** el botón `➕ Inscribir competidor` permite añadir un perfil apto de la biblioteca en eliminación directa, doble eliminación o liga. El competidor puede ocupar un hueco libre (en liga, añadirse al calendario contra todos) o sustituir a un inscrito que aún no haya peleado. Entra fresco y muestra la insignia `➕ inscripción tardía`. Si está fuera de la división del torneo, se pide confirmación.
+
 ## Novedades v6.0
 - **Lona resbaladiza (`💧 Lona`):** sudor y sangre de cortes mojan cada zona de la lona; apoyar en zona mojada reduce potencia y eleva el riesgo de falta por *Stepping* (con revisión arbitral sin spoilers). El árbitro puede pausar para secar la lona, afectando al ritmo y la recuperación.
 - **Brazo látigo vs brazo rígido:** elección automática del golpeador. Látigo: más velocidad de mano y aceleración angular con mayor carga de muñeca. Rígido: más masa efectiva y aceleración lineal con mano más lenta. Visible en protocolo, barra táctica, informe, registro y telemetría (`BL`/`BR`).

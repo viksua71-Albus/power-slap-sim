@@ -366,6 +366,8 @@
       rb.dmgFor += (+m.dmgA || 0); rb.dmgAg += (+m.dmgB || 0);
     }));
     rows.forEach((r) => { r.dmgDiff = Math.round((r.dmgFor - r.dmgAg) * 10) / 10; });
+    const visibleRows = rows.filter((r) => !(t.entrants[r.idx] && t.entrants[r.idx].lateRemoved));
+    rows.length = 0; Array.prototype.push.apply(rows, visibleRows);
     rows.sort((a, b) => b.pts - a.pts || b.w - a.w || b.ko - a.ko || b.dmgDiff - a.dmgDiff || a.idx - b.idx);
     return rows;
   }

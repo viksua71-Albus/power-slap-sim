@@ -965,3 +965,22 @@ select{max-width:100%;text-overflow:ellipsis}
 .mand-pill { display: inline-block; font-size: .70rem; padding: 1px 6px; border-radius: 999px; background: #1e3b2e; color: #aef5cf; border: 1px solid #3eb57a; font-weight: 700; }
 .fp-b.fp-int { background: #263248; color: #d7e5ff; border-color: #7e9bc9; }
 .fp-b.fp-mand { background: #1e3b2e; color: #aef5cf; border-color: #3eb57a; }
+
+/* v6.1: inscripción tardía */
+.night-badge.is-late { background: #233d70; color: #d4e4ff; border: 1px solid #527dcc; }
+.late-box { width: min(760px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; overflow-x: hidden; padding: 20px 22px; margin: 0; }
+.late-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.late-head h2 { margin: 0; }
+.late-box select { width: 100%; max-width: 100%; }
+.late-new { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; font-size: .82rem; }
+.late-susp { margin: 8px 0; padding: 8px 12px 8px 28px; color: #ffb3bd; background: #301c25; border-radius: 8px; font-size: .82rem; max-height: 100px; overflow: auto; }
+.late-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 14px 0; }
+.late-mode { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.late-mode.on { border-color: var(--accent); background: #27251d; }
+.late-mode.dis { opacity: .55; cursor: not-allowed; }
+.late-mode small { display: block; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+.late-warn { background: #382d16; border: 1px solid #a77c25; color: #ffe5a6; padding: 10px 12px; border-radius: 8px; margin: 10px 0; font-size: .86rem; }
+.late-confirm { display: flex; gap: 8px; align-items: center; margin-top: 8px; cursor: pointer; }
+.late-actions { justify-content: flex-end; margin: 14px 0 0; }
+.late-log { margin-top: 10px; padding: 8px 10px; background: #192741; border: 1px solid #34548b; border-radius: 8px; color: #d4e4ff; font-size: .82rem; overflow-wrap: anywhere; }
+.late-note { font-size: .8rem; }
